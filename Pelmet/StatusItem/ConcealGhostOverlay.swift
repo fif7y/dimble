@@ -286,6 +286,9 @@ final class ConcealGhostOverlay {
         }
         let modified = (try? FileManager.default.attributesOfItem(atPath: wallpaperStoreIndex))?[.modificationDate] as? Date
         hasher.combine(modified?.timeIntervalSinceReferenceDate ?? 0)
+        // A bare picture is the wallpaper or the bar's fill (#185).
+        hasher.combine(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+        hasher.combine(barHasBackground)
         return [NSApp.effectiveAppearance.name.rawValue.hashValue, hasher.finalize()]
     }
 
@@ -426,6 +429,14 @@ final class ConcealGhostOverlay {
     /// Said once per display and heights, not per film.
     private static var lastBandClampLine = ""
     private static var lastLeftOutLine: [CGDirectDisplayID: String] = [:]
+    /// How the last bare picture was made (said on a change).
+    private static var lastBareKind = ""
+    /// Displays whose blurred bar last fell back to the wallpaper (said once).
+    private static var blurFallbacks: Set<CGDirectDisplayID> = []
+
+    /// "Show menu bar background" (System Settings › Menu Bar): the bar is
+    /// a blur of the wallpaper drawn in WindowServer's Menubar window (#185).
+    static var barHasBackground: Bool { UserDefaults.standard.bool(forKey: "SLSMenuBarUseBlurredAppearance") }
 
     /// The windows a capture of `display`'s band left out, each with its
     /// frame, said when the set changes: the line above names owners only,
@@ -496,6 +507,24 @@ final class ConcealGhostOverlay {
         var content: SCShareableContent?
         let excludingOwnWindows = excludingOwnWindows || bare
         let lookUpOwn = excludingOwnWindows && ownWindows == nil
+        // Under Reduce Transparency the bar's fill is drawn in the Menubar
+        // window too: left out, the picture is the wallpaper under a solid
+        // bar (#185). The bar is filmed with its icons and painted with its
+        // own fill instead.
+        let opaqueBar = bare && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        // With the menu bar background on, the blur is in that window too:
+        // the window is filmed alone, which holds Apple's glyphs only, and
+        // they are painted out.
+        let blurredBar = bare && !opaqueBar && barHasBackground
+        let kind = opaqueBar
+            ? "ghost: Reduce Transparency is on — the empty bar is pictured as its fill"
+            : blurredBar
+                ? "ghost: the menu bar background is on — the empty bar is the Menubar window alone, Apple's glyphs painted out"
+                : "ghost: the empty bar is pictured without the Menubar window"
+        if bare, kind != lastBareKind {
+            lastBareKind = kind
+            PelmetLog.log(kind)
+        }
         for screen in primaryOnly ? [primary] : NSScreen.screens {
             guard !Task.isCancelled else { break }
             guard let displayID = screen.directDisplayID, displays?.contains(displayID) ?? true,
@@ -573,7 +602,7 @@ final class ConcealGhostOverlay {
                     PelmetLog.log("ghost: no bar window on display \(displayID) — no bare picture")
                     continue
                 }
-                excluded += systemBars + (content?.windows.filter {
+                excluded += (opaqueBar ? [] : systemBars) + (content?.windows.filter {
                     ids.contains($0.windowID) || (lookUpOwn && $0.owningApplication?.processID == me)
                 } ?? [])
                 if !foreign.isEmpty {
@@ -594,13 +623,24 @@ final class ConcealGhostOverlay {
                     PelmetLog.log("livemirror: picture leaves out \(ordinary.count) ordinary window(s) and every shadow")
                 }
             }
+            // The display's own scale — a hardcoded ×2 half-sized the strip
+            // on 1× externals.
+            let scale = screen.backingScaleFactor
+            if blurredBar {
+                let frame = NSRect(x: globalX, y: screen.frame.maxY - bandHeight, width: width, height: bandHeight)
+                if let empty = await emptyBlurredBar(in: frame, width: Int(capture.width * scale), height: Int(capture.height * scale), display: displayID) {
+                    blurFallbacks.remove(displayID)
+                    shots.append(BarSnapshot(image: empty, windowFrame: frame, takenAt: Date()))
+                    continue
+                }
+                if blurFallbacks.insert(displayID).inserted {
+                    PelmetLog.log("ghost: display \(displayID)'s Menubar window gives no empty blurred bar over the strip (not opaque, or its glyphs reach the edges) — pictured without it")
+                }
+            }
             let filter = SCContentFilter(display: display, excludingWindows: excluded)
             let config = SCStreamConfiguration()
             if liveMirror { config.ignoreShadowsDisplay = true }
             config.sourceRect = capture
-            // The display's own scale — a hardcoded ×2 half-sized the strip
-            // on 1× externals.
-            let scale = screen.backingScaleFactor
             config.width = Int(capture.width * scale)
             config.height = Int(capture.height * scale)
             config.showsCursor = false
@@ -609,9 +649,18 @@ final class ConcealGhostOverlay {
             // band came back ~0.5 luma brighter across the board (rounding
             // through the transparent bar); opaque it matches byte for byte.
             config.shouldBeOpaque = true
-            guard let shot = await captureFrame(filter: filter, configuration: config) else {
+            guard var shot = await captureFrame(filter: filter, configuration: config) else {
                 PelmetLog.log("ghost: strip capture failed on display \(displayID) — it runs uncovered")
                 continue
+            }
+            if opaqueBar {
+                // The icons are in this picture: without a flat fill to
+                // paint them over, a held bar would show them.
+                guard let empty = emptyOpaqueBar(shot) else {
+                    PelmetLog.log("ghost: display \(displayID)'s bar holds no flat fill under Reduce Transparency — no bare picture")
+                    continue
+                }
+                shot = empty
             }
             shots.append(BarSnapshot(
                 image: shot,
@@ -777,6 +826,59 @@ final class ConcealGhostOverlay {
             ))
         }
         return out
+    }
+
+    /// An opaque bar (Reduce Transparency) with no icon on it: `picture`,
+    /// icons and all, painted over with the bar's own fill
+    /// (`OpaqueBarFill`), in the picture's colour space so the fill
+    /// matches the bar around it. Nil when the picture holds no flat bar.
+    static func emptyOpaqueBar(_ picture: CGImage) -> CGImage? {
+        let w = picture.width, h = picture.height
+        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard w > 0, h > 0, let ctx = picture.colorSpace.flatMap({
+            CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: $0, bitmapInfo: info)
+        }) ?? CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info),
+              let data = ctx.data
+        else { return nil }
+        ctx.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let stride = ctx.bytesPerRow
+        guard let fill = OpaqueBarFill.fill(data.assumingMemoryBound(to: UInt8.self), width: w, height: h, bytesPerRow: stride) else { return nil }
+        for y in 0..<h {
+            let row = data + y * stride
+            for x in 0..<w { row.storeBytes(of: fill, toByteOffset: x * 4, as: UInt32.self) }
+        }
+        return ctx.makeImage()
+    }
+
+    /// The bar under "Show menu bar background" with no icon on it:
+    /// WindowServer's Menubar window over `frame` (global Cocoa points)
+    /// filmed alone, `width`×`height` px, which is the blur with Apple's
+    /// glyphs only, and those painted out (`BlurredBarFill`). Nil unless the
+    /// film comes back that size and fully opaque, and its glyphs can be
+    /// painted out.
+    /// A window filmed alone comes tagged sRGB, yet its bytes are the
+    /// display's, the same as a film of `display` (27.3, 2026-11-28): drawn
+    /// as sRGB the picture came out 9 levels redder than the bar beside it.
+    /// It takes the display's own profile instead, as a film of the
+    /// display carries.
+    static func emptyBlurredBar(in frame: NSRect, width w: Int, height h: Int, display: CGDirectDisplayID) async -> CGImage? {
+        let space = CGDisplayCopyColorSpace(display)
+        guard w > 0, h > 0, let filmed = await barGlyphs(in: frame, scale: CGFloat(w) / frame.width),
+              abs(filmed.width - w) <= 1, abs(filmed.height - h) <= 1,
+              let alone = filmed.copy(colorSpace: space)
+        else { return nil }
+        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: info),
+              let data = ctx.data?.assumingMemoryBound(to: UInt8.self)
+        else { return nil }
+        ctx.draw(alone, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let stride = ctx.bytesPerRow
+        for y in 0..<h {
+            for x in 0..<w where data[y * stride + x * 4 + 3] < 255 { return nil }
+        }
+        guard BlurredBarFill.eraseGlyphs(data, width: w, height: h, bytesPerRow: stride) else { return nil }
+        return ctx.makeImage()
     }
 
     /// A cut-out picture with nothing in `spans` (global Cocoa x).

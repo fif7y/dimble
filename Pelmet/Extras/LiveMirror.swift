@@ -2175,9 +2175,23 @@ final class LiveMirror {
         // 2026-11-26), not the others'.
         let bars = (try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))?
             .windows.filter { ConcealGhostOverlay.isSystemBar($0) && $0.frame.intersects(rect) } ?? []
-        guard !bars.isEmpty,
-              let bare = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: side.scDisplay, excludingWindows: excluded + bars), configuration: config)
-        else { return failed("the empty bar couldn't be filmed") }
+        guard !bars.isEmpty else { return failed("the empty bar couldn't be filmed") }
+        // Under Reduce Transparency that window holds the bar's fill too:
+        // the empty bar is the fill painted over the icons (#185). With the
+        // menu bar background on it holds the blur: filmed alone, Apple's
+        // glyphs painted out.
+        let bare: CGImage
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+            guard let empty = ConcealGhostOverlay.emptyOpaqueBar(seen) else { return failed("the opaque bar holds no flat fill") }
+            bare = empty
+        } else if ConcealGhostOverlay.barHasBackground,
+                  let empty = await ConcealGhostOverlay.emptyBlurredBar(in: cocoa, width: seen.width, height: seen.height, display: side.id) {
+            bare = empty
+        } else {
+            guard let filmed = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: side.scDisplay, excludingWindows: excluded + bars), configuration: config)
+            else { return failed("the empty bar couldn't be filmed") }
+            bare = filmed
+        }
         guard let glyphs = ConcealGhostOverlay.iconsOnly(
             [.init(image: seen, windowFrame: cocoa, takenAt: Date())],
             background: [.init(image: bare, windowFrame: cocoa, takenAt: Date())])?.first?.image
