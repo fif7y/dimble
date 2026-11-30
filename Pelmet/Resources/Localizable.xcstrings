@@ -39,6 +39,12 @@
             "value": "%@ 는 이미 %@ 을(를) 엽니다. 다른 조합을 누르세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ opent al %@. Druk op een andere combinatie."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -95,6 +101,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@은(는) Dimble가 막대에서 하는 이동을 무시하고 제자리를 지킵니다. ⌘를 누른 채 직접 드래그하거나 실행기를 추가하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ negeert de verplaatsingen die Dimble in de menubalk doet en houdt dus zijn eigen plek. Houd ⌘ ingedrukt en sleep het zelf, of geef het een starter."
           }
         },
         "pt-BR": {
@@ -155,6 +167,12 @@
             "value": "%@ 는 이미 Dimble의 “%@” 단축키입니다. 다른 조합을 누르세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is al de toetscombinatie van Dimble voor ‘%@’. Druk op een andere combinatie."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -211,6 +229,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@은(는) ‘표시’에 있어서 항상 메뉴 막대에 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ staat in Zichtbaar, dus het staat altijd in de menubalk."
           }
         },
         "pt-BR": {
@@ -271,6 +295,12 @@
             "value": "%@은(는) 시스템 설정 › 메뉴 막대에서 꺼져 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ staat uit in Systeeminstellingen › Menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -327,6 +357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 남음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog %@"
           }
         },
         "pt-BR": {
@@ -387,6 +423,12 @@
             "value": "%@이(가) macOS가 앱으로 치지 않는 헬퍼로 메뉴 막대 아이콘을 실행하므로 표시되지 않습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ draait zijn menubalksymbool vanuit een hulpprogramma dat macOS niet als app telt, dus het wordt niet getoond."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -440,6 +482,12 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld pt"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %lld pt"
@@ -503,6 +551,12 @@
             "value": "%@, 항상 숨김"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, altijd verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -559,6 +613,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, 숨김"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, verborgen"
           }
         },
         "pt-BR": {
@@ -619,6 +679,12 @@
             "value": "%@, 실행 중이 아님"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, niet actief"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -675,6 +741,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, %@의 설정"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, instelling in %@"
           }
         },
         "pt-BR": {
@@ -735,6 +807,12 @@
             "value": "%lld시간"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld uur"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -791,6 +869,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 %lld개가 들어가지 않습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld symbolen passen niet"
           }
         },
         "pt-BR": {
@@ -851,6 +935,12 @@
             "value": "%lld분"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -907,6 +997,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "막대에 들어가지 않는 캡슐 %lld개"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld meer dan macOS in de menubalk kwijt kan"
           }
         },
         "pt-BR": {
@@ -967,6 +1063,12 @@
             "value": "%lld개 이동 안 됨"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld niet verplaatst"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1025,6 +1127,12 @@
             "value": "한 줄에 %lld개"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld per rij"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1078,6 +1186,12 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pt"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld pt"
@@ -1141,6 +1255,12 @@
             "value": "결과 %lld개"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld resultaten"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1197,6 +1317,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "별 %lld개"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sterren"
           }
         },
         "pt-BR": {
@@ -1257,6 +1383,12 @@
             "value": "1시간"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 uur"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1313,6 +1445,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 1개가 들어가지 않습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 symbool past niet"
           }
         },
         "pt-BR": {
@@ -1373,6 +1511,12 @@
             "value": "결과 1개"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 resultaat"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1429,6 +1573,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 아래 오른쪽 하단에 톱니바퀴를 표시합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een tandwiel onder de symbolen, rechtsonder."
           }
         },
         "pt-BR": {
@@ -1489,6 +1639,12 @@
             "value": "항상 보이는 카운트다운. 끝나면 울립니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een aftelling die in beeld blijft en afgaat als hij klaar is."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1545,6 +1701,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "화살표 아래에 메뉴 막대 순서대로 격자로 표시됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een raster onder de chevron, in de volgorde van je menubalk."
           }
         },
         "pt-BR": {
@@ -1605,6 +1767,12 @@
             "value": "메뉴 막대 아래에 메뉴 막대 순서대로 격자로 표시됩니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een raster onder de menubalk, in de volgorde van je menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1661,6 +1829,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "별 하나가 더 많은 사람이 Dimble를 찾게 합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een ster helpt meer mensen Dimble te vinden."
           }
         },
         "pt-BR": {
@@ -1721,6 +1895,12 @@
             "value": "정보"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1777,6 +1957,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "강조 색상"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accentkleur"
           }
         },
         "pt-BR": {
@@ -1837,6 +2023,12 @@
             "value": "접근 권한이 사라졌습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang kwijtgeraakt."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -1893,6 +2085,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "접근 허용됨"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang verleend"
           }
         },
         "pt-BR": {
@@ -1953,6 +2151,12 @@
             "value": "손쉬운 사용"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegankelijkheid"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2009,6 +2213,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "손쉬운 사용 접근이 꺼져 있습니다. 켜기…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang tot Toegankelijkheid staat uit. Zet het aan…"
           }
         },
         "pt-BR": {
@@ -2069,6 +2279,12 @@
             "value": "손쉬운 사용과 화면 기록이 켜져 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegankelijkheid en schermopname staan aan."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2125,6 +2341,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "손쉬운 사용은 Dimble가 아이콘을 인식하고 옮기는 방식이며 어떤 것도 Mac 밖으로 나가지 않습니다. 화면 기록은 선택 사항입니다. Dimble의 애니메이션 스타일이 macOS가 아이콘을 표시하고 숨기는 방식 위에서 재생되게 합니다. 아무것도 기록하거나 저장하지 않습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Via Toegankelijkheid ziet Dimble de symbolen en verplaatst het ze; er verlaat niets je Mac. Schermopname is optioneel: daarmee kunnen de animatiestijlen van Dimble over de manier waarop macOS symbolen toont en verbergt heen spelen. Er wordt niets opgenomen of bewaard."
           }
         },
         "pt-BR": {
@@ -2185,6 +2407,12 @@
             "value": "손쉬운 사용이 켜져 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegankelijkheid staat aan."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2241,6 +2469,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 동작"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acties voor %@"
           }
         },
         "pt-BR": {
@@ -2301,6 +2535,12 @@
             "value": "실행 중인 응용 프로그램"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actieve apps"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2357,6 +2597,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "별칭 추가…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg alias toe…"
           }
         },
         "pt-BR": {
@@ -2417,6 +2663,12 @@
             "value": "구분선 추가"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg scheidingsteken toe"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2473,6 +2725,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "단축키 추가…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een toetscombinatie toe…"
           }
         },
         "pt-BR": {
@@ -2533,6 +2791,12 @@
             "value": "막대에 구분선을 추가합니다. 타일을 클릭해 스타일을 고르세요"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een scheidingsteken toe aan de menubalk — klik op de tegel om een stijl te kiezen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2589,6 +2853,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행기 추가"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een starter toe"
           }
         },
         "pt-BR": {
@@ -2649,6 +2919,12 @@
             "value": "%@ 실행기 추가"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een starter toe voor %@"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2705,6 +2981,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "1분 추가"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een minuut toe"
           }
         },
         "pt-BR": {
@@ -2765,6 +3047,12 @@
             "value": "앱 실행기 추가"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een nieuwe appstarter toe"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2821,6 +3109,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "${section}에 구분선 추가"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een scheidingsteken toe aan ${section}"
           }
         },
         "pt-BR": {
@@ -2881,6 +3175,12 @@
             "value": "단축키 추가…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een toetscombinatie toe…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -2937,6 +3237,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 추가…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een symbool toe…"
           }
         },
         "pt-BR": {
@@ -2997,6 +3303,12 @@
             "value": "어떤 앱이든 메뉴 막대에 추가"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg elke app toe aan je menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3053,6 +3365,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "섹션에 구분선을 추가합니다. 셰브런 쪽 끝이나 아이콘 바로 뒤에 놓습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voegt een scheidingsteken toe aan een sectie, aan de kant van de chevron of direct na een symbool."
           }
         },
         "pt-BR": {
@@ -3113,6 +3431,12 @@
             "value": "뒤"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3169,6 +3493,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "0.1초 후"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 0,1 s"
           }
         },
         "pt-BR": {
@@ -3229,6 +3559,12 @@
             "value": "0.2초 후"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 0,2 s"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3285,6 +3621,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "0.3초 후"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 0,3 s"
           }
         },
         "pt-BR": {
@@ -3345,6 +3687,12 @@
             "value": "0.4초 후"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 0,4 s"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3401,6 +3749,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "0.5초 후"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 0,5 s"
           }
         },
         "pt-BR": {
@@ -3461,6 +3815,12 @@
             "value": "1초 후"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 1 seconde"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3517,6 +3877,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "2초 후"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 2 seconden"
           }
         },
         "pt-BR": {
@@ -3577,6 +3943,12 @@
             "value": "3초 후"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 3 seconden"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3633,6 +4005,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "5초 후"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na 5 seconden"
           }
         },
         "pt-BR": {
@@ -3693,6 +4071,12 @@
             "value": "0.5초 후"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na een halve seconde"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3746,6 +4130,12 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "AirDrop"
@@ -3809,6 +4199,12 @@
             "value": "한 번의 클릭으로 AirDrop."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop op één klik afstand."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3865,6 +4261,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "별칭"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alias"
           }
         },
         "pt-BR": {
@@ -3925,6 +4327,12 @@
             "value": "별칭과 단축키"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aliassen en toetscombinaties"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -3981,6 +4389,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 릴리스 ↗"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle versies ↗"
           }
         },
         "pt-BR": {
@@ -4041,6 +4455,12 @@
             "value": "화면 기록 허용"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sta schermopname toe"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4097,6 +4517,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "항상 숨김"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -4157,6 +4583,12 @@
             "value": "항상 숨김만"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen Altijd verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4213,6 +4645,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "항상 숨김도"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ook Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -4273,6 +4711,12 @@
             "value": "항상 숨김"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altijd verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4329,6 +4773,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "항상 메뉴에 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altijd in het menu"
           }
         },
         "pt-BR": {
@@ -4389,6 +4839,12 @@
             "value": "항상 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altijd zichtbaar"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4445,6 +4901,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "필요할 때 언제나 그 자리에"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altijd bij de hand als je ze nodig hebt"
           }
         },
         "pt-BR": {
@@ -4505,6 +4967,12 @@
             "value": "별칭을 지정하면 원하는 단어로 아이콘을 찾을 수 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een alias vindt een symbool via elk woord dat je wilt."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4561,6 +5029,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "별칭을 지정하면 원하는 단어로 아이콘을 찾을 수 있습니다. 단축키를 지정하면 어떤 앱에서든 해당 메뉴를 열 수 있습니다. 검색 결과에서 ⌘K를 눌러도 추가할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een alias vindt een symbool via elk woord dat je wilt. Een toetscombinatie opent zijn menu vanuit elke app. ⌘K op een zoekresultaat voegt ze ook toe."
           }
         },
         "pt-BR": {
@@ -4621,6 +5095,12 @@
             "value": "앱 실행기가 해결합니다. %@을(를) 여는 Dimble 아이콘으로, 다른 메뉴 막대 항목처럼 작동합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een appstarter lost dat op: een Dimble-symbool dat %@ opent en werkt als elk ander menubalkonderdeel."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4677,6 +5157,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘을 자기 자신 옆에 둘 수는 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een symbool kan niet naast zichzelf staan."
           }
         },
         "pt-BR": {
@@ -4737,6 +5223,12 @@
             "value": "애니메이션"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geanimeerd"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4793,6 +5285,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "애니메이션"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animatie"
           }
         },
         "pt-BR": {
@@ -4853,6 +5351,12 @@
             "value": "다른 앱에서 이미 %@ 를 사용합니다. 다른 조합을 누르세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een andere app gebruikt %@ al. Druk op een andere combinatie."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -4909,6 +5413,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 설정"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke instelling"
           }
         },
         "pt-BR": {
@@ -4969,6 +5479,12 @@
             "value": "앱 아이콘"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appsymbool"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5025,6 +5541,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "앱 실행기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appstarters"
           }
         },
         "pt-BR": {
@@ -5085,6 +5607,12 @@
             "value": "Dimble의 %@ 항목이 켜져 있는 동안 Apple의 지금 재생 중, 카메라 제어, AirDrop, 집중 모드, 타이머는 숨겨진 채로 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu afgespeeld, camerabediening, AirDrop, Focus en Timer van Apple blijven verborgen zolang %@ van Dimble aan staan."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5141,6 +5669,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble의 %@ 항목이 켜져 있는 동안 Apple의 지금 재생 중, 카메라 제어, AirDrop, 집중 모드, 타이머는 숨겨진 채로 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu afgespeeld, camerabediening, AirDrop, Focus en Timer van Apple blijven verborgen zolang %@ van Dimble aan staat."
           }
         },
         "pt-BR": {
@@ -5201,6 +5735,12 @@
             "value": "적용"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas toe"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5257,6 +5797,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "적용 (%lld)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas toe (%lld)"
           }
         },
         "pt-BR": {
@@ -5317,6 +5863,12 @@
             "value": "적용 중…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toepassen…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5373,6 +5925,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행 중이 아닌 앱"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps die niet actief zijn"
           }
         },
         "pt-BR": {
@@ -5433,6 +5991,12 @@
             "value": "실행 중이 아닌 앱을 흐리게 표시합니다. 클릭하면 열립니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps die niet actief zijn, gedimd. Met een klik open je er een."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5489,6 +6053,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 표시 여부"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worden symbolen getoond"
           }
         },
         "pt-BR": {
@@ -5549,6 +6119,12 @@
             "value": "${section} 아이콘 표시 여부"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worden de symbolen van ${section} getoond"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5605,6 +6181,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "화살표"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pijl"
           }
         },
         "pt-BR": {
@@ -5665,6 +6247,12 @@
             "value": "마지막 상태 그대로"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoals je het achterliet"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5721,6 +6309,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "패널 끝에 접혀 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aan het eind van het paneel, achter een vouw."
           }
         },
         "pt-BR": {
@@ -5781,6 +6375,12 @@
             "value": "자동"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5837,6 +6437,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "자동은 아이콘에 맞춥니다. 패널 가장자리를 드래그해도 됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch past zich aan je symbolen aan. Of sleep de rand van het paneel."
           }
         },
         "pt-BR": {
@@ -5897,6 +6503,12 @@
             "value": "뒤로"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terug"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -5953,6 +6565,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "지금 백업"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maak nu reservekopie"
           }
         },
         "pt-BR": {
@@ -6013,6 +6631,12 @@
             "value": "백업 중: %lld%%"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservekopie maken: %lld%%"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6069,6 +6693,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "백업 실패…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservekopie mislukt…"
           }
         },
         "pt-BR": {
@@ -6129,6 +6759,12 @@
             "value": "배터리"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batterij"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6185,6 +6821,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "동작"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedrag"
           }
         },
         "pt-BR": {
@@ -6245,6 +6887,12 @@
             "value": "%lld%% 미만"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onder %lld%%"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6301,6 +6949,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "파란색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blauw"
           }
         },
         "pt-BR": {
@@ -6361,6 +7015,12 @@
             "value": "밝기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Helderheid"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6417,6 +7077,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "검색의 ‘메뉴 막대에 보기’처럼 아이콘 하나만 메뉴 막대에 꺼냅니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haalt één symbool apart naar de menubalk, zoals Toon in menubalk dat in Zoeken doet."
           }
         },
         "pt-BR": {
@@ -6477,6 +7143,12 @@
             "value": "Time Machine 백업 탐색"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blader door Time Machine-reservekopieën"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6533,6 +7205,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "카메라"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera"
           }
         },
         "pt-BR": {
@@ -6593,6 +7271,12 @@
             "value": "카메라 및 마이크"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera en microfoon"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6649,6 +7333,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "카메라 및 마이크 표시기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera- en microfoonindicator"
           }
         },
         "pt-BR": {
@@ -6709,6 +7399,12 @@
             "value": "취소"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuleer"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6765,6 +7461,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "타이머 취소"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuleer timer"
           }
         },
         "pt-BR": {
@@ -6825,6 +7527,12 @@
             "value": "${setting} 변경"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig ${setting}"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6881,6 +7589,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 설정 변경"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig Dimble-instelling"
           }
         },
         "pt-BR": {
@@ -6941,6 +7655,12 @@
             "value": "단축키 변경…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig toetscombinatie…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -6997,6 +7717,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 변경"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig symbool"
           }
         },
         "pt-BR": {
@@ -7057,6 +7783,12 @@
             "value": "단축키 변경…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig toetscombinatie…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7113,6 +7845,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트 확인"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek naar updates"
           }
         },
         "pt-BR": {
@@ -7173,6 +7911,12 @@
             "value": "업데이트 확인…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek naar updates…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7229,6 +7973,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트 확인"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek naar updates"
           }
         },
         "pt-BR": {
@@ -7289,6 +8039,12 @@
             "value": "업데이트 확인 중…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoeken naar updates…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7345,6 +8101,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "쉐브론"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chevron"
           }
         },
         "pt-BR": {
@@ -7405,6 +8167,12 @@
             "value": "쉐브론 ‹"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chevron ‹"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7461,6 +8229,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "쉐브론 ›"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chevron ›"
           }
         },
         "pt-BR": {
@@ -7521,6 +8295,12 @@
             "value": "칩"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chip"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7577,6 +8357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "열 앱 선택"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een app om te starten"
           }
         },
         "pt-BR": {
@@ -7637,6 +8423,12 @@
             "value": "앱 선택…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een app…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7693,6 +8485,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "직접 선택"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies je eigen kleur"
           }
         },
         "pt-BR": {
@@ -7753,6 +8551,12 @@
             "value": "여기를 클릭하여 Dimble를 %@(으)로 업데이트하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik hier om Dimble bij te werken naar %@."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7809,6 +8613,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대의 타이머를 클릭해 닫으세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik op de timer in de menubalk om hem te sluiten."
           }
         },
         "pt-BR": {
@@ -7869,6 +8679,12 @@
             "value": "클릭한 뒤 새 단축키를 누르세요. ⌫ 는 끄기, ⎋ 는 취소입니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik en druk dan op de nieuwe toetscombinatie. ⌫ zet hem uit, ⎋ annuleert."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -7925,6 +8741,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "시계를 클릭하면 알림 센터 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klikken op de klok opent het berichtencentrum"
           }
         },
         "pt-BR": {
@@ -7985,6 +8807,12 @@
             "value": "색상환"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleurenwiel"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8041,6 +8869,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "열"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kolommen"
           }
         },
         "pt-BR": {
@@ -8101,6 +8935,12 @@
             "value": "계속"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ga door"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8157,6 +8997,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "제어 센터"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedieningspaneel"
           }
         },
         "pt-BR": {
@@ -8217,6 +9063,12 @@
             "value": "제어 센터는 항상 시계 옆에 있어 옮길 수 없습니다. 숨기려면 숨김 섹션에 놓으세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het bedieningspaneel staat altijd naast de klok en kan dus niet worden verplaatst. Zet het in een verborgen sectie om het te verbergen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8273,6 +9125,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "사용자 설정…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aangepast…"
           }
         },
         "pt-BR": {
@@ -8333,6 +9191,12 @@
             "value": "대시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liggend streepje"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8389,6 +9253,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "기본"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standaard"
           }
         },
         "pt-BR": {
@@ -8449,6 +9319,12 @@
             "value": "자리 없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste niet"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8505,6 +9381,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble %@ 사용 가능."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble %@ is beschikbaar."
           }
         },
         "pt-BR": {
@@ -8565,6 +9447,12 @@
             "value": "Dimble %@ 설치 완료"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble %@ is geïnstalleerd"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8621,6 +9509,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble %@ 준비 완료. 여기를 클릭하여 지금 설치하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble %@ staat klaar. Klik hier om het nu te installeren."
           }
         },
         "pt-BR": {
@@ -8681,6 +9575,12 @@
             "value": "Dimble 설정"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble-instellingen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8737,6 +9637,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 설정…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble-instellingen…"
           }
         },
         "pt-BR": {
@@ -8797,6 +9703,12 @@
             "value": "Dimble 앱 실행기 — 클릭하면 앱이 열립니다. 다른 Dimble 항목처럼 숨겨집니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble-appstarter — een klik opent de app; verbergt zoals elk Dimble-onderdeel"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8853,6 +9765,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble는 %@을(를) 숨길 수 있지만 macOS가 제자리에 고정하므로 편집기에서 옮길 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble kan %@ verbergen, maar macOS houdt het op een eigen plek, dus de editor kan het niet verplaatsen."
           }
         },
         "pt-BR": {
@@ -8913,6 +9831,12 @@
             "value": "Dimble이 아직 메뉴 막대를 읽을 수 없습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble kan de menubalk nog niet lezen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -8969,6 +9893,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "켜기 전에는 Dimble가 아이콘을 인식하거나 옮길 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble kan je symbolen pas zien of verplaatsen als het aan staat."
           }
         },
         "pt-BR": {
@@ -9029,6 +9959,12 @@
             "value": "Dimble는 무료입니다. 앞으로도 그렇습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble is gratis. En dat blijft zo."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9085,6 +10021,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble이 아이콘을 옮기는 중입니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble is symbolen aan het verplaatsen. Probeer het zo opnieuw."
           }
         },
         "pt-BR": {
@@ -9145,6 +10087,12 @@
             "value": "Dimble 항목"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble-onderdelen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9201,6 +10149,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble는 모든 아이콘을 마우스 한 번에 불러오고, 필요 없는 것은 시야 밖으로 치웁니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble houdt elk symbool binnen aanwijsbereik — en de symbolen die je nooit nodig hebt uit het zicht."
           }
         },
         "pt-BR": {
@@ -9261,6 +10215,12 @@
             "value": "Dimble가 클릭을 통과시켜 아이콘을 숨긴 채로도 시계가 작동합니다. 화면 기록 권한이 없으면 숨긴 아이콘이 매번 0.5초쯤 나타났다 사라집니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble laat de klik door, zodat de klok werkt terwijl je symbolen verborgen zijn. Zonder schermopname flitsen je verborgen symbolen elke keer ongeveer een halve seconde in en uit beeld."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9317,6 +10277,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "캡슐을 표시하려면 Dimble에 화면 기록이 필요합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble heeft schermopname nodig om het pilletje te tonen."
           }
         },
         "pt-BR": {
@@ -9377,6 +10343,12 @@
             "value": "Dimble는 언제나 한 번의 클릭으로 열 수 있습니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble blijft één klik verwijderd"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9433,6 +10405,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "막대의 빈 곳 어디서든 Dimble 메뉴를 엽니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het menu van Dimble vanaf elke lege plek in de menubalk."
           }
         },
         "pt-BR": {
@@ -9493,6 +10471,12 @@
             "value": "Dimble 자체 명령"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De eigen commando's van Dimble"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9549,6 +10533,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "닫기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluit"
           }
         },
         "pt-BR": {
@@ -9609,6 +10599,12 @@
             "value": "표시 언어"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weergavetaal"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9665,6 +10661,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "디스플레이"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beeldschermen"
           }
         },
         "pt-BR": {
@@ -9725,6 +10727,12 @@
             "value": "표시 안 함"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet tonen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9781,6 +10789,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "완료"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gereed"
           }
         },
         "pt-BR": {
@@ -9841,6 +10855,12 @@
             "value": "점"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stip"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -9897,6 +10917,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "점"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stippen"
           }
         },
         "pt-BR": {
@@ -9957,6 +10983,12 @@
             "value": "더블 클릭 시 항상 숨김 항목도 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dubbelklik toont ook Altijd verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10013,6 +11045,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트 자동 다운로드"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download updates automatisch"
           }
         },
         "pt-BR": {
@@ -10073,6 +11111,12 @@
             "value": "쉐브론 왼쪽으로 드래그하세요"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep me links van de chevron"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10129,6 +11173,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘을 쉐브론\n왼쪽으로 드래그."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep het symbool links\nvan de chevron."
           }
         },
         "pt-BR": {
@@ -10189,6 +11239,12 @@
             "value": "여기에 아이콘을 놓으세요"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet symbolen hier neer"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10245,6 +11301,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 스타일에 화면 기록이 필요합니다. 없으면 macOS가 자체 방식으로 아이콘을 밀어 넣습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke stijl vereist schermopname. Zonder schermopname schuift macOS de symbolen op zijn eigen manier."
           }
         },
         "pt-BR": {
@@ -10305,6 +11367,12 @@
             "value": "별칭 편집…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig alias…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10361,6 +11429,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "배치 편집"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig indeling"
           }
         },
         "pt-BR": {
@@ -10421,6 +11495,12 @@
             "value": "메뉴 막대 편집…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig menubalk…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10477,6 +11557,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "위쪽에 생긴 여유를 즐기세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geniet van de extra ruimte daarboven."
           }
         },
         "pt-BR": {
@@ -10537,6 +11623,12 @@
             "value": "모든 앱에서 %@ 를 편집에 사용합니다. 다른 조합을 누르세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke app gebruikt %@ voor bewerken. Druk op een andere combinatie."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10593,6 +11685,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 아이콘, 어디에 있든"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elk symbool, waar het ook staat"
           }
         },
         "pt-BR": {
@@ -10653,6 +11751,12 @@
             "value": "디스플레이마다 메뉴 막대가 따로 있어서 각각 숨기거나 표시할 수 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elk scherm heeft zijn eigen menubalk, dus elk kan verbergen of tonen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10709,6 +11813,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "눈"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oog"
           }
         },
         "pt-BR": {
@@ -10769,6 +11879,12 @@
             "value": "페이드"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vervagen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10825,6 +11941,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "빠른 사용자 전환"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snel van gebruiker wisselen"
           }
         },
         "pt-BR": {
@@ -10885,6 +12007,12 @@
             "value": "파일"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestand"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -10941,6 +12069,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "동작 필터링"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter acties"
           }
         },
         "pt-BR": {
@@ -11001,6 +12135,12 @@
             "value": "백업 마무리 중…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservekopie afronden…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11057,6 +12197,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "집중 모드"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus"
           }
         },
         "pt-BR": {
@@ -11117,6 +12263,12 @@
             "value": "집중 모드 설정…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focusinstellingen…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11173,6 +12325,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "매번 접기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke keer ingeklapt"
           }
         },
         "pt-BR": {
@@ -11233,6 +12391,12 @@
             "value": "새 버전과 다음 계획을 팔로우하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volg nieuwe versies en wat er nog komt."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11289,6 +12453,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "기록 지우기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergeet"
           }
         },
         "pt-BR": {
@@ -11349,6 +12519,12 @@
             "value": "한 달에 커피 한 잔부터. 업데이트를 이어가게 합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vanaf een kopje koffie per maand. Zo blijven de updates komen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11405,6 +12581,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhone에서"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Van je iPhone"
           }
         },
         "pt-BR": {
@@ -11465,6 +12647,12 @@
             "value": "일반"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algemeen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11521,6 +12709,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 레이아웃 가져오기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vraag menubalkindeling op"
           }
         },
         "pt-BR": {
@@ -11581,6 +12775,12 @@
             "value": "베타 버전 받기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ontvang bètaversies"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11634,6 +12834,12 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "GitHub"
@@ -11697,6 +12903,12 @@
             "value": "완전히 숨김. 셰브론을 더블 클릭하거나 ⌥-클릭할 때만 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voorgoed weg, tenzij je dubbelklikt of ⌥-klikt op de chevron"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11753,6 +12965,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "손쉬운 사용 접근 허용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verleen toegang tot Toegankelijkheid"
           }
         },
         "pt-BR": {
@@ -11813,6 +13031,12 @@
             "value": "접근 허용"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verleen toegang"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11869,6 +13093,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "초록색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groen"
           }
         },
         "pt-BR": {
@@ -11929,6 +13159,12 @@
             "value": "격자"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raster"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -11985,6 +13221,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "손잡이"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Greep"
           }
         },
         "pt-BR": {
@@ -12045,6 +13287,12 @@
             "value": "다른 앱이 사용 중입니다. 다른 단축키를 기록하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al in gebruik door een andere app — neem een andere op."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12101,6 +13349,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "16진수 색상"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hexkleur"
           }
         },
         "pt-BR": {
@@ -12161,6 +13415,12 @@
             "value": "숨김"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12217,6 +13477,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "숨김 + 항상 숨김"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen + Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -12277,6 +13543,12 @@
             "value": "숨긴 아이콘이 스스로 돌아옵니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen symbolen die vanzelf terugkomen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12333,6 +13605,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 숨기기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg symbolen"
           }
         },
         "pt-BR": {
@@ -12393,6 +13671,12 @@
             "value": "항목 숨기기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg onderdelen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12449,6 +13733,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 숨기기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg weer"
           }
         },
         "pt-BR": {
@@ -12509,6 +13799,12 @@
             "value": "다른 곳을 클릭하면 다시 숨김"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg weer als je ergens anders klikt"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12565,6 +13861,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 숨김"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbergt symbolen"
           }
         },
         "pt-BR": {
@@ -12625,6 +13927,12 @@
             "value": "이 macOS 빌드에서는 숨기기를 사용할 수 없습니다. 순서 변경은 계속 가능합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbergen is niet beschikbaar op deze macOS-build — herschikken werkt nog wel."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12681,6 +13989,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "기록"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschiedenis"
           }
         },
         "pt-BR": {
@@ -12741,6 +14055,12 @@
             "value": "⌘, ⌥ 또는 ⌃ 를 함께 누르세요. 그렇지 않으면 다른 앱에 입력됩니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houd ⌘, ⌥ of ⌃ ingedrukt met de toets, zodat hij niet in andere apps typt."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12797,6 +14117,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "막대에 마우스를 올려 살짝 보고, 쉐브론을 클릭해 전환하고(⌥⌘, 로 어디서든 가능), 오른쪽 클릭으로 설정을 엽니다. 나머지는 모두 Dimble 설정 › 메뉴 막대에서 정리할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijs de menubalk aan om te gluren, klik op de chevron om te wisselen (⌥⌘, doet het overal), klik er met de rechtermuisknop op voor instellingen. Al het andere regel je in Dimble-instellingen › Menubalk."
           }
         },
         "pt-BR": {
@@ -12857,6 +14183,12 @@
             "value": "아이콘"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbool"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -12913,6 +14245,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 간격"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symboolafstand"
           }
         },
         "pt-BR": {
@@ -12973,6 +14311,12 @@
             "value": "아이콘"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13029,6 +14373,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS의 « 뒤에 있는 아이콘은 아직 드래그할 수 없습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolen achter de « van macOS kunnen nog nergens vandaan worden gesleept"
           }
         },
         "pt-BR": {
@@ -13089,6 +14439,12 @@
             "value": "같은 앱의 아이콘은 함께 숨겨집니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolen van dezelfde app verbergen samen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13145,6 +14501,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "고른 아이콘은 위로 올라가고, 반복한 검색은 마지막 답으로 바로 이동합니다. 데이터는 이 Mac에만 저장됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolen die je kiest gaan omhoog, en een zoekopdracht die je herhaalt gaat direct naar je laatste antwoord. Het blijft op deze Mac."
           }
         },
         "pt-BR": {
@@ -13205,6 +14567,12 @@
             "value": "호환되지 않는 앱"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incompatibele app"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13261,6 +14629,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "호환되지 않는 앱이 메뉴 막대에 나타나지 않나요? 앱 실행기를 추가하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschijnt een incompatibele app niet in de menubalk? Voeg een appstarter toe."
           }
         },
         "pt-BR": {
@@ -13321,6 +14695,12 @@
             "value": "남색"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indigo"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13377,6 +14757,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "입력 소스"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invoerbron"
           }
         },
         "pt-BR": {
@@ -13437,6 +14823,12 @@
             "value": "다음에 종료할 때 설치됩니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt geïnstalleerd bij de volgende keer stoppen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13493,6 +14885,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "즉시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct"
           }
         },
         "pt-BR": {
@@ -13553,6 +14951,12 @@
             "value": "보이지 않는 간격"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onzichtbare tussenruimte"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13609,6 +15013,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행기가 준비되었습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De starter staat klaar"
           }
         },
         "pt-BR": {
@@ -13669,6 +15079,12 @@
             "value": "메뉴 막대에서 만든 그룹을 서로 떨어뜨려 둡니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houdt de groepen die je in de menubalk maakte uit elkaar."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13725,6 +15141,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에서 만든 그룹을 한 줄에 하나씩 모아 둡니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houdt de groepen die je in de menubalk maakte bij elkaar, één rij per groep."
           }
         },
         "pt-BR": {
@@ -13785,6 +15207,12 @@
             "value": "카메라, 마이크 또는 SharePlay가 켜져 있을 때 알 수 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie wanneer je camera, microfoon of SharePlay aan staat."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13841,6 +15269,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "카메라, 마이크 또는 SharePlay가 켜져 있을 때 알 수 있습니다. 화면 기록 권한이 없으면 클릭할 때 숨긴 아이콘이 잠깐 스쳐 보입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie wanneer je camera, microfoon of SharePlay aan staat. Zonder schermopname flitsen de verborgen symbolen even voorbij als je erop klikt."
           }
         },
         "pt-BR": {
@@ -13901,6 +15335,12 @@
             "value": "언어"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taal"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -13957,6 +15397,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "마지막 확인 %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatst gecontroleerd %@"
           }
         },
         "pt-BR": {
@@ -14017,6 +15463,12 @@
             "value": "나중에"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14073,6 +15525,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”에 최근 백업"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste reservekopie naar ‘%@’"
           }
         },
         "pt-BR": {
@@ -14133,6 +15591,12 @@
             "value": "로그인 시 열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open bij inloggen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14189,6 +15653,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행기를 추가했습니다 — 이제 %@ 설정에서 이 아이콘을 끄세요"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starter toegevoegd — zet dit symbool nu uit in de instellingen van %@"
           }
         },
         "pt-BR": {
@@ -14249,6 +15719,12 @@
             "value": "레이아웃"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indeling"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14305,6 +15781,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "더 알아보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer informatie"
           }
         },
         "pt-BR": {
@@ -14365,6 +15847,12 @@
             "value": "쉐브론 왼쪽은 숨고 오른쪽은 남습니다. 실제 막대에서는 ⌘를 누른 채 드래그하거나, Dimble 설정에서 모두 정리하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links van de chevron verbergt, rechts blijft. In je echte menubalk houd je ⌘ ingedrukt tijdens het slepen — of je regelt alles in de instellingen van Dimble."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14421,6 +15909,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실시간 현황"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-activiteiten"
           }
         },
         "pt-BR": {
@@ -14481,6 +15975,12 @@
             "value": "화면 잠금"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergrendel scherm"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14537,6 +16037,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "로그인 윈도우…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inlogvenster…"
           }
         },
         "pt-BR": {
@@ -14597,6 +16103,12 @@
             "value": "화살표를 위한 공간을 만들었습니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruimte gemaakt voor de chevron"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14653,6 +16165,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "미디어"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
           }
         },
         "pt-BR": {
@@ -14713,6 +16231,12 @@
             "value": "미디어 제어"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mediabediening"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14769,6 +16293,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menubalk"
           }
         },
         "pt-BR": {
@@ -14829,6 +16359,12 @@
             "value": "메뉴 막대 아이콘"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menubalksymbool"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -14885,6 +16421,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menubalk"
           }
         },
         "pt-BR": {
@@ -14945,6 +16487,12 @@
             "value": "메뉴 막대 아이콘"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menubalksymbool"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15001,6 +16549,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "가운데 클릭 시 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middelklik toont"
           }
         },
         "pt-BR": {
@@ -15061,6 +16615,12 @@
             "value": "분"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minuten"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15117,6 +16677,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@(이)라는 아이콘이 여러 개 있습니다. 메뉴 막대 레이아웃 가져오기의 id를 사용하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is meer dan één symbool met de naam %@. Gebruik de id uit Vraag menubalkindeling op."
           }
         },
         "pt-BR": {
@@ -15177,6 +16743,12 @@
             "value": "${icon}을(를) ${section}(으)로 이동"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verplaats ${icon} naar ${section}"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15233,6 +16805,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 아이콘 이동"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verplaats menubalksymbool"
           }
         },
         "pt-BR": {
@@ -15293,6 +16871,12 @@
             "value": "막대를 편집기와 맞춥니다: 내 순서대로, 각 아이콘을 셰브런에서 해당 섹션 쪽에 둡니다. 각 아이콘은 커서를 숨긴 채 한 번만 끌리며, 누르기 전에는 아무것도 움직이지 않습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet de menubalk gelijk aan de editor: jouw volgorde, en elk symbool aan de kant van de chevron die bij zijn sectie hoort. Elk symbool wordt één keer versleept met de cursor verborgen; er beweegt niets tot je hierop drukt."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15349,6 +16933,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "‘항상 숨김’으로 이동"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verplaats naar Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -15409,6 +16999,12 @@
             "value": "‘숨김’으로 이동"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verplaats naar Verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15465,6 +17061,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "‘표시’로 이동"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verplaats naar Zichtbaar"
           }
         },
         "pt-BR": {
@@ -15525,6 +17127,12 @@
             "value": "아이콘을 표시, 숨김 또는 항상 숨김으로 옮깁니다. 뒤따를 아이콘을 지정하면 바로 그 뒤에 놓입니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verplaatst een symbool naar Zichtbaar, Verborgen of Altijd verborgen. Geef een symbool op om te volgen, dan komt het direct daarachter."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15581,6 +17189,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "각 아이콘 아래에 이름을 표시합니다. 끄면 한 줄에 더 많이 들어갑니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen onder elk symbool. Uit past er meer op een rij."
           }
         },
         "pt-BR": {
@@ -15641,6 +17255,12 @@
             "value": "직접 붙인 이름"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen die je geeft"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15697,6 +17317,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "화면 기록이 필요합니다. Dimble은 메뉴 막대 이미지 위에서 아이콘을 움직입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vereist schermopname. Dimble animeert de symbolen over een afbeelding van de menubalk."
           }
         },
         "pt-BR": {
@@ -15757,6 +17383,12 @@
             "value": "화면 기록이 필요합니다. Dimble은 메뉴 막대 이미지로 캡슐을 그립니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vereist schermopname. Dimble tekent het pilletje vanuit een afbeelding van de menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15813,6 +17445,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "안 함"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nooit"
           }
         },
         "pt-BR": {
@@ -15873,6 +17511,12 @@
             "value": "새로움"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuw"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -15929,6 +17573,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "새 항목"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe onderdelen"
           }
         },
         "pt-BR": {
@@ -15989,6 +17639,12 @@
             "value": "새 메뉴 막대 아이콘은 이 섹션에 들어갑니다. 이 표시를 다른 섹션으로 끌어 위치를 바꾸세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe menubalksymbolen komen in deze sectie terecht. Sleep deze markering naar een andere sectie om dat te wijzigen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16045,6 +17701,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "다음 트랙"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volgende track"
           }
         },
         "pt-BR": {
@@ -16105,6 +17767,12 @@
             "value": "선택된 백업 디스크 없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen reservekopieschijf geselecteerd"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16161,6 +17829,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "일치하는 아이콘이 없습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen symbolen gevonden"
           }
         },
         "pt-BR": {
@@ -16221,6 +17895,12 @@
             "value": "결과 없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen resultaten"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16277,6 +17957,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "보관함에 단축어가 없습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen opdrachten in je bibliotheek"
           }
         },
         "pt-BR": {
@@ -16337,6 +18023,12 @@
             "value": "없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16393,6 +18085,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아직 없습니다. 아이콘에 나만의 단어를 지정하거나, 어떤 앱에서든 열 수 있는 단축키를 지정하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen. Geef een symbool een eigen woord, of een toetscombinatie die het vanuit elke app opent."
           }
         },
         "pt-BR": {
@@ -16453,6 +18151,12 @@
             "value": "일부 아이콘을 옮기지 못했습니다. 설정 › 메뉴 막대에서 적용을 눌러 다시 시도하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet elk symbool kon worden verplaatst. Druk op Pas toe in Instellingen › Menubalk om het opnieuw te proberen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16509,6 +18213,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아직 제자리가 아닙니다. 이 섹션과 함께 숨겨지지만 적용할 때까지 셰브런 반대편에 있습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog niet op zijn plek — het verbergt mee met deze sectie, maar staat aan de andere kant van de chevron tot Pas toe het verplaatst"
           }
         },
         "pt-BR": {
@@ -16569,6 +18279,12 @@
             "value": "현재 메뉴 막대에 없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Staat nu niet in de menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16625,6 +18341,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행 중이 아님"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet actief"
           }
         },
         "pt-BR": {
@@ -16685,6 +18407,12 @@
             "value": "노치"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notch"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16741,6 +18469,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niets"
           }
         },
         "pt-BR": {
@@ -16801,6 +18535,12 @@
             "value": "숨긴 항목 없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niets verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16857,6 +18597,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "노치 뒤에 가려지는 것이 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er verdwijnt niets achter de notch."
           }
         },
         "pt-BR": {
@@ -16917,6 +18663,12 @@
             "value": "실행 중인 항목 없음"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niets actief"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -16973,6 +18725,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "지금 실행 중인 항목이 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is nu niets actief."
           }
         },
         "pt-BR": {
@@ -17033,6 +18791,12 @@
             "value": "알림 센터"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berichtencentrum"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17089,6 +18853,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트가 있으면 알림"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waarschuw me als er een update beschikbaar is"
           }
         },
         "pt-BR": {
@@ -17149,6 +18919,12 @@
             "value": "지금 재생 중, 카메라 제어, AirDrop, 집중 모드, 타이머"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu afgespeeld, camerabediening, AirDrop, Focus, Timer"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17205,6 +18981,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "끄기. 더 부드러운 표시·숨기기 애니메이션, 라이브 액티비티, 깔끔한 시계 클릭을 위해 켜세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uit. Zet het aan voor vloeiendere animaties bij tonen en verbergen, live-activiteiten en een nette klik op de klok."
           }
         },
         "pt-BR": {
@@ -17265,6 +19047,12 @@
             "value": "배터리 사용 중"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Op batterijstroom"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17321,6 +19109,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "쉐브론과 빈 곳에서."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Op de chevron, en op een lege plek."
           }
         },
         "pt-BR": {
@@ -17381,6 +19175,12 @@
             "value": "쉐브론에서."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Op de chevron."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17437,6 +19237,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "한 사람이 저녁과 주말에 만들고 있습니다. 계정도, 추적도, 유료 유도도 없습니다.\n메뉴 막대에 자리를 얻었다면 이렇게 도울 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eén persoon bouwt het in de avonden en weekenden. Geen account, geen tracking, geen upsell.\nHeeft het een plekje in je menubalk verdiend? Zo kun je helpen."
           }
         },
         "pt-BR": {
@@ -17497,6 +19303,12 @@
             "value": "메뉴 막대 아래에 같은 크기로 한 줄로 표시됩니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eén rij onder de menubalk, op menubalkformaat."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17553,6 +19365,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "앱 실행 중에만"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen als de app actief is"
           }
         },
         "pt-BR": {
@@ -17613,6 +19431,12 @@
             "value": "${icon} 열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open ${icon}"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17669,6 +19493,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@"
           }
         },
         "pt-BR": {
@@ -17729,6 +19559,12 @@
             "value": "로그인 시 Dimble 열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Dimble bij inloggen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17785,6 +19621,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open menu"
           }
         },
         "pt-BR": {
@@ -17845,6 +19687,12 @@
             "value": "메뉴 막대 아이콘 열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open menubalksymbool"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -17901,6 +19749,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 설정 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open menubalkinstellingen"
           }
         },
         "pt-BR": {
@@ -17961,6 +19815,12 @@
             "value": "알림 센터 열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open berichtencentrum"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18017,6 +19877,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "컨텍스트 메뉴 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open rechtsklikmenu"
           }
         },
         "pt-BR": {
@@ -18077,6 +19943,12 @@
             "value": "설정 열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Instellingen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18133,6 +20005,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "단축어 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Opdrachten"
           }
         },
         "pt-BR": {
@@ -18193,6 +20071,12 @@
             "value": "Time Machine 설정 열기…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Time Machine-instellingen…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18249,6 +20133,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 텍스트가 입력된 상태로 Dimble 검색을 엽니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent de zoekfunctie van Dimble, met deze tekst al ingetypt."
           }
         },
         "pt-BR": {
@@ -18309,6 +20199,12 @@
             "value": "아이콘이 어디에 있든 클릭한 것처럼 메뉴를 엽니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent het menu van een symbool, zoals een klik erop doet, waar het symbool ook staat."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18365,6 +20261,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "열리는 곳"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent vanaf"
           }
         },
         "pt-BR": {
@@ -18425,6 +20327,12 @@
             "value": "선택 사항"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optioneel"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18481,6 +20389,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "주황색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oranje"
           }
         },
         "pt-BR": {
@@ -18541,6 +20455,12 @@
             "value": "패널에 표시하지 않습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet in het paneel."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18597,6 +20517,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "패널에 표시하지 않습니다. %@을(를) 누르면 찾을 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet in het paneel. Druk op %@ om ze te bereiken."
           }
         },
         "pt-BR": {
@@ -18657,6 +20583,12 @@
             "value": "한 줄의 오른쪽 클릭 메뉴에서 켜기 전까지 표시하지 않습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet in de rij tot je ze aanzet in het rechtsklikmenu."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18713,6 +20645,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "한 줄에 표시하지 않습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet in de rij."
           }
         },
         "pt-BR": {
@@ -18773,6 +20711,12 @@
             "value": "한 줄에 표시하지 않습니다. %@을(를) 누르면 찾을 수 있습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet in de rij. Druk op %@ om ze te bereiken."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18829,6 +20773,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "평소엔 숨기고, 올리거나 클릭하면 돌아옵니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uit het zicht, terug met aanwijzen of een klik"
           }
         },
         "pt-BR": {
@@ -18889,6 +20839,12 @@
             "value": "패널"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paneel"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -18945,6 +20901,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "일시 정지"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauzeer"
           }
         },
         "pt-BR": {
@@ -19005,6 +20967,12 @@
             "value": "권한"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toestemmingen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19061,6 +21029,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "이름, 열, 그룹을 설정하려면 패널이나 한 줄을 고르세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies Paneel of Rij om namen, kolommen en groepen in te stellen."
           }
         },
         "pt-BR": {
@@ -19121,6 +21095,12 @@
             "value": "화면에서 색상 선택"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een kleur van het scherm"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19177,6 +21157,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhone가 메뉴 막대로 보내는 캡슐"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilletjes die je iPhone naar de menubalk stuurt"
           }
         },
         "pt-BR": {
@@ -19237,6 +21223,12 @@
             "value": "분홍색"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roze"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19293,6 +21285,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS가 고정함"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vastgezet door macOS"
           }
         },
         "pt-BR": {
@@ -19353,6 +21351,12 @@
             "value": "macOS가 고정함 — Dimble가 숨길 수는 있지만 옮길 수는 없습니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vastgezet door macOS — Dimble kan het verbergen, maar niet verplaatsen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19409,6 +21413,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "세로선"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streep"
           }
         },
         "pt-BR": {
@@ -19469,6 +21479,12 @@
             "value": "막대에서 바로 재생, 일시정지, 곡 넘기기."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speel af, pauzeer en wissel van track zonder de menubalk te verlaten."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19525,6 +21541,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "백업 준비 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservekopie voorbereiden…"
           }
         },
         "pt-BR": {
@@ -19585,6 +21607,12 @@
             "value": "새 단축키를 누르세요. ⎋ 로 취소합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Druk op de nieuwe toetscombinatie. ⎋ annuleert."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19641,6 +21669,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "↩ 로 저장, ⎋ 로 취소합니다. 비워 두면 별칭이 제거됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Druk op ↩ om te bewaren, ⎋ om te annuleren. Laat het leeg om de alias te verwijderen."
           }
         },
         "pt-BR": {
@@ -19701,6 +21735,12 @@
             "value": "이전 트랙"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorige track"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19757,6 +21797,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "보라색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paars"
           }
         },
         "pt-BR": {
@@ -19817,6 +21863,12 @@
             "value": "나와 있는 아이콘을 다시 숨깁니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bergt de symbolen op die uitgeklapt zijn."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19873,6 +21925,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "‘메뉴 막대 레이아웃 가져오기’의 레이아웃대로 아이콘을 배치합니다. 레이아웃에 없는 아이콘은 현재 섹션에 남습니다. 레이아웃에 있지만 메뉴 막대에 없는 아이콘을 돌려줍니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet de symbolen waar een indeling uit Vraag menubalkindeling op ze heeft. Symbolen die er niet in staan blijven in hun sectie. Geeft de genoemde symbolen terug die niet in de menubalk staan."
           }
         },
         "pt-BR": {
@@ -19933,6 +21991,12 @@
             "value": "빠른 메모"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snelle notitie"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -19989,6 +22053,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 종료"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop %@"
           }
         },
         "pt-BR": {
@@ -20049,6 +22119,12 @@
             "value": "Dimble 종료"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Dimble"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20105,6 +22181,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "단축키 기록"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neem toetscombinatie op"
           }
         },
         "pt-BR": {
@@ -20165,6 +22247,12 @@
             "value": "언어를 변경하기 위해 Dimble를 다시 실행할까요?"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble opnieuw starten om de taal te wijzigen?"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20221,6 +22309,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "지금 다시 실행"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start nu opnieuw"
           }
         },
         "pt-BR": {
@@ -20281,6 +22375,12 @@
             "value": "새 간격으로 Dimble와 시스템 아이콘을 다시 시작합니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Dimble en de systeemsymbolen opnieuw met de nieuwe afstand"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20337,6 +22437,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "적용하려면 Dimble가 다시 실행됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble start opnieuw om dit toe te passen."
           }
         },
         "pt-BR": {
@@ -20397,6 +22503,12 @@
             "value": "제거"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20453,6 +22565,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "${separator} 제거"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder ${separator}"
           }
         },
         "pt-BR": {
@@ -20513,6 +22631,12 @@
             "value": "구분선 제거"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder scheidingsteken"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20569,6 +22693,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "단축키 제거"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder toetscombinatie"
           }
         },
         "pt-BR": {
@@ -20629,6 +22759,12 @@
             "value": "별칭과 단축키 제거"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder alias en toetscombinatie"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20685,6 +22821,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "구분선 제거"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder scheidingsteken"
           }
         },
         "pt-BR": {
@@ -20745,6 +22887,12 @@
             "value": "메뉴 막대에서 구분선을 제거합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijdert een scheidingsteken uit de menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20801,6 +22949,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "소개 다시 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekijk de introductie opnieuw"
           }
         },
         "pt-BR": {
@@ -20861,6 +23015,12 @@
             "value": "문제 신고"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meld een probleem"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -20917,6 +23077,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "재설정"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstel"
           }
         },
         "pt-BR": {
@@ -20977,6 +23143,12 @@
             "value": "기본값으로 재설정"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstel standaardwaarde"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21033,6 +23205,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 로 되돌리기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstel %@"
           }
         },
         "pt-BR": {
@@ -21093,6 +23271,12 @@
             "value": "재개"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hervat"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21149,6 +23333,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 시도"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer opnieuw"
           }
         },
         "pt-BR": {
@@ -21209,6 +23399,12 @@
             "value": "Return을 누르면 바로 이동합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return brengt je er direct naartoe."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21265,6 +23461,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonen"
           }
         },
         "pt-BR": {
@@ -21325,6 +23527,12 @@
             "value": "빈 곳을 클릭하면 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon bij klik op een lege plek"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21381,6 +23589,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "마우스를 올리면 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon bij aanwijzen"
           }
         },
         "pt-BR": {
@@ -21441,6 +23655,12 @@
             "value": "즉시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meteen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21497,6 +23717,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대의 오른쪽 절반."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechterhelft van de menubalk."
           }
         },
         "pt-BR": {
@@ -21557,6 +23783,12 @@
             "value": "오른쪽 클릭 메뉴"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechtsklikmenu"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21613,6 +23845,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "약간 넓게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruim"
           }
         },
         "pt-BR": {
@@ -21673,6 +23911,12 @@
             "value": "한 줄"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rij"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21729,6 +23973,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "지금 실행 중인 항목과 끈 항목입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat nu actief is, plus alles wat je hebt uitgezet."
           }
         },
         "pt-BR": {
@@ -21789,6 +24039,12 @@
             "value": "단축어를 실행합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voert de opdracht uit."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21845,6 +24101,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "패널 탭과 같게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zelfde als tabblad Paneel"
           }
         },
         "pt-BR": {
@@ -21905,6 +24167,12 @@
             "value": "화면 기록"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schermopname"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -21961,6 +24229,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "화면 기록이 켜져 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schermopname staat aan."
           }
         },
         "pt-BR": {
@@ -22021,6 +24295,12 @@
             "value": "화면 기록 켜짐"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schermopname aan"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22077,6 +24357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "검색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek"
           }
         },
         "pt-BR": {
@@ -22137,6 +24423,12 @@
             "value": "메뉴 막대 검색"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doorzoek menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22193,6 +24485,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@개의 아이콘에서 검색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek in %@ symbolen"
           }
         },
         "pt-BR": {
@@ -22253,6 +24551,12 @@
             "value": "검색이 연 항목을 학습합니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoeken leert wat je opent"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22309,6 +24613,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 검색"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doorzoek de menubalk"
           }
         },
         "pt-BR": {
@@ -22369,6 +24679,12 @@
             "value": "메뉴 막대에서 ${text} 검색"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doorzoek de menubalk naar ${text}"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22425,6 +24741,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "검색…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek…"
           }
         },
         "pt-BR": {
@@ -22485,6 +24807,12 @@
             "value": "섹션"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sectie"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22541,6 +24869,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "새로운 기능 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekijk wat er nieuw is"
           }
         },
         "pt-BR": {
@@ -22601,6 +24935,12 @@
             "value": "실시간 현황이 진행 중일 때 알려 주고 한 번의 클릭으로 다시 표시합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie wanneer een live-activiteit actief is en haal hem met één klik terug."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22657,6 +24997,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "켜진 집중 모드를 보고 한 번의 클릭으로 바꾸세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie welke focus aan staat en wissel met één klik."
           }
         },
         "pt-BR": {
@@ -22717,6 +25063,12 @@
             "value": "구분선"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheidingsteken"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22773,6 +25125,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 뒤의 구분선"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheidingsteken na %@"
           }
         },
         "pt-BR": {
@@ -22833,6 +25191,12 @@
             "value": "%@ 앞의 구분선"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheidingsteken voor %@"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -22889,6 +25253,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에서 구분선의 불투명도"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dekking van scheidingstekens in de menubalk"
           }
         },
         "pt-BR": {
@@ -22949,6 +25319,12 @@
             "value": "구분자에서 새 줄 시작"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheidingstekens beginnen een nieuwe rij"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23005,6 +25381,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 레이아웃 설정"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel menubalkindeling in"
           }
         },
         "pt-BR": {
@@ -23065,6 +25447,12 @@
             "value": "디스플레이별 설정은 [설정 › 디스플레이](dimble-settings:displays)에서 합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel per beeldscherm in bij [Instellingen › Beeldschermen](dimble-settings:displays)."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23121,6 +25509,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 레이아웃을 ${layout}(으)로 설정"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel de menubalkindeling in op ${layout}"
           }
         },
         "pt-BR": {
@@ -23181,6 +25575,12 @@
             "value": "설정"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instelling"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23237,6 +25637,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "설정 버튼"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingenknop"
           }
         },
         "pt-BR": {
@@ -23297,6 +25703,12 @@
             "value": "설정 › 메뉴 막대에 적용되지 않은 변경 사항이 있습니다. 먼저 적용을 누르세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingen › Menubalk heeft wijzigingen die wachten. Druk daar eerst op Pas toe."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23353,6 +25765,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "준비 완료."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je bent er klaar voor."
           }
         },
         "pt-BR": {
@@ -23413,6 +25831,12 @@
             "value": "단축어"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdracht"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23469,6 +25893,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "단축어 버튼"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtknop"
           }
         },
         "pt-BR": {
@@ -23529,6 +25959,12 @@
             "value": "단축어"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachten"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23585,6 +26021,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 ${icon} 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon ${icon} in de menubalk"
           }
         },
         "pt-BR": {
@@ -23645,6 +26087,12 @@
             "value": "항상 숨김 항목만 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon alleen Altijd verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23701,6 +26149,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "항상 숨김 항목도 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon ook Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -23761,6 +26215,12 @@
             "value": "항상 숨김 항목만 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon alleen Altijd verborgen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23817,6 +26277,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "항상 숨김 항목도 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon ook Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -23877,6 +26343,12 @@
             "value": "닫힌 앱 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon gesloten apps"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -23933,6 +26405,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 Dimble 아이콘 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon Dimble-symbool in de menubalk"
           }
         },
         "pt-BR": {
@@ -23993,6 +26471,12 @@
             "value": "숨긴 아이콘 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon verborgen symbolen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24049,6 +26533,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "숨긴 항목 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon verborgen onderdelen"
           }
         },
         "pt-BR": {
@@ -24109,6 +26599,12 @@
             "value": "메뉴 막대에 아이콘 보기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon symbool in menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24165,6 +26661,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "실시간 현황 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon live-activiteiten"
           }
         },
         "pt-BR": {
@@ -24225,6 +26727,12 @@
             "value": "이름 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon namen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24281,6 +26789,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "숨김과 항상 숨김 사이에 선 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon een lijn tussen Verborgen en Altijd verborgen"
           }
         },
         "pt-BR": {
@@ -24341,6 +26855,12 @@
             "value": "닫힌 앱 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon gesloten apps"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24397,6 +26917,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "숨긴 아이콘 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon verborgen symbolen"
           }
         },
         "pt-BR": {
@@ -24457,6 +26983,12 @@
             "value": "숨긴 아이콘 표시 위치"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon verborgen symbolen in"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24513,6 +27045,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon in menubalk"
           }
         },
         "pt-BR": {
@@ -24573,6 +27111,12 @@
             "value": "이름 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon namen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24629,6 +27173,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 표시/숨김, 배치 편집, 애니메이션 전환, 업데이트 확인."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon of verberg je symbolen, wijzig de indeling, wissel de animatie, zoek naar updates."
           }
         },
         "pt-BR": {
@@ -24689,6 +27239,12 @@
             "value": "막대에 캡슐 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon de pilletjes in de menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24745,6 +27301,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "필요할 때 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon wanneer het ertoe doet"
           }
         },
         "pt-BR": {
@@ -24805,6 +27367,12 @@
             "value": "표시 중일 때 보이기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon zolang uitgeklapt"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24861,6 +27429,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 아이콘 표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toont alle symbolen"
           }
         },
         "pt-BR": {
@@ -24921,6 +27495,12 @@
             "value": "숨긴 아이콘까지 모두 표시합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toont elk symbool, ook de verborgen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -24977,6 +27557,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "숨긴 아이콘을 표시합니다. 켜면 항상 숨김 아이콘도 표시합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toont de verborgen symbolen, en ook die in Altijd verborgen als je dat aanzet."
           }
         },
         "pt-BR": {
@@ -25037,6 +27623,12 @@
             "value": "막대에 나타나는 조건"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschijnt in de menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25090,6 +27682,12 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Siri"
@@ -25153,6 +27751,12 @@
             "value": "Siri 설정…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri-instellingen…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25209,6 +27813,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Siri와 Time Machine은 macOS가 잠근 시스템 아이콘입니다. 아래에서 Dimble의 Siri와 Time Machine을 켜면 따로 옮길 수 있는 아이콘이 됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri en Time Machine zijn vergrendelde systeemsymbolen van macOS. Zet hieronder Siri en Time Machine van Dimble aan voor aparte symbolen die je kunt verplaatsen."
           }
         },
         "pt-BR": {
@@ -25269,6 +27879,12 @@
             "value": "Siri는 macOS가 잠근 시스템 아이콘입니다. 아래에서 Dimble의 Siri를 켜면 옮길 수 있는 아이콘이 됩니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri is een vergrendeld systeemsymbool van macOS. Zet hieronder Siri van Dimble aan voor een symbool dat je kunt verplaatsen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25325,6 +27941,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "옮길 수 있는 Siri 아이콘. 켜져 있는 동안 Apple의 아이콘을 대신합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri, als symbool dat je kunt verplaatsen. Vervangt die van Apple zolang hij aan staat."
           }
         },
         "pt-BR": {
@@ -25385,6 +28007,12 @@
             "value": "이 백업 건너뛰기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sla deze reservekopie over"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25441,6 +28069,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "작은 점"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleine stip"
           }
         },
         "pt-BR": {
@@ -25501,6 +28135,12 @@
             "value": "더 작은 업데이트를 더 자주. 안정 버전은 1~2주마다 모아서 배포합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleinere updates, vaker. Stabiele versies bundelen ze elke week of twee."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25557,6 +28197,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "부드럽게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vloeiend"
           }
         },
         "pt-BR": {
@@ -25617,6 +28263,12 @@
             "value": "약간 좁게"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25673,6 +28325,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘 사이 간격"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruimte tussen symbolen"
           }
         },
         "pt-BR": {
@@ -25733,6 +28391,12 @@
             "value": "메뉴 막대에서 여백의 너비"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breedte van tussenruimtes in de menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25789,6 +28453,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub에서 후원하기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sponsor op GitHub"
           }
         },
         "pt-BR": {
@@ -25849,6 +28519,12 @@
             "value": "GitHub에서 별 주기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geef een ster op GitHub"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -25905,6 +28581,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "시작"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
           }
         },
         "pt-BR": {
@@ -25965,6 +28647,12 @@
             "value": "한 번의 클릭으로 빠른 메모를 시작하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Begin met één klik een snelle notitie."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26021,6 +28709,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 사용 시작"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Begin met Dimble"
           }
         },
         "pt-BR": {
@@ -26081,6 +28775,12 @@
             "value": "정적"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statisch"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26137,6 +28837,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 아이콘을 숨긴 동안은 켜진 상태로 유지됩니다. 여기로 돌아오는 길입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blijft aan zolang het Dimble-symbool verborgen is. Het is je weg terug hierheen."
           }
         },
         "pt-BR": {
@@ -26197,6 +28903,12 @@
             "value": "앱이 놓은 자리에 그대로 있습니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blijft waar de app het neerzette"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26253,6 +28965,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 시작할 때까지 이전 간격 유지: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog op de oude afstand tot opnieuw gestart: %@"
           }
         },
         "pt-BR": {
@@ -26313,6 +29031,12 @@
             "value": "백업 중단 중…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservekopie stoppen…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26369,6 +29093,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "한 번의 클릭으로 사용자 전환 또는 화면 잠금."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wissel van gebruiker of vergrendel het scherm met één klik."
           }
         },
         "pt-BR": {
@@ -26429,6 +29159,12 @@
             "value": "시스템"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeem"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26485,6 +29221,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "시스템 추가 항목"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemextra's"
           }
         },
         "pt-BR": {
@@ -26545,6 +29287,12 @@
             "value": "숨기고 옮길 수 있는 시스템 기능 아이콘"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemfuncties als symbolen die je kunt verbergen en verplaatsen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26601,6 +29349,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "시스템 아이콘. Dimble가 배치합니다. 막대에 표시할지는 시스템 설정 › 메뉴 막대에서 정합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemsymbool. Dimble plaatst het. Of het in de menubalk staat, stel je in bij Systeeminstellingen › Menubalk."
           }
         },
         "pt-BR": {
@@ -26661,6 +29415,12 @@
             "value": "시스템 언어"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemtaal"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26717,6 +29477,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Siri에게 말하기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Praat met Siri"
           }
         },
         "pt-BR": {
@@ -26777,6 +29543,12 @@
             "value": "친구에게 알리기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertel het een vriend"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26833,6 +29605,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "텍스트"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst"
           }
         },
         "pt-BR": {
@@ -26893,6 +29671,12 @@
             "value": "감사"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedankt"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -26949,6 +29733,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 레이아웃이 아닙니다. ‘메뉴 막대 레이아웃 가져오기’가 돌려주는 내용을 텍스트나 파일로 사용하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dat is geen menubalkindeling. Gebruik wat Vraag menubalkindeling op teruggeeft, als tekst of als bestand."
           }
         },
         "pt-BR": {
@@ -27009,6 +29799,12 @@
             "value": "최신 버전 Dimble의 레이아웃입니다. 사용하려면 Dimble을 업데이트하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die indeling komt van een nieuwere Dimble. Werk Dimble bij om hem te gebruiken."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27065,6 +29861,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "비결은 이게 전부입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer is het niet."
           }
         },
         "pt-BR": {
@@ -27125,6 +29927,12 @@
             "value": "화살표가 들어가지 않습니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De chevron past niet"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27181,6 +29989,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "쉐브론이 경계입니다. 왼쪽의 모든 것이 숨겨집니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De chevron is de grens: alles links ervan wordt opgeborgen."
           }
         },
         "pt-BR": {
@@ -27241,6 +30055,12 @@
             "value": "시계는 항상 오른쪽 끝에 있어 옮길 수 없습니다. 숨기려면 숨김 섹션에 놓으세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De klok staat altijd aan de rechterrand en kan dus niet worden verplaatst. Zet hem in een verborgen sectie om hem te verbergen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27297,6 +30117,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "옆에 둘 아이콘이 다른 섹션에 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het symbool waarnaast het moet komen staat in een andere sectie."
           }
         },
         "pt-BR": {
@@ -27357,6 +30183,12 @@
             "value": "표시, 숨김, 항상 숨김에 있는 아이콘을 왼쪽부터 순서대로 JSON으로 가져옵니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De symbolen in Zichtbaar, Verborgen en Altijd verborgen, van links naar rechts, als JSON."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27413,6 +30245,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "새 언어는 다음에 Dimble를 열 때 적용됩니다. 메뉴 막대 배치는 그대로 유지됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De nieuwe taal geldt vanaf de volgende keer dat Dimble opent. De indeling van je menubalk blijft behouden."
           }
         },
         "pt-BR": {
@@ -27473,6 +30311,12 @@
             "value": "구분선과 빈 막대에서도 같은 메뉴가 열립니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hetzelfde menu opent op een scheidingsteken en op de lege menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27529,6 +30373,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아직 막대에 아이콘이 없습니다. Return을 누르면 앱이 열립니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hun symbool staat nog niet in de menubalk. Return opent de app."
           }
         },
         "pt-BR": {
@@ -27589,6 +30439,12 @@
             "value": "캡슐이 « 옆에 표시되고, 숨긴 시스템 아이콘이 돌아옵니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hun pilletjes verschijnen naast de «, en verborgen systeemsymbolen komen terug."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27645,6 +30501,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "그런 다음 %@ 설정에서 원래 아이콘을 끄세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet daarna het origineel uit in de instellingen van %@."
           }
         },
         "pt-BR": {
@@ -27705,6 +30567,12 @@
             "value": "메뉴 막대에 %@(이)라는 아이콘이 없습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is geen symbool met de naam %@ in de menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27761,6 +30629,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "그곳에는 구분선이 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daar staat geen scheidingsteken."
           }
         },
         "pt-BR": {
@@ -27821,6 +30695,12 @@
             "value": "화살표 옆으로 밀려 나옵니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ze schuiven uit naast de chevron."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27877,6 +30757,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "표시할 항목을 선택하고 끌어서 순서를 바꾸세요. 설정과 종료는 항상 남습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vink aan wat verschijnt, sleep om te herschikken. Instellingen en Stop blijven altijd staan."
           }
         },
         "pt-BR": {
@@ -27937,6 +30823,12 @@
             "value": "좁게"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Krap"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -27993,6 +30885,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "더 좁게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Krapper"
           }
         },
         "pt-BR": {
@@ -28053,6 +30951,12 @@
             "value": "가장 좁게"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Krapst"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28111,6 +31015,12 @@
             "value": "타일"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tegel"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28164,6 +31074,12 @@
           }
         },
         "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time Machine"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Time Machine"
@@ -28227,6 +31143,12 @@
             "value": "Time Machine은 macOS가 잠근 시스템 아이콘입니다. 아래에서 Dimble의 Time Machine을 켜면 옮길 수 있는 아이콘이 됩니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time Machine is een vergrendeld systeemsymbool van macOS. Zet hieronder Time Machine van Dimble aan voor een symbool dat je kunt verplaatsen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28283,6 +31205,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "타이머"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer"
           }
         },
         "pt-BR": {
@@ -28343,6 +31271,12 @@
             "value": "타이머 종료"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer klaar"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28399,6 +31333,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "해 보기: 화살표를 클릭하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer het: klik op de chevron."
           }
         },
         "pt-BR": {
@@ -28459,6 +31399,12 @@
             "value": "해 보기: 패널 왼쪽 가장자리를 드래그하거나, 오른쪽 클릭하거나, 클릭한 뒤 입력하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer het: sleep de linkerrand van het paneel, klik er met de rechtermuisknop op, of klik erop en typ."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28515,6 +31461,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "해 보기: 오른쪽 클릭하거나, 클릭한 뒤 입력하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer het: klik er met de rechtermuisknop op, of klik erop en typ."
           }
         },
         "pt-BR": {
@@ -28575,6 +31527,12 @@
             "value": "“%@” 입력해 보기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer ‘%@’"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28631,6 +31589,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "끄기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet uit"
           }
         },
         "pt-BR": {
@@ -28691,6 +31655,12 @@
             "value": "켜기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet aan"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28747,6 +31717,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "화면 기록 켜기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet schermopname aan"
           }
         },
         "pt-BR": {
@@ -28807,6 +31783,12 @@
             "value": "%@ 설정에서 이 아이콘을 끄세요. 그 뒤로는 실행기가 맡습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet dit symbool uit in de instellingen van %@. Daarna neemt de starter het over."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28863,6 +31845,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 설정을 켜거나 끕니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet een Dimble-instelling aan of uit."
           }
         },
         "pt-BR": {
@@ -28923,6 +31911,12 @@
             "value": "두 가지 권한."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twee toestemmingen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -28979,6 +31973,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "몇 글자를 입력하고 Return을 누르면 해당 아이콘의 메뉴가 열립니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typ een paar letters, druk op Return en je zit in het menu van dat symbool."
           }
         },
         "pt-BR": {
@@ -29039,6 +32039,12 @@
             "value": "단축키를 누르세요…"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typ toetscombinatie…"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29095,6 +32101,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "입력해서 사용해 보세요. 실제로 작동합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typ om het te proberen. Het werkt echt."
           }
         },
         "pt-BR": {
@@ -29155,6 +32167,12 @@
             "value": "업데이트"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werk bij"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29211,6 +32229,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트 있음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update beschikbaar"
           }
         },
         "pt-BR": {
@@ -29271,6 +32295,12 @@
             "value": "업데이트 있음: %@"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update beschikbaar: %@"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29327,6 +32357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@(으)로 업데이트"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werk bij naar %@"
           }
         },
         "pt-BR": {
@@ -29387,6 +32423,12 @@
             "value": "업데이트"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29443,6 +32485,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble의 Siri 사용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik Siri van Dimble"
           }
         },
         "pt-BR": {
@@ -29503,6 +32551,12 @@
             "value": "Dimble의 Siri와 Time Machine 사용"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik Siri en Time Machine van Dimble"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29559,6 +32613,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble의 Time Machine 사용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik Time Machine van Dimble"
           }
         },
         "pt-BR": {
@@ -29619,6 +32679,12 @@
             "value": "사용자"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruikers"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29675,6 +32741,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "사용자 및 그룹 설정…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingen voor Gebruikers en groepen…"
           }
         },
         "pt-BR": {
@@ -29735,6 +32807,12 @@
             "value": "버전 %@ (%@)"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versie %@ (%@)"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29791,6 +32869,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "표시"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zichtbaar"
           }
         },
         "pt-BR": {
@@ -29851,6 +32935,12 @@
             "value": "표시, 숨김 또는 항상 숨김. 태그가 어느 쪽인지 알려 줍니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zichtbaar, Verborgen of Altijd verborgen. Een label zegt welke."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -29907,6 +32997,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "첫 번째 백업 완료 기다리는 중"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wachten tot eerste reservekopie voltooid is"
           }
         },
         "pt-BR": {
@@ -29967,6 +33063,12 @@
             "value": "%lld초를 기다려서, 잠자기 해제나 네트워크 전환 때 깜박이지 않습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wacht %lld seconden, zodat ontwaken of wisselen van netwerk het niet laat flitsen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30023,6 +33125,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "웹사이트"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
           }
         },
         "pt-BR": {
@@ -30083,6 +33191,12 @@
             "value": "검색 대상"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat het vindt"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30139,6 +33253,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "화살표 메뉴에 표시할 항목"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat het menu van de chevron toont"
           }
         },
         "pt-BR": {
@@ -30199,6 +33319,12 @@
             "value": "새로운 기능"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat is er nieuw"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30255,6 +33381,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@의 새로운 기능"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat is er nieuw in %@"
           }
         },
         "pt-BR": {
@@ -30315,6 +33447,12 @@
             "value": "이 버전의 새로운 기능"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat is er nieuw in deze versie"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30371,6 +33509,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "연결이 끊겼을 때"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als de verbinding wegvalt"
           }
         },
         "pt-BR": {
@@ -30431,6 +33575,12 @@
             "value": "연결이 끊겼을 때 또는 핫스팟 사용 시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als de verbinding wegvalt of op een hotspot"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30487,6 +33637,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "포인터가 막대를 벗어나면"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als de aanwijzer de menubalk verlaat"
           }
         },
         "pt-BR": {
@@ -30547,6 +33703,12 @@
             "value": "다른 곳을 클릭하면"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als je ergens anders klikt"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30603,6 +33765,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "섹션의 아이콘이 나와 있는지 여부. ‘보이기’의 아이콘은 항상 나와 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Of de symbolen van een sectie uitgeklapt zijn. Die van Zichtbaar zijn dat altijd."
           }
         },
         "pt-BR": {
@@ -30663,6 +33831,12 @@
             "value": "집중 모드가 켜져 있는 동안"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zolang een focus aan staat"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30719,6 +33893,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "타이머가 작동하는 동안"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zolang een timer loopt"
           }
         },
         "pt-BR": {
@@ -30779,6 +33959,12 @@
             "value": "백업하는 동안"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tijdens een reservekopie"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30835,6 +34021,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "둘 다 표시될 때."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zolang beide uitgeklapt zijn."
           }
         },
         "pt-BR": {
@@ -30895,6 +34087,12 @@
             "value": "충전 중"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tijdens het opladen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -30951,6 +34149,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "충전 중 또는 %lld%% 미만"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tijdens het opladen of onder %lld%%"
           }
         },
         "pt-BR": {
@@ -31011,6 +34215,12 @@
             "value": "재생하는 동안"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tijdens het afspelen"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31067,6 +34277,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble가 왜 이것을 숨길 수 없나요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waarom kan Dimble dit niet verbergen?"
           }
         },
         "pt-BR": {
@@ -31127,6 +34343,12 @@
             "value": "Wi-Fi"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wifi"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31183,6 +34405,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "넓게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breed"
           }
         },
         "pt-BR": {
@@ -31243,6 +34471,12 @@
             "value": "넓은 쉐브론"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brede chevron"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31299,6 +34533,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "가장 넓게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breedst"
           }
         },
         "pt-BR": {
@@ -31359,6 +34599,12 @@
             "value": "숨기면: %@ 를 누르거나, Spotlight에서 Dimble를 다시 열거나, 구분선 또는 메뉴 막대의 빈 곳을 오른쪽 클릭하세요."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zonder symbool: druk op %@, open Dimble opnieuw via Spotlight, of klik met de rechtermuisknop op een scheidingsteken of een lege plek in de menubalk."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31415,6 +34661,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "숨기면: Spotlight에서 Dimble를 다시 열거나, 구분선 또는 메뉴 막대의 빈 곳을 오른쪽 클릭하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zonder symbool: open Dimble opnieuw via Spotlight, of klik met de rechtermuisknop op een scheidingsteken of een lege plek in de menubalk."
           }
         },
         "pt-BR": {
@@ -31475,6 +34727,12 @@
             "value": "Dimble 설정은 언제든지 다음 방법으로 열 수 있습니다:\n\n•  Spotlight 또는 Finder에서 Dimble를 다시 열기\n•  메뉴 막대의 Dimble 구분선을 오른쪽 클릭\n•  메뉴 막대의 빈 곳을 오른쪽 클릭"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt Dimble-instellingen altijd openen door:\n\n•  Dimble opnieuw te openen via Spotlight of de Finder\n•  met de rechtermuisknop op een Dimble-scheidingsteken in de menubalk te klikken\n•  met de rechtermuisknop op een lege plek in de menubalk te klikken"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31531,6 +34789,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 설정은 언제든지 다음 방법으로 열 수 있습니다:\n\n•  %@ 누르기\n•  Spotlight 또는 Finder에서 Dimble를 다시 열기\n•  메뉴 막대의 Dimble 구분선을 오른쪽 클릭\n•  메뉴 막대의 빈 곳을 오른쪽 클릭"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt Dimble-instellingen altijd openen door:\n\n•  op %@ te drukken\n•  Dimble opnieuw te openen via Spotlight of de Finder\n•  met de rechtermuisknop op een Dimble-scheidingsteken in de menubalk te klikken\n•  met de rechtermuisknop op een lege plek in de menubalk te klikken"
           }
         },
         "pt-BR": {
@@ -31591,6 +34855,12 @@
             "value": "최신 버전입니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je hebt de nieuwste versie"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31647,6 +34917,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "마지막 백업을 한눈에, 지금 백업. 켜져 있는 동안 Apple의 아이콘을 대신합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je laatste reservekopie in één oogopslag, maak er nu een. Vervangt die van Apple zolang hij aan staat."
           }
         },
         "pt-BR": {
@@ -31707,6 +34983,12 @@
             "value": "메뉴 막대가 가득 찼습니다: 아이콘 %lld개는 공간이 생길 때까지 macOS의 « 뒤에 남습니다. Dimble는 그대로 둡니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je menubalk is vol: %lld symbolen staan achter de « van macOS tot er ruimte is. Dimble laat ze staan waar ze staan."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31763,6 +35045,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대가 가득 찼습니다: 화살표가 막대에 남도록 Dimble이 자체 아이콘 일부를 뺐습니다. 공간이 생기면 돌아옵니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je menubalk is vol: Dimble heeft een paar van zijn eigen symbolen weggehaald zodat de chevron in de menubalk blijft. Ze komen terug als er ruimte is."
           }
         },
         "pt-BR": {
@@ -31823,6 +35111,12 @@
             "value": "메뉴 막대가 가득 찼습니다: 공간이 생길 때까지 화살표는 macOS의 « 뒤에 남습니다. 아이콘 하나를 숨김으로 옮기면 돌아옵니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je menubalk is vol: de chevron staat achter de « van macOS tot er ruimte is. Verplaats een symbool naar Verborgen om hem terug te halen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31879,6 +35173,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대를\n깔끔하게 정리."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je menubalk,\nnetjes opgeborgen."
           }
         },
         "pt-BR": {
@@ -31939,6 +35239,12 @@
             "value": "나만의 이름, 예: “업무”"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je eigen naam, zoals ‘werk’"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -31995,6 +35301,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "단축어 보관함 전체를 하나의 메뉴로."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je hele Opdrachten-bibliotheek in één menu."
           }
         },
         "pt-BR": {
@@ -32055,6 +35367,12 @@
             "value": "뒤로"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "terug"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32111,6 +35429,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "완성"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aanvullen"
           }
         },
         "pt-BR": {
@@ -32171,6 +35495,12 @@
             "value": "이전 이름: Pelmet"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "voorheen Pelmet"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32227,6 +35557,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS에서 이미 %@ 를 사용합니다. 다른 조합을 누르세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS gebruikt %@ al. Druk op een andere combinatie."
           }
         },
         "pt-BR": {
@@ -32287,6 +35623,12 @@
             "value": "macOS가 Dimble이 그 아이콘을 옮기지 못하게 합니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS laat Dimble dat symbool niet verplaatsen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32343,6 +35685,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS가 Dimble의 손쉬운 사용 권한을 해제했습니다. 일부 업데이트나 재설치 후에 일어나는 일입니다. 다시 허용하면 모든 것이 이전 상태에서 이어집니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS heeft de toegankelijkheidstoestemming van Dimble ingetrokken; dat gebeurt na sommige updates en herinstallaties. Verleen het opnieuw en alles gaat verder waar het gebleven was."
           }
         },
         "pt-BR": {
@@ -32403,6 +35751,12 @@
             "value": "메뉴 막대에 이 아이콘들을 둘 자리가 없었습니다"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS had geen ruimte voor deze in de menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32459,6 +35813,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "아이콘이 하나라도 숨겨져 있으면 macOS가 이 항목들을 숨깁니다. 막대 전체가 표시될 때만 나타납니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS verbergt deze zodra er symbolen verborgen zijn. Ze kunnen alleen verschijnen als de hele menubalk uitgeklapt is."
           }
         },
         "pt-BR": {
@@ -32519,6 +35879,12 @@
             "value": "Dimble가 숨기려 했을 때 macOS가 막대에 그대로 두었습니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hield het in de menubalk toen Dimble vroeg het te verbergen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32575,6 +35941,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@이(가) 응용 프로그램 폴더 밖에서 실행되어, 무언가 숨겨져 있는 동안 macOS가 막대에서 뺍니다. 응용 프로그램 폴더에서 여세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het van buiten de map Apps draait. Open het in plaats daarvan vanuit de map Apps."
           }
         },
         "pt-BR": {
@@ -32635,6 +36007,12 @@
             "value": "Dimble가 보이게 두어도, 무언가 숨겨져 있는 동안 macOS가 %@을(를) 막대에서 뺍니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, ook al laat Dimble het zichtbaar."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32691,6 +36069,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS가 이 단축키를 사용합니다. 시스템 설정 › 키보드 › 키보드 단축키에서 끄거나 다른 단축키를 기록하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS gebruikt deze toetscombinatie. Zet hem uit in Systeeminstellingen › Toetsenbord › Toetscombinaties, of neem een andere op."
           }
         },
         "pt-BR": {
@@ -32751,6 +36135,12 @@
             "value": "macOS 자체 간격 설정이라 Dimble가 없어도 유지됩니다. 다른 앱은 다음에 열 때 바뀝니다."
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De eigen afstand van macOS, dus hij blijft ook zonder Dimble. Andere apps volgen de volgende keer dat ze openen."
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32807,6 +36197,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "더 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "meer"
           }
         },
         "pt-BR": {
@@ -32867,6 +36263,12 @@
             "value": "열기"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32925,6 +36327,12 @@
             "value": "메뉴 막대에 표시"
           }
         },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "toon in menubalk"
+          }
+        },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
@@ -32981,6 +36389,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "⌘를 누른 채 아이콘을 ‹ 왼쪽으로 드래그하면 숨겨집니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌘-sleep een symbool links van ‹ om het te verbergen."
           }
         },
         "pt-BR": {
