@@ -63,7 +63,9 @@ Everything below the one-time setup is: bump version → run script → publish.
    `*.delta` files attached (release.sh points each delta at its build's
    release tag, never at gh-pages).
 4. Push `appcast.xml` to BOTH feeds, the new one first:
-   `fif7y/updates` → `pliss/appcast.xml`, then `fif7y/fif7y.github.io` →
+   `fif7y/updates` → `pliss/appcast.xml` AND `dimble/appcast.xml` (same file,
+   same commit: the app reads `pliss/`, listings like Indie App Catalog read
+   `dimble/`), then `fif7y/fif7y.github.io` →
    `pelmet/appcast.xml` (older installs). The `gh-pages` branch of fif7y/dimble is no
    longer read by anything. Commit with the repo's own identity: a scratch clone
    picks up the global git config, and a push authored with the gmail address is
@@ -79,7 +81,7 @@ Everything below the one-time setup is: bump version → run script → publish.
    Poll both live feeds instead (Pages lags 20–60s):
 
    ```sh
-   for u in updates/pliss pelmet; do curl -s "https://fif7y.github.io/$u/appcast.xml?cb=$RANDOM" \
+   for u in updates/pliss updates/dimble pelmet; do curl -s "https://fif7y.github.io/$u/appcast.xml?cb=$RANDOM" \
      | grep -o '<sparkle:shortVersionString>[^<]*' | head -1; done
    ```
 5. **Legacy feed mirror: frozen at 0.3.1, don't push to it.** Nook-era
