@@ -71,6 +71,34 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// a global NSEvent monitor never sees clicks on Pelmet's own items.
     var lastMouseDownDisplay: CGDirectDisplayID? { lock.withLock { _lastMouseDownDisplay } }
 
+    /// The display of the last press macOS itself received: the user's that
+    /// passed, and Pelmet's own posted ones. Unlike `lastMouseDownDisplay`
+    /// it leaves out the clock clicks this tap swallows, and macOS opens
+    /// Notification Center on this display whatever clock is pressed
+    /// (measured 2026-11-30: external bar clicked, the built-in's clock
+    /// pressed, the panel slid in on the external; a real click on the
+    /// built-in first, and it slid in there). nil until the first one.
+    private var _macPressDisplay: CGDirectDisplayID?
+
+    /// Whether a press on the clock for a click at `point` would open the
+    /// panel on another display than the one clicked. False while no press
+    /// has been seen: nothing says the press is wrong, and it was the only
+    /// path before.
+    func pressOpensElsewhere(clickedAt point: CGPoint) -> Bool {
+        lock.withLock { opensElsewhere(point) }
+    }
+
+    /// Under the lock.
+    private func opensElsewhere(_ point: CGPoint) -> Bool {
+        guard let active = _macPressDisplay, let clicked = Self.display(under: point) else { return false }
+        return active != clicked
+    }
+
+    private func notePressReachedMac(at point: CGPoint) {
+        guard let display = Self.display(under: point) else { return }
+        lock.withLock { _macPressDisplay = display }
+    }
+
     init(onClick: @escaping @MainActor (CGPoint, CGPoint, Bool) -> Void) {
         self.onClick = onClick
     }
@@ -95,10 +123,19 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         // through untouched, and the agent refused them.
         let bounds = Self.display(under: CGPoint(x: frame.midX, y: frame.midY)).map(CGDisplayBounds)
             ?? CGRect(origin: .zero, size: main.frame.size)
-        lock.withLock {
-            insetFromRight = bounds.maxX - frame.maxX
-            width = frame.width
-            bandHeight = max(frame.maxY - bounds.minY, main.frame.maxY - main.visibleFrame.maxY)
+        let inset = bounds.maxX - frame.maxX
+        let moved: Bool = lock.withLock {
+            defer {
+                insetFromRight = inset
+                width = frame.width
+                bandHeight = max(frame.maxY - bounds.minY, main.frame.maxY - main.visibleFrame.maxY)
+            }
+            return insetFromRight.map { abs($0 - inset) >= 1 } ?? true || abs(width - frame.width) >= 1
+        }
+        // The zone's geometry, logged when it moves: a press read as on the
+        // clock where the strip past it should have held it (2026-11-30).
+        if moved {
+            PelmetLog.log("clock: zone inset \(Int(inset)) width \(Int(frame.width)) from frame x \(Int(frame.minX))…\(Int(frame.maxX)) y \(Int(frame.minY)) on bounds x \(Int(bounds.minX))…\(Int(bounds.maxX))")
         }
     }
 
@@ -177,6 +214,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         }
         // Pelmet's own posted events (this relay's replay, placement drags).
         if event.getIntegerValueField(.eventSourceUserData) == SyntheticInput.tag {
+            if type == .leftMouseDown || type == .rightMouseDown { notePressReachedMac(at: event.location) }
             return Unmanaged.passUnretained(event)
         }
         let location = event.location
@@ -203,7 +241,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         }
         var option = false
         var held = false
-        var passedNative = false
+        var passedNative: String?
         var released: HeldPress?
         let decision: Bool = lock.withLock {
             if type == .leftMouseUp {
@@ -236,9 +274,16 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             // replayed on the clock, the pointer pulled to the clock and back
             // on every click in the screen's corner (#187, macOS 27.2.1).
             // A lit capture dot answers that click with its own popover.
+            // So it is on a display macOS doesn't hold active: the press
+            // would open the panel on the other one, and the click itself
+            // is what makes this one active for the next.
             if let target = clockCenter(near: location) {
                 if Self.pressNeverOpensPanel {
-                    passedNative = true
+                    passedNative = "the press doesn't keep the panel open on this macOS"
+                    return false
+                }
+                if opensElsewhere(location) {
+                    passedNative = "macOS holds another display active, the press would open the panel there"
                     return false
                 }
                 heldPress = HeldPress(location: location, target: target, flags: event.flags, option: option)
@@ -247,10 +292,13 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             swallowUpUntil = Date().addingTimeInterval(Self.swallowUpWindow)
             return true
         }
-        if passedNative {
-            Task { @MainActor in PelmetLog.log("clock: click past the clock left native — the press doesn't keep the panel open on this macOS (#187)") }
+        if let passedNative {
+            Task { @MainActor in PelmetLog.log("clock: click past the clock left native — \(passedNative) (#187)") }
         }
-        guard decision else { return Unmanaged.passUnretained(event) }
+        guard decision else {
+            if type == .leftMouseDown || type == .rightMouseDown { notePressReachedMac(at: location) }
+            return Unmanaged.passUnretained(event)
+        }
         if let released {
             Task { @MainActor [onClick] in onClick(released.target, released.location, released.option) }
         } else if type == .leftMouseDown, !held {

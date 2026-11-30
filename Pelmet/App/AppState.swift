@@ -2018,6 +2018,11 @@ final class AppState {
             // they landed, which dragged a hand that had moved on back to
             // it (#74). The element is resolved now, on a static bar.
             let clockElement = ClockClickRelay.clockElement(at: point)
+            // The press opens the panel on the display macOS last took a
+            // press on, and the swallowed click never reached it: clicked on
+            // another display's clock, the panel slid in on the wrong one.
+            // A replayed click lands it where the click did.
+            let pressLandsElsewhere = !viaShortcut && clockRelay?.pressOpensElsewhere(clickedAt: pointer) == true
             let panelWasOpen = ClockClickRelay.notificationCenterIsOpen() || Date().timeIntervalSince(panelOpenedAt) < 1
             // Where a replayed click lands: under the pointer while it is
             // still on the clock (no drag, nothing to put back), else the
@@ -2117,16 +2122,21 @@ final class AppState {
                 try? await Task.sleep(for: AppTiming.clockPressSettle)
                 replayClick(false)
                 PelmetLog.log("clock: ⌥-click replayed\(blinked ? " with the assertion down" : "")")
-            } else if ClockClickRelay.pressNeverOpensPanel {
+            } else if ClockClickRelay.pressNeverOpensPanel || pressLandsElsewhere {
                 // This macOS never keeps the panel open on a press: replay
                 // the click, once the button is up (the cover is often up
                 // before the finger is, since the idle picture). The
                 // shortcut clicks the clock too and puts the pointer back,
                 // a one-frame jump over a dead ⌥⌘N (Gab, 2026-10-07).
+                // The same for a click on a display macOS doesn't hold
+                // active: under the pointer while it is on the clock, the
+                // replay moves nothing and the panel comes in there.
                 await ClockClickRelay.waitForButtonRelease()
                 replayClick(false)
                 panelStarting()
-                PelmetLog.log("clock: click replayed — the press does not open the panel on this macOS")
+                PelmetLog.log(pressLandsElsewhere && !ClockClickRelay.pressNeverOpensPanel
+                    ? "clock: click replayed — macOS holds another display active, a press would open the panel there"
+                    : "clock: click replayed — the press does not open the panel on this macOS")
             } else if let clockElement {
                 // Only once the physical button is up: pressed while the
                 // finger is still down (the tap swallows the up ~80ms
