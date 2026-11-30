@@ -204,7 +204,7 @@ shortcuts run "Menu Bar Layout" --output-path layout.json --output-type public.p
   clock and Control Center follow at once, other apps pick it up the next time
   they open.
 - **Speaks your language.** English, German, French, Spanish, Italian,
-  Portuguese (Brazil), Japanese, Simplified Chinese, Korean and Russian.
+  Dutch, Portuguese (Brazil), Japanese, Simplified Chinese, Korean and Russian.
   Dimble follows your system language, or pick one in Settings › General ›
   Language. Translations are machine-drafted for now, corrections are welcome
   in `scripts/gen-xcstrings.py`.

@@ -8,7 +8,7 @@ import AppKit
 
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system = ""
-    case en, de, fr, es, it
+    case en, de, fr, es, it, nl
     case ptBR = "pt-BR"
     case ja
     case zhHans = "zh-Hans"
@@ -25,6 +25,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .fr: "Français"
         case .es: "Español"
         case .it: "Italiano"
+        case .nl: "Nederlands"
         case .ptBR: "Português (Brasil)"
         case .ja: "日本語"
         case .zhHans: "简体中文"
