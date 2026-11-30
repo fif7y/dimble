@@ -358,6 +358,14 @@ final class ConcealGhostOverlay {
     private var twinShapeGeneration = 0
     private var finished = false
     private var stoodDown = false
+    /// The display whose bar this cover was made for, and where each of its
+    /// windows last sat on that bar (global CG points, by window number):
+    /// `watchMoves`.
+    private var barDisplay: CGDirectDisplayID?
+    private var barSpot: [Int: CGRect] = [:]
+    private var moveWatch: [NSObjectProtocol] = []
+    private var puttingBack = false
+    private static var lastMoveStack = Date.distantPast
     /// Counted in `stripActive`: a transition's cover. A held bar
     /// (`holdsBar`) stays up for a whole reveal and is not one.
     private let countsAsStrip: Bool
@@ -1200,6 +1208,7 @@ final class ConcealGhostOverlay {
             scheduleTwinShape()
         }
         if countsAsStrip { Self.activeStripCount += 1 }
+        watchMoves()
         Self.register(self)
         if holdsBar, Self.missionWatch == nil { Self.watchMissionControl(every: Self.watchRest) }
         PelmetLog.log("ghost: \(holdsBar ? "held bar" : "strip") #\(id) up \(Int(frame.width))×\(Int(frame.height)) @x=\(Int(frame.minX)) safety \(Int(safety * 1000))ms")
@@ -2013,6 +2022,151 @@ final class ConcealGhostOverlay {
         guard !stoodDown else { return }
         stoodDown = true
         if countsAsStrip { Self.activeStripCount -= 1 }
+        for token in moveWatch { NotificationCenter.default.removeObserver(token) }
+        moveWatch = []
+    }
+
+    /// macOS moves a cover's windows down the desktop when the displays
+    /// change. 80-900 ms after a dock, an undock or a wake, every cover, twin
+    /// and catcher jumped at once (the built-in's from y 0 to y 832, every
+    /// time) and stayed there until live mode took it down: a picture of the
+    /// bar in the middle of the screen for 0.4-2.9 s (Gab, 2026-11-29,
+    /// dimble-tools/dockrec). Dimble never moves a cover off its bar, so a
+    /// move that does is put back where the window last sat on its own
+    /// display's bar, or the cover comes down when that spot is gone.
+    private func watchMoves() {
+        for w in [window, catcher, twin].compactMap({ $0 }) {
+            let spot = Self.globalCG(w.frame)
+            if barDisplay == nil { barDisplay = Self.display(underBar: spot) }
+            if barDisplay != nil { barSpot[w.windowNumber] = spot }
+            moveWatch.append(NotificationCenter.default.addObserver(
+                forName: NSWindow.didMoveNotification, object: w, queue: nil
+            ) { [weak self, weak w] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let w else { return }
+                    self.moved(w)
+                }
+            })
+        }
+        Self.watchScreens()
+    }
+
+    /// A move the window server makes that AppKit hears late, or never,
+    /// posts no `didMoveNotification` in time: after a display change every
+    /// cover is also checked where the server has it, at once and while
+    /// the burst settles (the jumps came 80-900 ms after the change).
+    private static var screensWatch: NSObjectProtocol?
+    private static func watchScreens() {
+        guard screensWatch == nil else { return }
+        screensWatch = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                for delay in [0, 0.15, 0.5, 1, 2] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                        MainActor.assumeIsolated {
+                            for cover in registry.allObjects where !cover.stoodDown { cover.checkServer() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Off its bar where the server has it: down. Not put back — AppKit may
+    /// still hold the frame on the bar, and a `setFrame` to it is a no-op.
+    private func checkServer() {
+        guard let barDisplay else { return }
+        for w in [window, catcher, twin].compactMap({ $0 }) {
+            guard let server = Self.serverFrame(of: w) else { continue }
+            if Self.display(underBar: server) == barDisplay {
+                barSpot[w.windowNumber] = server
+                continue
+            }
+            let part = w === window ? "picture" : w === twin ? "twin" : "catcher"
+            let app = Self.globalCG(w.frame)
+            PelmetLog.log("ghost: #\(id) \(part) at \(Int(server.minX)),\(Int(server.minY)) in the server (AppKit \(Int(app.minX)),\(Int(app.minY))) after the display change, off its bar — the cover comes down")
+            takeDown()
+            return
+        }
+    }
+
+    private func takeDown() {
+        if finished {
+            window.orderOut(nil)
+            dropTwin()
+        } else {
+            dismiss()
+        }
+    }
+
+    /// AppKit's frame, not the window server's: a move AppKit makes (an AX
+    /// request, its own re-placing) posts this before the server has it,
+    /// and the server's old frame read as still on the bar (2026-11-29,
+    /// `dockrec/nudge`: three windows moved 832pt down, not one line).
+    private func moved(_ w: NSWindow) {
+        guard !puttingBack, !stoodDown, let barDisplay else { return }
+        let now = Self.globalCG(w.frame)
+        let part = w === window ? "picture" : w === twin ? "twin" : "catcher"
+        let to = "\(Int(now.minX)),\(Int(now.minY))"
+        let server = Self.serverFrame(of: w).map { "\(Int($0.minX)),\(Int($0.minY))" } ?? "none"
+        let display = Self.display(underBar: now)
+        if display != nil, display == barDisplay {
+            barSpot[w.windowNumber] = now
+            PelmetLog.log("ghost: #\(id) \(part) moved to \(to) (server \(server)), still on its bar")
+            return
+        }
+        if Date().timeIntervalSince(Self.lastMoveStack) > 5 {
+            Self.lastMoveStack = Date()
+            // "3  AppKit  0x… -[NSWindow _setFrame:…] + 120": the module and
+            // the symbol, which an ObjC one splits on its space. Dimble's own
+            // frames are stripped and the notification's are noise: what is
+            // left names the system code that moved it.
+            let skip: Set<String> = ["Dimble", "CoreFoundation", "Foundation", "libswiftCore.dylib", "libswift_Concurrency.dylib"]
+            let stack = Thread.callStackSymbols.compactMap { line -> String? in
+                let p = line.split(separator: " ")
+                guard p.count > 3, !skip.contains(String(p[1])) else { return nil }
+                return "\(p[1]) " + p[3...].prefix { $0 != "+" }.joined(separator: " ")
+            }.prefix(8)
+            PelmetLog.log("ghost: cover moved by \(stack.joined(separator: " < "))")
+        }
+        if let was = barSpot[w.windowNumber], Self.display(underBar: was) == barDisplay {
+            puttingBack = true
+            w.setFrame(Self.globalCG(was), display: false)
+            puttingBack = false
+            if Self.display(underBar: Self.globalCG(w.frame)) == barDisplay {
+                PelmetLog.log("ghost: #\(id) \(part) moved by macOS to \(to) (server \(server)), put back at \(Int(was.minX)),\(Int(was.minY))")
+                return
+            }
+        }
+        PelmetLog.log("ghost: #\(id) \(part) moved by macOS to \(to) (server \(server)), off its bar — the cover comes down")
+        takeDown()
+    }
+
+    /// Cocoa global ↔ CG global (top-left origin on the primary display):
+    /// the same flip both ways.
+    private static func globalCG(_ r: CGRect) -> CGRect {
+        let primaryMaxY = NSScreen.screens.first?.frame.maxY ?? 0
+        return CGRect(x: r.minX, y: primaryMaxY - r.maxY, width: r.width, height: r.height)
+    }
+
+    /// Where the window server has `w`, global CG points.
+    private static func serverFrame(of w: NSWindow) -> CGRect? {
+        guard let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(w.windowNumber)) as? [[String: Any]])?.first,
+              let bounds = info[kCGWindowBounds as String] as? NSDictionary else { return nil }
+        return CGRect(dictionaryRepresentation: bounds)
+    }
+
+    /// The display whose bar `frame` (global CG points) sits on: its top on
+    /// the display's top edge, its middle over the display.
+    private static func display(underBar frame: CGRect) -> CGDirectDisplayID? {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return nil }
+        return ids.prefix(Int(count)).first { id in
+            let b = CGDisplayBounds(id)
+            return abs(frame.minY - b.minY) <= 2 && frame.midX >= b.minX && frame.midX < b.maxX
+        }
     }
 
     func addPanelShade() {
