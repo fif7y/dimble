@@ -44,6 +44,19 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// app gets one extra release, which is harmless.
     private var swallowUpUntil: Date?
     private static let swallowUpWindow: TimeInterval = 1
+    /// A swallowed press past the clock's right edge, not yet a click: it
+    /// is relayed at its release, or handed back as the start of a drag
+    /// once the pointer moves `dragSlop` away. Relayed at the press, a
+    /// screenshot selection dragged from the screen's corner never began,
+    /// and the release opened Notification Center (#187).
+    private struct HeldPress {
+        let location: CGPoint
+        let target: CGPoint
+        let flags: CGEventFlags
+        let option: Bool
+    }
+    private var heldPress: HeldPress?
+    private static let dragSlop: CGFloat = 4
     private var _lastMouseDownDisplay: CGDirectDisplayID?
     /// (replay target on the clock, where the physical click landed, ⌥ held)
     private let onClick: @MainActor (CGPoint, CGPoint, Bool) -> Void
@@ -122,6 +135,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         let mask = (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
             | (CGEventMask(1) << CGEventType.leftMouseUp.rawValue)
             | (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
+            | (CGEventMask(1) << CGEventType.leftMouseDragged.rawValue)
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
@@ -158,7 +172,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             // Whatever passed while the tap was down included the up.
-            lock.withLock { swallowUpUntil = nil }
+            lock.withLock { swallowUpUntil = nil; heldPress = nil }
             return Unmanaged.passUnretained(event)
         }
         // Pelmet's own posted events (this relay's replay, placement drags).
@@ -166,13 +180,43 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
         let location = event.location
+        // A drag is never a press of its own: it only decides a held one.
+        // Before the press is handed back, nothing downstream has seen it,
+        // so the drag's first steps go too.
+        if type == .leftMouseDragged {
+            enum Step { case pass, swallow, handOff(HeldPress) }
+            let step: Step = lock.withLock {
+                guard let held = heldPress else { return .pass }
+                guard hypot(location.x - held.location.x, location.y - held.location.y) >= Self.dragSlop else { return .swallow }
+                heldPress = nil
+                swallowUpUntil = nil
+                return .handOff(held)
+            }
+            switch step {
+            case .pass: return Unmanaged.passUnretained(event)
+            case .swallow: return nil
+            case .handOff(let held):
+                Self.handOff(held, drag: event)
+                Task { @MainActor in PelmetLog.log("clock: a drag from past the clock — press handed back, not relayed (#187)") }
+                return nil
+            }
+        }
         var option = false
+        var held = false
+        var passedNative = false
+        var released: HeldPress?
         let decision: Bool = lock.withLock {
             if type == .leftMouseUp {
                 defer { swallowUpUntil = nil }
+                if let press = heldPress {
+                    heldPress = nil
+                    released = press
+                    return true
+                }
                 return swallowUpUntil.map { Date() < $0 } ?? false
             }
             swallowUpUntil = nil
+            heldPress = nil
             if let display = Self.display(under: location) { _lastMouseDownDisplay = display }
             // Only a plain left click is the clock's; a right-click passes.
             guard type == .leftMouseDown, isOnClock(location) else { return false }
@@ -186,15 +230,52 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             // refused all the same, so it is relayed with the setting off
             // too (#92, on 0.3.3-beta.2).
             guard enabled || option else { return false }
+            // Past the clock's right edge, the press is held until it is a
+            // click or a drag (#187). Where the press never keeps the panel
+            // open, it is not taken at all: opening from there meant a click
+            // replayed on the clock, the pointer pulled to the clock and back
+            // on every click in the screen's corner (#187, macOS 27.2.1).
+            // A lit capture dot answers that click with its own popover.
+            if let target = clockCenter(near: location) {
+                if Self.pressNeverOpensPanel {
+                    passedNative = true
+                    return false
+                }
+                heldPress = HeldPress(location: location, target: target, flags: event.flags, option: option)
+                held = true
+            }
             swallowUpUntil = Date().addingTimeInterval(Self.swallowUpWindow)
             return true
         }
+        if passedNative {
+            Task { @MainActor in PelmetLog.log("clock: click past the clock left native — the press doesn't keep the panel open on this macOS (#187)") }
+        }
         guard decision else { return Unmanaged.passUnretained(event) }
-        if type == .leftMouseDown {
-            let target = lock.withLock { clockCenter(near: location) ?? location }
-            Task { @MainActor [onClick, option] in onClick(target, location, option) }
+        if let released {
+            Task { @MainActor [onClick] in onClick(released.target, released.location, released.option) }
+        } else if type == .leftMouseDown, !held {
+            Task { @MainActor [onClick, option] in onClick(location, location, option) }
         }
         return nil
+    }
+
+    /// A held press turned into a drag: the press goes out where it
+    /// landed, then this drag, both tagged so the tap lets them through.
+    /// A posted event takes the cursor to its location, so the press alone
+    /// would pull the pointer back to where it went down; the drag after it
+    /// puts it where the hand is.
+    private static func handOff(_ press: HeldPress, drag: CGEvent) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        source?.userData = SyntheticInput.tag
+        guard let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown,
+                                 mouseCursorPosition: press.location, mouseButton: .left),
+              let moved = drag.copy()
+        else { return }
+        down.setIntegerValueField(.mouseEventClickState, value: 1)
+        down.flags = press.flags
+        moved.setIntegerValueField(.eventSourceUserData, value: SyntheticInput.tag)
+        down.post(tap: .cghidEventTap)
+        moved.post(tap: .cghidEventTap)
     }
 
     /// Pure geometry under the lock: the display containing the point, then
@@ -422,7 +503,8 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     private static let pressHoldsKey = "pelmet.clockPressHoldsOnBuild"
     private static var osBuild: String { ProcessInfo.processInfo.operatingSystemVersionString }
 
-    @MainActor static var pressNeverOpensPanel: Bool {
+    /// Read on the tap's thread too (#187): UserDefaults is thread-safe.
+    static var pressNeverOpensPanel: Bool {
         UserDefaults.standard.string(forKey: pressDeadKey) == osBuild
     }
 
