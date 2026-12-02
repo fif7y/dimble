@@ -713,6 +713,8 @@ final class AppState {
     private var runningAppsObservation: NSKeyValueObservation?
     private var lastRelaunchQueue: [String: Date] = [:]
     private var siblingLaunchLogged: Set<String> = []
+    private var launchSeenLogged: Set<String> = []
+    private var visibleLaunchWatched: Set<String> = []
     private var chevronHostObservers: [NSObjectProtocol] = []
     private var chevronHostCheck: Task<Void, Never>?
     /// When the chevron was last re-hosted, for `ChevronHosting.budget`.
@@ -823,7 +825,10 @@ final class AppState {
 
     private func adoptRelaunchedBundle(_ bundle: String) {
         let keys = Self.relaunchAdoptionKeys(for: bundle, model: settings.sectionModel)
-        guard !keys.isEmpty else { return }
+        guard !keys.isEmpty else {
+            if settings.sectionModel.knownBundles.contains(bundle) { watchVisibleLaunch(bundle) }
+            return
+        }
         // The notification and the KVO path can both report one launch.
         if let last = lastRelaunchQueue[bundle], Date.now.timeIntervalSince(last) < 3 { return }
         lastRelaunchQueue[bundle] = .now
@@ -845,7 +850,14 @@ final class AppState {
                 // genuinely concealed, until an assertion-free gap adopts it.
                 let snap = await self.engine.snapshot()
                 let observable = snap.items.contains { $0.id.bundleID == bundle }
-                if observable { return }
+                if observable {
+                    // Once per bundle: Proton Drive's agent respawns a sibling
+                    // every 10 s (#12), and each one lands here.
+                    if self.launchSeenLogged.insert(bundle).inserted {
+                        PelmetLog.log("adoptWindow: \(bundle) on the bar \(Int(Date.now.timeIntervalSince(queuedAt)))s after its launch — nothing to adopt (logged once)")
+                    }
+                    return
+                }
                 // The owner of the bundle's item is still running, so the
                 // item is concealed, not parked: nothing relaunched. Proton
                 // Drive ships a launchd KeepAlive agent that respawns a
@@ -894,6 +906,28 @@ final class AppState {
                 }
             }
             PelmetLog.log("adoptWindow: \(bundle) never registered — giving up")
+        }
+    }
+
+    /// A known app whose icons all sit in Visible has no assignment (absence
+    /// means visible), so its launch opens no adoption window: macOS shows a
+    /// Visible icon by itself. #190 says Outlook's My Day icon sometimes
+    /// doesn't come after a reboot, and nothing in the log said so. Logs
+    /// whether the icon came, for the first launch of each app.
+    private func watchVisibleLaunch(_ bundle: String) {
+        guard visibleLaunchWatched.insert(bundle).inserted else { return }
+        let queuedAt = Date.now
+        Task { [weak self] in
+            for delay in [AppTiming.relaunchAdoptionDelay, AppTiming.relaunchAdoptionRetry] {
+                try? await Task.sleep(for: delay)
+                guard let self else { return }
+                let snap = await self.engine.snapshot()
+                if snap.items.contains(where: { $0.id.bundleID == bundle }) {
+                    PelmetLog.log("launch: \(bundle) (Visible) on the bar \(Int(Date.now.timeIntervalSince(queuedAt)))s after its launch")
+                    return
+                }
+            }
+            PelmetLog.log("launch: \(bundle) (Visible) not on the bar \(Int(Date.now.timeIntervalSince(queuedAt)))s after its launch — Visible icons get no adoption window (#190)")
         }
     }
 
