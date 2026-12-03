@@ -799,7 +799,15 @@ final class AppState {
         // it into knownBundles (the input menu switched on, then its agent
         // relaunched). Its assignment is the proof the user manages it.
         guard MenuBarPolicy.isUnmanagedAppleBundle(bundle) || model.knownBundles.contains(bundle) else { return [] }
-        return registrationCandidates(model.assignments.keys.filter { $0.bundleID == bundle })
+        let assigned = registrationCandidates(model.assignments.keys.filter { $0.bundleID == bundle })
+        guard assigned.isEmpty, model.knownBundles.contains(bundle) else { return assigned }
+        // An icon in Visible has no assignment (absence means visible), so a
+        // known app whose icons all sit there had no key and its launch got
+        // no window. Its new registration parks under the assertion like a
+        // hidden one's: Outlook's My Day icon stayed off the bar after a
+        // reboot until a drag or a restart dropped the assertion, and
+        // 1Password only came when another app's window dropped it (#190).
+        return registrationCandidates([ItemID(rawValue: "bundle:\(bundle)")])
     }
 
     static func registrationCandidates(_ items: [ItemID]) -> [ItemID] {

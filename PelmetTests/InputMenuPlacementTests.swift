@@ -80,4 +80,14 @@ struct InputMenuPlacementTests {
         #expect(AppState.relaunchAdoptionKeys(for: "com.apple.weather.menu", model: model) == [weather.sectionKey])
     }
 
+    /// #190: an icon in Visible has no assignment (absence means visible).
+    /// A known app whose icons all sit there still queues for adoption when
+    /// it launches; one Dimble never saw does not.
+    @Test func knownAppInVisibleQueuesForAdoption() {
+        let outlook = "com.microsoft.Outlook"
+        let key = ItemID.status(bundle: outlook, title: "Item-0").sectionKey
+        #expect(AppState.relaunchAdoptionKeys(for: outlook, model: SectionModel(knownBundles: [outlook])) == [key])
+        #expect(AppState.relaunchAdoptionKeys(for: outlook, model: SectionModel(knownBundles: ["com.example.Other"])).isEmpty)
+    }
+
 }
