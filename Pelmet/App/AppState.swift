@@ -4250,6 +4250,20 @@ final class AppState {
     // level for third parties — so AX title drift can no longer strand
     // assignments or order entries under stale tags.)
 
+    /// The Control Center controls pinned to the bar. macOS takes them off
+    /// it under every hide, so they're Always Hidden icons nothing can move:
+    /// the editor draws them there, locked (2026-12-04).
+    private(set) var controlCenterPins: [PinnedControl] = []
+
+    /// Re-read from Control Center's prefs: the editor asks when it shows
+    /// and whenever Dimble comes back to the front.
+    func refreshControlCenterPins() {
+        let pins = ControlCenterPins.read()
+        guard pins != controlCenterPins else { return }
+        PelmetLog.log("editor: Control Center controls on the bar \(pins.map(\.name))")
+        controlCenterPins = pins
+    }
+
     /// The layout editor's board for a section — see EditorItemsBuilder.
     /// Running-app lookups are memoized per call: the builder consults them
     /// per concealed/stored item, and each LaunchServices query is expensive.

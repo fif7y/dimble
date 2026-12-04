@@ -29,6 +29,21 @@ private struct HostBundle {
     let bundleless: Bool
 }
 
+/// A Control Center control pinned to the bar, as one walk found it.
+/// `identifier`: the agent's `:<app>:<extension>:<kind>…` id; `name`: its
+/// accessibility description ("Stage Manager").
+public struct BarControl: Equatable, Sendable {
+    public let identifier: String
+    public let name: String?
+    public let frame: CGRect
+
+    public init(identifier: String, name: String?, frame: CGRect) {
+        self.identifier = identifier
+        self.name = name
+        self.frame = frame
+    }
+}
+
 /// Runs off the main actor: AX calls into busy apps can block, so snapshots are
 /// taken on a background executor with short messaging timeouts.
 public actor ItemEnumerator {
@@ -43,6 +58,7 @@ public actor ItemEnumerator {
     /// the same shape from the AX tree so both sources agree.
     public func snapshotItems() -> [RawItem] {
         lastCopies = [:]
+        lastControls = []
         guard let agent = resolveAgent() else {
             noteEmpty("MenuBarAgent not running")
             return []
@@ -190,6 +206,12 @@ public actor ItemEnumerator {
     private var lastCopies: [ItemID: [CGRect]] = [:]
     public func barCopies() -> [ItemID: [CGRect]] { lastCopies }
 
+    /// The Control Center controls the last walk found, one per copy on each
+    /// display's bar. Never items: macOS takes them off the bar under every
+    /// hide, so only a walk with the hide down (live mode) finds any.
+    private var lastControls: [BarControl] = []
+    public func barControls() -> [BarControl] { lastControls }
+
     private var lastEmptyReason: String?
     /// Why a walk came back empty, once per reason, and once when the tree
     /// reads again: an empty walk holds converge off, so hidden icons stay
@@ -264,6 +286,14 @@ public actor ItemEnumerator {
                     && abs(button.frame.midY - entry.frame.midY) <= tolerance
             }
         })
+    }
+
+    /// A Control Center control's leaf: the agent's own button or checkbox,
+    /// its id `:`-led (`:com.apple.WindowManager:…stagemanager…`). The
+    /// system items' leaves are `AXMenuBarItem`s named `com.apple.menuextra.*`.
+    static func isControl(role: String?, identifier: String?, ownedByAgent: Bool) -> Bool {
+        guard ownedByAgent, role == "AXButton" || role == "AXCheckBox" else { return false }
+        return identifier?.hasPrefix(":") == true
     }
 
     /// Whether the walk keeps `candidate`, a copy of an item it already
@@ -344,6 +374,19 @@ public actor ItemEnumerator {
                         hostIsBundleless: false,
                         pid: agentPID
                     ), untitled: false)
+                }
+                // A Control Center control pinned to the bar: the agent's own
+                // button or checkbox, wrapped in a hosting view.
+                for leaf in children(of: child) {
+                    var pid: pid_t = 0
+                    AXUIElementGetPid(leaf, &pid)
+                    let identifier = copyAttribute(leaf, kAXIdentifierAttribute) as? String
+                    guard Self.isControl(role: role(of: leaf), identifier: identifier, ownedByAgent: pid == agentPID),
+                          let identifier else { continue }
+                    let name = copyAttribute(leaf, kAXDescriptionAttribute) as? String
+                    lastControls.append(BarControl(identifier: identifier, name: name, frame: frame))
+                    logOnce("enumerate: Control Center control \(name ?? identifier) — not an item, macOS hides it under every hide", pid: nil)
+                    return nil
                 }
             case "AXButton":
                 // Real NSStatusItem buttons on the active display's bar (and

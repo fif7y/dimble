@@ -626,6 +626,12 @@ final class LiveMirror {
         /// Whose frame each of `alwaysDrawn` is: those among the Hidden icons
         /// are told to the keeper (`SectionGrouper.liveModeStrays`).
         var alwaysDrawnIDs: [ItemID] = []
+        /// The Control Center controls macOS draws on this bar, from the same
+        /// walk: no section and no keeper, they get patched like Always Hidden
+        /// strays wherever a reveal leaves them past the cover's end. macOS
+        /// hides them under every hide, so outside live mode no reveal shows
+        /// them (2026-12-04).
+        var controlsDrawn: [CGRect] = []
         /// The leftmost Hidden icon in the same walk as `alwaysDrawn`: what
         /// the keeper is told is judged against it, never against the
         /// cover's end, which an always-show bar doesn't re-measure each
@@ -1727,6 +1733,7 @@ final class LiveMirror {
         guard let appState else { return }
         if fresh { _ = await appState.engine.freshSnapshot() }
         let copies = await appState.engine.barCopies()
+        let controls = await appState.engine.barControls()
         let model = appState.settings.sectionModel
         let bounds = side.bounds
         let alone = await appState.engine.itemsShownAlone()
@@ -1777,6 +1784,12 @@ final class LiveMirror {
         if read || !copies.isEmpty && !side.showsAll, !Task.isCancelled {
             side.alwaysDrawn = drawn
             side.alwaysDrawnIDs = drawnIDs
+            // The agent lists a control once per bar window, and the active
+            // display has two: one per place.
+            var places: Set<Int> = []
+            side.controlsDrawn = controls.map(\.frame).filter {
+                bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) && $0.midX >= from && places.insert(Int($0.minX.rounded())).inserted
+            }
             side.drawnHiddenEdge = hidden
             side.walked = walked
             side.walks &+= 1
@@ -1985,7 +1998,14 @@ final class LiveMirror {
                 }
             }
         }
-        var spans = open ? Self.strays(side.alwaysDrawn, past: side.coverMaxX) : []
+        // A Control Center control past the end gets the same patch: no
+        // reveal outside live mode shows one (macOS hides them under every
+        // hide), so none shows here either (2026-12-04).
+        let controlsPast = open ? side.controlsDrawn.filter { $0.maxX > side.coverMaxX + 4 } : []
+        let alwaysPast = open && side.alwaysDrawn.contains { $0.maxX > side.coverMaxX + 4 }
+        let who = [alwaysPast ? "Always Hidden" : nil, controlsPast.isEmpty ? nil : "\(controlsPast.count) Control Center control(s)"]
+            .compactMap { $0 }.joined(separator: " and ")
+        var spans = open ? Self.strays(side.alwaysDrawn + side.controlsDrawn, past: side.coverMaxX) : []
         // The patch only hides it, a blank where it stands: the keeper puts
         // it back once live mode lets go of the bar, which at rest it can't
         // tell is out of place (2026-11-26).
@@ -2002,7 +2022,9 @@ final class LiveMirror {
         // filmed while Hidden is in (`prefilmGap`), never at a hover: a film
         // lights the capture indicator.
         if open, side.showsAll, !leaving, !retaking, !entering, side.gap == nil, let plan = side.gapWanted,
-           canFilmGap(side, plan), let edge = side.runEdge, abs(edge - plan.run.lowerBound) < 1 {
+           canFilmGap(side, plan), let edge = side.runEdge, abs(edge - plan.run.lowerBound) < 1,
+           // A film of the run would take a control in it along, slid.
+           !side.controlsDrawn.contains(where: { plan.run.contains($0.midX) }) {
             filmGap(side, plan)
         }
         let shift = side.screen.frame.maxX - primaryMaxX
@@ -2016,7 +2038,7 @@ final class LiveMirror {
         let note = spans.map { "\(Int($0.lowerBound))..\(Int($0.upperBound))" }.joined(separator: ", ")
         // Right of the « the picture has nothing to put over it.
         if pieces.count < spans.count, note != side.strayNote {
-            PelmetLog.log("livemirror: display \(side.id) Always Hidden past the cover's end \(note) — \(spans.count - pieces.count) past the picture too, left as it is")
+            PelmetLog.log("livemirror: display \(side.id) \(who) past the cover's end \(note) — \(spans.count - pieces.count) past the picture too, left as it is")
         }
         side.strayNote = note
         if pieces.isEmpty { spans = [] }
@@ -2036,7 +2058,7 @@ final class LiveMirror {
                 if let cover = side.cover?.members.first { overlay.order(beneath: cover) }
                 if coverLifted { overlay.setShown(false) }
             }
-            PelmetLog.log("livemirror: display \(side.id) Always Hidden past the cover's end \(note) — patched (\(set.ids))")
+            PelmetLog.log("livemirror: display \(side.id) \(who) past the cover's end \(note) — patched (\(set.ids))")
         }
         guard let old else { return }
         guard side.cover != nil else { old.set.dismiss(); return }

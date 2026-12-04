@@ -347,7 +347,12 @@ private struct EditorSectionView: View {
                         SlotPlaceholder()
                     }
                 }
-                if placedSlots.isEmpty {
+                // Not slots: no frame in the insertion math, so a drop past
+                // the last icon lands before them.
+                ForEach(controls) { control in
+                    ControlTile(control: control)
+                }
+                if placedSlots.isEmpty, controls.isEmpty {
                     Text("Drop icons here")
                         .font(.callout)
                         .foregroundStyle(.tertiary)
@@ -372,6 +377,17 @@ private struct EditorSectionView: View {
             .animation(.spring(duration: 0.25), value: session.target)
             .animation(.spring(duration: 0.25), value: session.payload)
         }
+        .onAppear {
+            if section == .alwaysHidden { appState.refreshControlCenterPins() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if section == .alwaysHidden { appState.refreshControlCenterPins() }
+        }
+    }
+
+    /// The Control Center controls pinned to the bar: Always Hidden's, locked.
+    private var controls: [PinnedControl] {
+        section == .alwaysHidden ? appState.controlCenterPins : []
     }
 
     private func handleDrop(_ payload: EditorDragSession.Payload, at index: Int) {
@@ -789,6 +805,80 @@ private struct ItemTile: View {
                     }
                 }
                 Link("Why can't Dimble hide this?", destination: PelmetLinks.faqAppLaunchers)
+            }
+        }
+    }
+}
+
+/// A Control Center control pinned to the bar (Stage Manager, a Shortcuts
+/// collection). macOS takes every control off the bar while anything is
+/// hidden, so it is an Always Hidden icon nothing can move or show: drawn
+/// like the tiles macOS pins, its card saying why and where to use it.
+/// Not an item: no drag, no Apply, no section entry.
+private struct ControlTile: View {
+    let control: PinnedControl
+    @State private var hovered = false
+    @State private var cardShown = false
+    @State private var cardHovered = false
+    @State private var cardWork: Task<Void, Never>?
+
+    private func scheduleCard() {
+        cardWork?.cancel()
+        let wantShown = hovered || cardHovered
+        guard wantShown != cardShown else { return }
+        cardWork = Task {
+            try? await Task.sleep(for: wantShown ? .milliseconds(450) : .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            cardShown = wantShown
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ZStack(alignment: .topTrailing) {
+                // Its own glyph can't be read while it's off the bar:
+                // Control Center's mark, where it lives.
+                Image(systemName: "switch.2")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20)
+                    .opacity(hovered ? 1 : 0.55)
+                    .padding(7)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(.background.opacity(0.35)))
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .padding(2)
+                    .background(Circle().fill(.background))
+                    .offset(x: 4, y: -4)
+                    .help("Hidden by macOS")
+            }
+            Text(control.name)
+                .font(.system(size: 9))
+                .foregroundStyle(hovered ? .secondary : .tertiary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: 52)
+        }
+        .help(control.name)
+        .onHover { over in
+            hovered = over
+            scheduleCard()
+        }
+        .popover(isPresented: $cardShown, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Hidden by macOS")
+                    .font(.headline)
+                Text("macOS takes Control Center controls off the bar whenever Dimble hides icons. Use \(control.name) from Control Center instead.")
+            }
+            .font(.callout)
+            .frame(width: 260, alignment: .leading)
+            .padding(14)
+            .focusEffectDisabled()
+            .onHover { over in
+                cardHovered = over
+                scheduleCard()
             }
         }
     }

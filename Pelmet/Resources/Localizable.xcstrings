@@ -13505,6 +13505,70 @@
         }
       }
     },
+    "Hidden by macOS": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von macOS ausgeblendet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculto por macOS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masqué par macOS"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascosto da macOS"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOSにより非表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 숨김"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen door macOS"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultado pelo macOS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыто macOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 macOS 隐藏"
+          }
+        }
+      }
+    },
     "Hidden icons that come back on their own": {
       "localizations": {
         "de": {
@@ -36029,6 +36093,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "只要有图标被隐藏，macOS 就会把 %@ 移出菜单栏，即使 Dimble 让它保持可见。"
+          }
+        }
+      }
+    },
+    "macOS takes Control Center controls off the bar whenever Dimble hides icons. Use %@ from Control Center instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS nimmt Steuerelemente des Kontrollzentrums aus der Menüleiste, sobald Dimble Symbole ausblendet. Nutze %@ stattdessen im Kontrollzentrum."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS quita los controles del Centro de control de la barra de menús en cuanto Dimble oculta iconos. Usa %@ desde el Centro de control."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS retire les commandes du Centre de contrôle de la barre des menus dès que Dimble masque des icônes. Utilisez plutôt %@ depuis le Centre de contrôle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS toglie i controlli del Centro di Controllo dalla barra dei menu quando Dimble nasconde le icone. Usa %@ dal Centro di Controllo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimbleがアイコンを隠している間、macOSはコントロールセンターのコントロールをメニューバーから外します。%@はコントロールセンターから使ってください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble가 아이콘을 숨기는 동안 macOS는 제어 센터 제어기를 메뉴 막대에서 뺍니다. %@은(는) 제어 센터에서 사용하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS haalt bedieningselementen van het bedieningspaneel uit de menubalk zodra Dimble symbolen verbergt. Gebruik %@ in plaats daarvan via het bedieningspaneel."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS tira os controles da Central de Controle da barra de menus sempre que o Dimble oculta ícones. Use %@ pela Central de Controle."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока Dimble скрывает значки, macOS убирает элементы Пункта управления из строки меню. Используйте «%@» в Пункте управления."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble 隐藏图标时，macOS 会把控制中心的控制项从菜单栏移除。请改从控制中心使用%@。"
           }
         }
       }

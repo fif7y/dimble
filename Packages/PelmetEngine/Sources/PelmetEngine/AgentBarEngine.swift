@@ -1036,6 +1036,12 @@ public actor AgentBarEngine: MenuBarEngine {
         await enumerator.barCopies()
     }
 
+    /// The Control Center controls the last walk found, every display's
+    /// copy. Only a walk with the hide down (live mode) finds any.
+    public func barControls() async -> [BarControl] {
+        await enumerator.barControls()
+    }
+
     public func concealedItemsStillVisible() async -> Bool {
         guard let concealable = activeConcealable, !concealable.isEmpty else { return false }
         let snap = await refreshSnapshot()
