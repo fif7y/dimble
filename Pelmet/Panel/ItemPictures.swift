@@ -235,17 +235,31 @@ final class ItemPictures {
     /// retook it (#153). Nothing in a picture says which ones those are.
     private static let keptEpoch = 2
 
+    /// Every way this comes back empty says why: a Row that drew stand-ins
+    /// after each launch on one Mac logged nothing here (#156).
     private func load() {
-        guard let url = Self.keptURL, let data = try? Data(contentsOf: url),
-              let kept = try? PropertyListDecoder().decode(Kept.self, from: data) else { return }
+        guard let url = Self.keptURL else { return }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            PelmetLog.log("panel: no kept pictures — no file at \(Self.shortPath(url))")
+            return
+        }
+        let kept: Kept
+        do {
+            kept = try PropertyListDecoder().decode(Kept.self, from: Data(contentsOf: url))
+        } catch {
+            PelmetLog.log("panel: kept pictures unreadable — \(Self.describe(error))")
+            return
+        }
         guard (kept.epoch ?? 1) >= Self.keptEpoch else {
             PelmetLog.log("panel: \(kept.entries.count) kept picture(s) dropped — taken before an icon alone behind the « was told from a clear one")
             try? FileManager.default.removeItem(at: url)
             return
         }
         var loaded: [ItemID: Picture] = [:]
-        for entry in kept.entries where -entry.takenAt.timeIntervalSinceNow < Self.keepFor {
-            guard let image = Self.image(fromPNG: entry.png) else { continue }
+        var old = 0, broken = 0
+        for entry in kept.entries {
+            guard -entry.takenAt.timeIntervalSinceNow < Self.keepFor else { old += 1; continue }
+            guard let image = Self.image(fromPNG: entry.png) else { broken += 1; continue }
             var sharper: Picture.Copy?
             if let png = entry.sharperPNG, let width = entry.sharperWidth, let height = entry.sharperHeight,
                let image = Self.image(fromPNG: png) {
@@ -256,7 +270,10 @@ final class ItemPictures {
                 takenAt: entry.takenAt, isMonochrome: entry.isMonochrome, isHighlighted: entry.isHighlighted ?? false,
                 sharper: sharper)
         }
-        guard !loaded.isEmpty else { return }
+        guard !loaded.isEmpty else {
+            PelmetLog.log("panel: none of \(kept.entries.count) kept picture(s) loaded — \(old) older than 30 days, \(broken) unreadable")
+            return
+        }
         pictures = loaded
         takenDark = kept.dark
         PelmetLog.log("panel: \(loaded.count) picture(s) kept from the last launch")
@@ -271,10 +288,15 @@ final class ItemPictures {
         }
     }
 
+    /// The first write of a launch says so, and every failure says why,
+    /// once each: the next launch's load line then tells a file that was
+    /// never written from one something took away (#156).
     private func save() {
         guard let url = Self.keptURL, let dark = takenDark else { return }
+        var unencoded = 0
         let entries = pictures.compactMap { key, picture -> Kept.Entry? in
-            guard -picture.takenAt.timeIntervalSinceNow < Self.keepFor, let png = Self.png(picture.image) else { return nil }
+            guard -picture.takenAt.timeIntervalSinceNow < Self.keepFor else { return nil }
+            guard let png = Self.png(picture.image) else { unencoded += 1; return nil }
             let sharper = picture.sharper.flatMap { copy in Self.png(copy.image).map { (copy, $0) } }
             return Kept.Entry(key: key.rawValue, png: png, width: picture.size.width, height: picture.size.height,
                               takenAt: picture.takenAt, isMonochrome: picture.isMonochrome, isHighlighted: picture.isHighlighted,
@@ -282,9 +304,39 @@ final class ItemPictures {
                               sharperHeight: sharper.map { Double($0.0.size.height) },
                               sharperEnlarged: sharper.map(\.0.isEnlarged))
         }
-        guard let data = try? PropertyListEncoder().encode(Kept(dark: dark, entries: entries, epoch: Self.keptEpoch)) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        do {
+            let data = try PropertyListEncoder().encode(Kept(dark: dark, entries: entries, epoch: Self.keptEpoch))
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            let failure = Self.describe(error)
+            if failure != lastSaveFailure {
+                lastSaveFailure = failure
+                PelmetLog.log("panel: pictures not kept for the next launch — \(failure)")
+            }
+            return
+        }
+        lastSaveFailure = nil
+        guard !savedThisLaunch || unencoded != lastUnencoded else { return }
+        savedThisLaunch = true
+        lastUnencoded = unencoded
+        let note = unencoded > 0 ? ", \(unencoded) with no PNG left out" : ""
+        PelmetLog.log("panel: \(entries.count) picture(s) kept for the next launch at \(Self.shortPath(url))\(note)")
+    }
+
+    /// Whether a write landed this launch, how many pictures it left out,
+    /// and the last write's failure: each is logged when it changes.
+    private var savedThisLaunch = false
+    private var lastUnencoded = 0
+    private var lastSaveFailure: String?
+
+    private static func shortPath(_ url: URL) -> String {
+        (url.path as NSString).abbreviatingWithTildeInPath
+    }
+
+    private static func describe(_ error: Error) -> String {
+        let error = error as NSError
+        return "\(error.domain) \(error.code): \(error.localizedDescription)"
     }
 
     private static func image(fromPNG data: Data) -> CGImage? {
