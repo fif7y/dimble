@@ -4027,9 +4027,9 @@ final class LiveMirror {
         }
         if !reasons.isEmpty, !settling, !side.snapping {
             side.snapping = true
+            // The snapshot settles what is owed: nothing once a still is
+            // taken at rest, this reason when a card came up during it.
             _ = await snapshot(side, live, reason: reasons.joined(separator: "; "))
-            // Whatever it was taken for, the still is fresh: nothing is owed.
-            side.owedStill = nil
             side.snapping = false
         }
         for (mirror, tree) in live {
@@ -4203,6 +4203,27 @@ final class LiveMirror {
                 PelmetLog.log("livemirror: the pills stood still on screen after \(Int(Date().timeIntervalSince(since) * 1000))ms")
             }
         }
+        // A card that opened while the capture ran lit the pill and put its
+        // own control in it (Sports showed a "^"). AX keeps the pill's look
+        // as it was, and the pill's Expanded image covers the whole capsule,
+        // so neither check above sees it, and the hold before the capture
+        // came too early: a click on the mirror presses the pill ~0.1 s
+        // before its card shows. That still went into the kept stills and
+        // came back on every return from a reveal until the 45 s refresh
+        // (Gab, 2026-12-05). Ask again now: a pill with a still keeps it, one
+        // with none takes this one for now, and the still is owed either way.
+        let cardOpen = await Task.detached(priority: .userInitiated) { PillProbe.cardIsOpen() }.value
+        if cardOpen {
+            side.owedStill = reason
+            if shown.allSatisfy({ $0.mirror.base.contents != nil }) {
+                PelmetLog.log("livemirror: snapshot dropped — a card opened during the capture, again when it closes (\(reason))")
+                return false
+            }
+            PelmetLog.log("livemirror: a card opened during the capture — pills with no still take it for now, again when it closes (\(reason))")
+        } else {
+            // Whatever it was taken for, the still is fresh: nothing is owed.
+            side.owedStill = nil
+        }
         side.screenMovingSince = nil
         side.snapshots += 1
         side.lastSnapshotAt = Date()
@@ -4213,6 +4234,7 @@ final class LiveMirror {
             let v = tree.visual
             let pixels = CGRect(x: (v.minX - union.minX) * scale, y: (v.minY - union.minY) * scale,
                                 width: v.width * scale, height: v.height * scale).integral
+            if cardOpen, mirror.base.contents != nil { continue }
             guard let crop = image.cropping(to: pixels) else { continue }
             let rects = tree.texts.map { node in
                 CGRect(x: (node.frame.minX - union.minX) * scale - pixels.minX, y: (node.frame.minY - union.minY) * scale - pixels.minY,
@@ -4239,7 +4261,8 @@ final class LiveMirror {
             mirror.snapTexts = texts
             mirror.lookCandidate = nil
             mirror.placeCandidate = nil
-            kept[keptKey(side, mirror)] = KeptStill(look: tree.look, image: blanked, at: Date(), texts: texts)
+            // An open card's look is never kept: a return from a reveal would bring it back.
+            if !cardOpen { kept[keptKey(side, mirror)] = KeptStill(look: tree.look, image: blanked, at: Date(), texts: texts) }
         }
         PelmetLog.log("livemirror: snapshot #\(side.snapshots) — \(reason) [display \(side.id), \(image.width)×\(image.height)px, \(Int(-started.timeIntervalSinceNow * 1000))ms, \(excluded.count) window(s) left out, \(shown.count) pill(s)]")
         // The capture indicator is lit already: the icons' picture is renewed with it.
