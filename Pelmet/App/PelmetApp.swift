@@ -34,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// dimble:// links (#146, #169), see Automation.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !relaunching else { return }
-        urls.forEach(Automation.handle)
+        let sender = LinkSender.current()
+        urls.forEach { Automation.handle($0, from: sender) }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

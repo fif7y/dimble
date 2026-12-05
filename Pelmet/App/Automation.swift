@@ -15,12 +15,19 @@ enum Automation {
 
     // MARK: - Links
 
-    static func handle(_ url: URL) {
+    static func handle(_ url: URL, from sender: LinkSender) {
         guard let link = AutomationLink(url: url) else {
             PelmetLog.log("link: ignored \(url.scheme.map { String($0.prefix(20)) } ?? "?"):\(String((url.host ?? url.path).prefix(40)))")
             return
         }
-        PelmetLog.log("link: \(link.name)\(NSApp.isActive ? ", Dimble brought forward" : "")")
+        PelmetLog.log("link: \(link.name) from \(sender.name)\(NSApp.isActive ? ", Dimble brought forward" : "")")
+        // The key first: it's the one a page, a mail or a chat can't know.
+        if link.clicksIcon, let refusal = link.refusalForKey(LinkKey.current) ?? sender.refusalToClick {
+            PelmetLog.log("link: \(link.name) refused — \(refusal)")
+            handFocusBack()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { handFocusBack() }
+            return
+        }
         // A link can launch Dimble: it waits for the bar to be read, as an
         // action does, and one that changes the layout waits its turn.
         Task {
@@ -44,6 +51,13 @@ enum Automation {
                 case .removeSeparator(let id, let place):
                     try await settled(appState)
                     try removeSeparator(id: id, place: place, appState: appState)
+                case .open(let icon, _):
+                    // No wait for the focus to come back first: the menu
+                    // stayed up 4 of 4 times without it, 0.8s sooner
+                    // (2026-12-05, link from the app in front).
+                    appState.openItemMenu(try barItem(resolve(icon, appState).rawValue, appState))
+                case .showIcon(let icon):
+                    appState.showItemInBar(try barItem(resolve(icon, appState).rawValue, appState))
                 }
             }
         }
@@ -362,5 +376,86 @@ enum AutomationError: Error, CustomLocalizedStringResourceConvertible, CustomStr
         case .busy: "an Apply is running"
         case .notAllMoved: "not every icon could be moved"
         }
+    }
+}
+
+/// The app a link came from (#194), read off the Apple event it arrived in:
+/// the pid of the process that asked to open it, not LaunchServices'. A tool
+/// has no bundle, so its parents are read up to the first app: the one it
+/// runs in (swift-frontend → Claude, 2026-12-05). `open` and `osascript`
+/// have already exited when the event lands (2 of 2).
+@MainActor
+struct LinkSender {
+    /// The sender and the apps above it, nearest first.
+    let apps: [NSRunningApplication]
+    /// The pid the event names (nil: none), and its binary while it runs.
+    var pid: pid_t?
+    var binary: String?
+    /// Whether that process still runs when the link is read.
+    var alive = false
+
+    var name: String {
+        let raw = pid.map { " (pid \($0)\(binary.map { " \($0)" } ?? (alive ? "" : ", gone")))" } ?? " (no pid)"
+        return (apps.first.map { $0.bundleIdentifier ?? "pid \($0.processIdentifier)" } ?? "no app") + raw
+    }
+
+    /// Why a link that clicks an icon is refused from here, nil when it may
+    /// click (`AutomationLink.refusalToClick`).
+    var refusalToClick: String? {
+        AutomationLink.refusalToClick(
+            senderPID: pid, senderReadable: binary != nil,
+            apps: apps.map { (name: $0.bundleIdentifier ?? "pid \($0.processIdentifier)", urlTypes: Self.urlTypes($0)) })
+    }
+
+    static func current() -> LinkSender {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              let sender = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value
+        else { return LinkSender(apps: []) }
+        let alive = sender > 0 && (kill(sender, 0) == 0 || errno == EPERM)
+        var apps: [NSRunningApplication] = []
+        var pid: pid_t? = sender
+        for _ in 0..<8 {
+            guard let current = pid, current > 1 else { break }
+            if let app = NSRunningApplication(processIdentifier: current), app.bundleURL != nil {
+                apps.append(app)
+            }
+            pid = parent(of: current)
+        }
+        var path = [UInt8](repeating: 0, count: 4096)
+        let length = Int(proc_pidpath(sender, &path, UInt32(path.count)))
+        return LinkSender(apps: apps, pid: sender,
+                          binary: length > 0 ? String(decoding: path[..<length], as: UTF8.self) : nil, alive: alive)
+    }
+
+    private static func urlTypes(_ app: NSRunningApplication) -> [[String: Any]] {
+        app.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary?["CFBundleURLTypes"] as? [[String: Any]] } ?? []
+    }
+
+    private static func parent(of pid: pid_t) -> pid_t? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return pid_t(info.pbi_ppid)
+    }
+}
+
+/// The key `dimble://open` links carry (#194), made the first time it's
+/// needed. Kept on its own, outside the settings, so Get Menu Bar Layout
+/// and a copied layout never carry it.
+enum LinkKey {
+    private static let defaultsKey = "linkKey"
+
+    static var current: String {
+        if let key = UserDefaults.standard.string(forKey: defaultsKey), !key.isEmpty { return key }
+        return renew()
+    }
+
+    /// A new key: links with the old one stop working.
+    @discardableResult
+    static func renew() -> String {
+        let key = AutomationLink.newKey()
+        UserDefaults.standard.set(key, forKey: defaultsKey)
+        PelmetLog.log("link: new link key made")
+        return key
     }
 }

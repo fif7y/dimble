@@ -4,6 +4,9 @@
 // the icons, opens Search, or changes the layout the way the editor would,
 // which you can always change back. Reading the layout is the Shortcuts
 // action's, since a link can't hand anything back without telling the page.
+// The one link that clicks an icon (`open`, #194) needs this Mac's link key
+// and is refused when a browser sent it: a click can do more than open a
+// menu, and a page, a mail or a chat message can't know the key.
 
 import Foundation
 
@@ -32,6 +35,17 @@ public enum AutomationLink: Equatable, Sendable {
     case addSeparator(to: Section?, place: Place?)
     /// The separator with this id, or the one right next to an icon.
     case removeSeparator(id: String?, place: Place?)
+    /// An icon's menu, the way a click on it opens it (#194). `key` is the
+    /// link key from Settings, nil when the link has none.
+    case open(icon: String, key: String?)
+    /// One icon out on its own, as Show in Menu Bar does in Search (#194).
+    case showIcon(icon: String)
+
+    /// A click on an icon, which can switch something on or off: refused
+    /// from a browser (`opensWebPages`).
+    public var clicksIcon: Bool {
+        if case .open = self { true } else { false }
+    }
 
     public static let scheme = "dimble"
     /// A launcher's query, not a document: longer text is cut.
@@ -86,7 +100,75 @@ public enum AutomationLink: Equatable, Sendable {
             let id = value("id")
             guard id != nil || place != nil else { return nil }
             self = .removeSeparator(id: id, place: place)
+        case "open":
+            guard let icon = value("icon") else { return nil }
+            self = .open(icon: icon, key: value("key"))
+        case "show-icon":
+            guard let icon = value("icon") else { return nil }
+            self = .showIcon(icon: icon)
         default: return nil
+        }
+    }
+
+    /// Why a link that clicks an icon is refused for its key, nil when it
+    /// carries `stored`, this Mac's, or clicks nothing.
+    public func refusalForKey(_ stored: String) -> String? {
+        guard case .open(_, let key) = self else { return nil }
+        guard let key else { return "no key" }
+        return Self.sameKey(key, stored) ? nil : "wrong key"
+    }
+
+    /// Every byte compared, wherever the first difference is, so the time
+    /// it takes says nothing about how much of a key was right.
+    static func sameKey(_ given: String, _ stored: String) -> Bool {
+        let a = Array(given.utf8), b = Array(stored.utf8)
+        guard !b.isEmpty else { return false }
+        var diff = a.count ^ b.count
+        for i in 0..<max(a.count, b.count) {
+            diff |= Int(i < a.count ? a[i] : 0) ^ Int(i < b.count ? b[i] : 0)
+        }
+        return diff == 0
+    }
+
+    /// No 0/o, 1/l/i: a key someone reads off the screen and types.
+    static let keyAlphabet = Array("abcdefghjkmnpqrstuvwxyz23456789")
+    static let keyLength = 12
+
+    /// A new link key: 12 of 31 characters, about 59 bits, drawn from the
+    /// system's secure generator.
+    public static func newKey() -> String {
+        String((0..<keyLength).map { _ in keyAlphabet.randomElement()! })
+    }
+
+    /// Why a link that clicks an icon is refused, nil when it may click.
+    /// `senderPID` is the pid the link's Apple event names, `senderReadable`
+    /// whether that process could still be read, and `apps` the app it runs
+    /// in and the ones above it, nearest first. A browser stays up while its
+    /// link is read, so a sender that already exited, or is exiting and
+    /// can't be read any more, is a tool (`open -g` in Terminal: gone once,
+    /// exiting once, 2026-12-05). One that runs under no app is refused: a
+    /// page's helper process does.
+    public static func refusalToClick(senderPID: Int32?, senderReadable: Bool,
+                                      apps: [(name: String, urlTypes: [[String: Any]])]) -> String? {
+        guard let senderPID, senderPID > 0 else { return "no sender named" }
+        guard senderReadable else { return nil }
+        guard !apps.isEmpty else { return "no app sent it" }
+        if let browser = apps.first(where: { opensWebPages(urlTypes: $0.urlTypes) }) {
+            return "sent from \(browser.name), which opens web pages"
+        }
+        return nil
+    }
+
+    /// Whether an app opens web pages, from its Info.plist's
+    /// `CFBundleURLTypes`: it claims http or https as more than a fallback.
+    /// iTerm claims both at `LSHandlerRank` Alternate, Safari, Chrome and
+    /// Velja at Default or none (read 2026-12-05).
+    public static func opensWebPages(urlTypes: [[String: Any]]) -> Bool {
+        urlTypes.contains { type in
+            let schemes = (type["CFBundleURLSchemes"] as? [String] ?? []).map { $0.lowercased() }
+            guard schemes.contains("http") || schemes.contains("https") else { return false }
+            let rank = type["LSHandlerRank"] as? String
+            return rank != "Alternate" && rank != "None"
         }
     }
 
@@ -112,6 +194,8 @@ public enum AutomationLink: Equatable, Sendable {
         case .move: "move"
         case .addSeparator: "add-separator"
         case .removeSeparator: "remove-separator"
+        case .open: "open"
+        case .showIcon: "show-icon"
         }
     }
 }

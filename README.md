@@ -163,10 +163,14 @@ script.
 | `dimble://move?icon=Tailscale&after=Bluetooth` | Moves it next to another icon (`before` works too) |
 | `dimble://add-separator?after=Tailscale` | Adds a separator (`to=hidden` adds it to that section) |
 | `dimble://remove-separator?after=Tailscale` | Removes that separator |
+| `dimble://show-icon?icon=Tailscale` | Brings one icon out on its own, without clicking it |
+| `dimble://open?icon=Tailscale&key=…` | Opens an icon's menu, as a click on it does |
 
 An icon goes by the name Settings shows. If two share a name, use the `id` from
 the layout. A space is `%20`, as in `Little%20Snitch`. Any web page can open a
-link, so a link can't read your layout, click an icon or change a setting.
+link, so a link can't read your layout or change a setting. `open` clicks the
+icon, so it works from a launcher, a script or Terminal, never from a browser.
+It needs your link key too, from Settings › General › Links.
 
 In Terminal, `open -g` runs a link. An action goes in a shortcut first. Run that
 once in the Shortcuts app and pick Always Allow, or Terminal waits on macOS's

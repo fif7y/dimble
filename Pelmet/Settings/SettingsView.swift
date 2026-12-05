@@ -1040,6 +1040,11 @@ private struct GeneralPane: View {
                 .settingAnchor("settingsHotkey")
         }
 
+        SettingsCard(title: "Links") {
+            LinkKeyRow()
+                .settingAnchor("linkKey")
+        }
+
         SettingsCard(title: "Language") {
             SettingRow(title: "Display language", caption: "Relaunches Dimble to apply.") {
                 PelmetMenuPicker(selection: $language, options: languageOptions)
@@ -1177,6 +1182,57 @@ private struct GeneralPane: View {
         }
         alert.alertStyle = .informational
         alert.runModal()
+    }
+}
+
+/// The key `dimble://open` links need (#194), to copy into a launcher, and
+/// a new one for when it got out. Copying changes nothing, so it's a word;
+/// a new key stops every link that has the old one, so it's a button that
+/// asks first.
+private struct LinkKeyRow: View {
+    @State private var key = LinkKey.current
+    @State private var copied = false
+
+    var body: some View {
+        SettingRow(title: "Link key", caption: "Add it to dimble://open links as &key=…") {
+            HStack(spacing: 12) {
+                Text(verbatim: key)
+                    .font(.system(.body, design: .monospaced))
+                    .textSelection(.enabled)
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(key, forType: .string)
+                    copied = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        copied = false
+                    }
+                } label: {
+                    // Sized for the longer word, so the button beside it
+                    // doesn't move when the label changes.
+                    ZStack {
+                        Text("Copied").hidden()
+                        copied ? Text("Copied") : Text("Copy")
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+                Button("New key") { renew() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+        }
+    }
+
+    private func renew() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Make a new key?")
+        alert.informativeText = String(localized: "Links with the current key stop working.")
+        alert.addButton(withTitle: String(localized: "New key"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        key = LinkKey.renew()
+        copied = false
     }
 }
 

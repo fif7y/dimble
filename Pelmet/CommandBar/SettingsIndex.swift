@@ -47,6 +47,8 @@ enum SettingsIndex {
                     ["color", "colour", "theme", "tint", "purple", "blue", "green", "orange", "pink", "indigo", "custom", "choose your own"]),
             general("rightClickMenu", String(localized: "Right-click menu"),
                     ["context menu", "empty spot", "bar menu"]),
+            general("linkKey", String(localized: "Link key"),
+                    ["link", "links", "url", "dimble://", "key", "automation", "open", "launcher", "raycast", "alfred"]),
             general("language", String(localized: "Display language"),
                     ["language", "translation", "locale"]),
             general("accessibility", String(localized: "Accessibility"),

@@ -35,7 +35,7 @@ struct AutomationLinkTests {
     }
 
     @Test func unknownLinksDoNothing() {
-        #expect(link("dimble://open?icon=Tailscale") == nil)
+        #expect(link("dimble://click?icon=Tailscale") == nil)
         #expect(link("dimble://") == nil)
         #expect(link("https://show") == nil)
     }
@@ -55,6 +55,97 @@ struct AutomationLinkTests {
         #expect(link("dimble://move?icon=Tailscale&to=hiddden") == nil)
         #expect(link("dimble://move?to=hidden") == nil)
         #expect(link("dimble://move?icon=&to=hidden") == nil)
+    }
+
+    // #194: a name, or the id Get Menu Bar Layout prints when two icons
+    // share a name.
+    @Test func openAndShowIconTakeAnIcon() {
+        #expect(link("dimble://open?icon=Tailscale") == .open(icon: "Tailscale", key: nil))
+        #expect(link("dimble://open?icon=Synology%20Drive%20Client") == .open(icon: "Synology Drive Client", key: nil))
+        #expect(link("dimble://show-icon?icon=bundle:com.able.WhichSpace") == .showIcon(icon: "bundle:com.able.WhichSpace"))
+        #expect(link("dimble://open") == nil)
+        #expect(link("dimble://open?icon=") == nil)
+        #expect(link("dimble://show-icon?to=hidden") == nil)
+    }
+
+    @Test func openCarriesItsKey() {
+        #expect(link("dimble://open?icon=Tailscale&key=abc234") == .open(icon: "Tailscale", key: "abc234"))
+        #expect(link("dimble://open?key=abc234&icon=Tailscale") == .open(icon: "Tailscale", key: "abc234"))
+        #expect(link("dimble://open?icon=Tailscale&key=") == .open(icon: "Tailscale", key: nil))
+        // The log names the action only, never the key.
+        #expect(AutomationLink.open(icon: "Tailscale", key: "abc234").name == "open")
+    }
+
+    @Test func aClickNeedsThisMacsKey() {
+        let stored = "k7mqx3vbn2ra"
+        #expect(AutomationLink.open(icon: "Tailscale", key: stored).refusalForKey(stored) == nil)
+        #expect(AutomationLink.open(icon: "Tailscale", key: nil).refusalForKey(stored) == "no key")
+        #expect(AutomationLink.open(icon: "Tailscale", key: "k7mqx3vbn2rb").refusalForKey(stored) == "wrong key")
+        #expect(AutomationLink.open(icon: "Tailscale", key: "k7mqx3vbn2r").refusalForKey(stored) == "wrong key")
+        #expect(AutomationLink.open(icon: "Tailscale", key: stored + "a").refusalForKey(stored) == "wrong key")
+        #expect(AutomationLink.open(icon: "Tailscale", key: "K7MQX3VBN2RA").refusalForKey(stored) == "wrong key")
+        #expect(AutomationLink.open(icon: "Tailscale", key: "x").refusalForKey("") == "wrong key")
+        // Links that click nothing need no key.
+        #expect(AutomationLink.showIcon(icon: "Tailscale").refusalForKey(stored) == nil)
+        #expect(AutomationLink.show.refusalForKey(stored) == nil)
+    }
+
+    @Test func newKeysAreTwelveReadableCharacters() {
+        let keys = (0..<200).map { _ in AutomationLink.newKey() }
+        #expect(Set(keys).count == 200)
+        for key in keys {
+            #expect(key.count == 12)
+            #expect(key.allSatisfy { AutomationLink.keyAlphabet.contains($0) })
+        }
+        #expect(!AutomationLink.keyAlphabet.contains { "0o1li".contains($0) })
+    }
+
+    @Test func onlyOpenClicks() {
+        #expect(AutomationLink.open(icon: "Tailscale", key: nil).clicksIcon)
+        #expect(!AutomationLink.showIcon(icon: "Tailscale").clicksIcon)
+        #expect(!AutomationLink.show.clicksIcon)
+        #expect(!AutomationLink.move(icon: "Tailscale", to: .hidden, place: nil).clicksIcon)
+    }
+
+    // The URL types as each app's Info.plist has them (2026-12-05).
+    @Test func browsersAreTheAppsThatOpenWebPages() {
+        let safari: [[String: Any]] = [["CFBundleURLSchemes": ["http", "https"], "LSHandlerRank": "Default"]]
+        let chrome: [[String: Any]] = [["CFBundleURLSchemes": ["http", "https", "file"]]]
+        let velja: [[String: Any]] = [["CFBundleURLSchemes": ["https", "http", "file"], "CFBundleTypeRole": "Viewer"]]
+        let iterm: [[String: Any]] = [["CFBundleURLSchemes": ["http", "https"], "LSHandlerRank": "Alternate"],
+                                      ["CFBundleURLSchemes": ["iterm2"]]]
+        let other: [[String: Any]] = [["CFBundleURLSchemes": ["droppy"]]]
+        #expect(AutomationLink.opensWebPages(urlTypes: safari))
+        #expect(AutomationLink.opensWebPages(urlTypes: chrome))
+        #expect(AutomationLink.opensWebPages(urlTypes: velja))
+        #expect(AutomationLink.opensWebPages(urlTypes: [["CFBundleURLSchemes": ["HTTPS"]]]))
+        #expect(!AutomationLink.opensWebPages(urlTypes: iterm))
+        #expect(!AutomationLink.opensWebPages(urlTypes: [["CFBundleURLSchemes": ["https"], "LSHandlerRank": "None"]]))
+        #expect(!AutomationLink.opensWebPages(urlTypes: other))
+        #expect(!AutomationLink.opensWebPages(urlTypes: []))
+        #expect(AutomationLink.opensWebPages(urlTypes: [["CFBundleURLSchemes": ["https"], "LSHandlerRank": "Owner"]]))
+        #expect(AutomationLink.opensWebPages(urlTypes: [["CFBundleURLSchemes": ["https"], "LSHandlerRank": 3]]))
+    }
+
+    @Test func aClickIsRefusedFromABrowserOrNoOne() {
+        let safari: [[String: Any]] = [["CFBundleURLSchemes": ["http", "https"], "LSHandlerRank": "Default"]]
+        let claude: [[String: Any]] = [["CFBundleURLSchemes": ["claude"]]]
+        func refusal(_ pid: Int32?, readable: Bool = true, _ apps: [(name: String, urlTypes: [[String: Any]])]) -> String? {
+            AutomationLink.refusalToClick(senderPID: pid, senderReadable: readable, apps: apps)
+        }
+        // A tool under an app, and one that already exited.
+        #expect(refusal(501, [("com.anthropic.claudefordesktop", claude)]) == nil)
+        #expect(refusal(501, readable: false, []) == nil)
+        // A browser, also as the app above a helper.
+        #expect(refusal(501, [("com.apple.Safari", safari)]) == "sent from com.apple.Safari, which opens web pages")
+        #expect(refusal(501, [("com.google.Chrome.helper", claude), ("com.google.Chrome", safari)]) != nil)
+        // Nobody: no pid, pid 0 or below (its path never reads), no app.
+        #expect(refusal(nil, readable: false, []) != nil)
+        #expect(refusal(0, readable: false, []) != nil)
+        #expect(refusal(-1, readable: false, []) != nil)
+        #expect(refusal(501, []) == "no app sent it")
+        // A Safari web app claims only its own scheme at rank None: not a browser.
+        #expect(refusal(501, [("com.apple.Safari.WebApp.x", [["CFBundleURLSchemes": ["x-webkit-app-launch"], "LSHandlerRank": "None"]])]) == nil)
     }
 
     @Test func separatorLinks() {
