@@ -4276,16 +4276,17 @@ final class AppState {
         destroyedKeys.contains(id.sectionKey)
     }
 
-    /// The app's running copy lives outside an Applications folder. macOS
-    /// matches the allowlist through LaunchServices and misses a copy run
-    /// from a build folder, so the assertion hides it whatever Pelmet
-    /// allows (DerivedData, proven 2026-08-29; #66's local cmux build).
+    /// The app's running copy lives outside /Applications. macOS matches the
+    /// allowlist through LaunchServices and misses a copy run from a build
+    /// folder, so the assertion hides it whatever Pelmet allows (DerivedData,
+    /// proven 2026-08-29; #66's local cmux build). ~/Applications misses too:
+    /// on macOS 27.2.1 (26B131) the same copy of three apps vanished from
+    /// there and stayed when run from /Applications.
     func runsOutsideApplications(_ id: ItemID) -> Bool {
         guard let bundle = id.bundleID,
               let path = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.bundleURL?.path
         else { return false }
-        let homeApplications = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path
-        return !["/Applications/", "/System/Applications/", homeApplications + "/"].contains { path.hasPrefix($0) }
+        return !["/Applications/", "/System/Applications/"].contains { path.hasPrefix($0) }
     }
 
     // MARK: - Effects
