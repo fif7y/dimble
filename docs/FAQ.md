@@ -207,4 +207,6 @@ matches apps by their LaunchServices registration, and apps running out of
 Xcode's DerivedData never match, so they get hidden no matter which section
 they're in. Run your development build from /Applications (copy it there, or
 archive-export), or quit Dimble while iterating. Everything behaves normally
-for the same app once it runs from a stable location.
+for the same app once it runs from a stable location. The same goes for any app
+run from ~/Applications. macOS doesn't match it either, so move it to
+/Applications.

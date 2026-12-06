@@ -36481,66 +36481,66 @@
         }
       }
     },
-    "macOS takes %@ off the bar while anything is hidden, because it runs from outside Applications. Open it from the Applications folder instead.": {
+    "macOS takes %@ off the bar while anything is hidden, because it doesn't run from /⁠Applications. Move it there and open it again.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS nimmt %@ aus der Leiste, solange etwas ausgeblendet ist, weil es außerhalb von „Programme“ läuft. Öffne es stattdessen aus dem Ordner „Programme“."
+            "value": "macOS nimmt %@ aus der Leiste, solange etwas ausgeblendet ist, weil es nicht aus /⁠Applications läuft. Bewege es dorthin und öffne es erneut."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS quita %@ de la barra mientras haya algo oculto, porque se ejecuta fuera de Aplicaciones. Ábrelo desde la carpeta Aplicaciones."
+            "value": "macOS quita %@ de la barra mientras haya algo oculto, porque no se ejecuta desde /⁠Applications. Muévelo allí y vuelve a abrirlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS retire %@ de la barre tant que quelque chose est masqué, car l’app tourne hors du dossier Applications. Ouvrez-la plutôt depuis le dossier Applications."
+            "value": "macOS retire %@ de la barre tant que quelque chose est masqué, car l’app ne tourne pas depuis /⁠Applications. Déplacez-la dans ce dossier et rouvrez-la."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS toglie %@ dalla barra finché qualcosa è nascosto, perché gira fuori da Applicazioni. Aprila dalla cartella Applicazioni."
+            "value": "macOS toglie %@ dalla barra finché qualcosa è nascosto, perché non gira da /⁠Applications. Spostala lì e riaprila."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ は「アプリケーション」フォルダの外から実行されているため、何かを隠している間はmacOSがバーから外します。「アプリケーション」フォルダから開いてください。"
+            "value": "%@ は /⁠Applications から実行されていないため、何かを隠している間はmacOSがバーから外します。そこへ移動して開き直してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@이(가) 응용 프로그램 폴더 밖에서 실행되어, 무언가 숨겨져 있는 동안 macOS가 막대에서 뺍니다. 응용 프로그램 폴더에서 여세요."
+            "value": "%@이(가) /⁠Applications에서 실행되지 않아, 무언가 숨겨져 있는 동안 macOS가 막대에서 뺍니다. 그곳으로 옮긴 뒤 다시 여세요."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het van buiten de map Apps draait. Open het in plaats daarvan vanuit de map Apps."
+            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het niet vanuit /⁠Applications draait. Verplaats het daarheen en open het opnieuw."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O macOS tira %@ da barra enquanto algo estiver oculto, porque ele roda fora de Aplicativos. Abra-o pela pasta Aplicativos."
+            "value": "O macOS tira %@ da barra enquanto algo estiver oculto, porque ele não roda de /⁠Applications. Mova-o para lá e abra-o de novo."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS убирает %@ из строки, пока что-то скрыто, потому что приложение запущено не из папки «Программы». Откройте его из папки «Программы»."
+            "value": "macOS убирает %@ из строки, пока что-то скрыто, потому что приложение запущено не из /⁠Applications. Переместите его туда и откройте снова."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在“应用程序”文件夹之外运行，所以只要有图标被隐藏，macOS 就会把它移出菜单栏。请改从“应用程序”文件夹打开它。"
+            "value": "%@ 不是从 /⁠Applications 运行的，所以只要有图标被隐藏，macOS 就会把它移出菜单栏。请把它移到那里再重新打开。"
           }
         }
       }

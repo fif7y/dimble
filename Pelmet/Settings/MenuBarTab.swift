@@ -1037,7 +1037,7 @@ private struct InactiveIconCard: View {
                 if helperHosted {
                     Text("\(name) runs its menu bar icon from a helper macOS doesn't count as an app, so it won't show.")
                 } else if destroyed, outsideApplications {
-                    Text("macOS takes \(name) off the bar while anything is hidden, because it runs from outside Applications. Open it from the Applications folder instead.")
+                    Text("macOS takes \(name) off the bar while anything is hidden, because it doesn't run from /\u{2060}Applications. Move it there and open it again.")
                 } else if destroyed {
                     // Pelmet never asked to hide it (#66): the bar took it.
                     Text("macOS takes \(name) off the bar while anything is hidden, even though Dimble leaves it visible.")

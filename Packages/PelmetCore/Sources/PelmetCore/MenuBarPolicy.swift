@@ -140,6 +140,15 @@ public enum MenuBarPolicy {
     public static func isSystemAgentLocation(_ path: String) -> Bool {
         path.hasPrefix(systemAgentLocation)
     }
+    /// Whether macOS can match an app run from `path` to the allowlist. It
+    /// matches through LaunchServices and misses a copy run from anywhere
+    /// else, so the assertion hides it whatever Dimble allows: a build
+    /// folder (DerivedData, proven 2026-08-29; #66's local cmux build), and
+    /// ~/Applications too, where the same copy of three apps vanished and
+    /// stayed when run from /Applications (macOS 27.2.1, 26B131, #195).
+    public static func runsFromApplications(_ path: String) -> Bool {
+        ["/Applications/", "/System/Applications/"].contains { path.hasPrefix($0) }
+    }
     private static let systemAgentRegistry = LockedSet()
     /// The app registers running processes found at `systemAgentLocation`
     /// (boot sweep, then every launch notification).

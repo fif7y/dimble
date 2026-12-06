@@ -3,6 +3,7 @@
 // the Pelmet-extra/unmanaged-Apple predicates.
 
 import CoreGraphics
+import Foundation
 import Testing
 import PelmetCore
 
@@ -229,5 +230,15 @@ struct MenuBarPolicyTests {
         #expect(MenuBarGeometry.copy(onDisplay: lg, among: [mainCopy]) == nil)
         // A registration parked off every bar is no display's copy.
         #expect(MenuBarGeometry.copy(onDisplay: lg, among: [CGRect(x: 4800, y: -164, width: 30, height: 24)]) == nil)
+    }
+
+    /// macOS only matches an app run from /Applications. A build folder
+    /// (#66) and ~/Applications (#195) get the card that says to move it.
+    @Test func onlyApplicationsCountsAsApplications() {
+        #expect(MenuBarPolicy.runsFromApplications("/Applications/SwiftBar.app"))
+        #expect(MenuBarPolicy.runsFromApplications("/Applications/Setapp/Example.app"))
+        #expect(MenuBarPolicy.runsFromApplications("/System/Applications/Weather.app"))
+        #expect(!MenuBarPolicy.runsFromApplications(NSHomeDirectory() + "/Applications/SwiftBar.app"))
+        #expect(!MenuBarPolicy.runsFromApplications("/Users/someone/Library/Developer/Xcode/DerivedData/cmux/Build/Products/Debug/cmux.app"))
     }
 }
