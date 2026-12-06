@@ -356,6 +356,8 @@ final class ConcealGhostOverlay {
     /// (`syncTwin`).
     private var twinCovers = false
     private var twinShapeGeneration = 0
+    /// When this twin last filmed the bar (`twinFilms`).
+    private var twinFilmedAt: Date?
     private var finished = false
     private var stoodDown = false
     /// The display whose bar this cover was made for, and where each of its
@@ -1591,6 +1593,22 @@ final class ConcealGhostOverlay {
     /// (a reveal's slide is 320 ms), and the hold's own capture still has
     /// the capture indicator lit.
     private static let twinShapeDelay: TimeInterval = 1.0
+    /// Whether a twin films the bar for a cut now (`shapeTwin`): while a
+    /// picture keeps the capture indicator lit, and for a twin that filmed
+    /// before, not within `twinRefilmGap` of that film. Each film lights the
+    /// indicator again and the bar shifts 3pt as it goes out, which the
+    /// agent watch reads as icons that moved: with the hold reckoned from
+    /// the twin's own film, it filmed again every 2 s for up to 70 s,
+    /// WindowServer +26 s a minute (2026-12-06). Between films the cut
+    /// follows the icons (`fillIcons`).
+    static func twinFilms(recut: Bool, lastCapture: Date?, lastFilm: Date?, now: Date) -> Bool {
+        let lit = lastCapture.map { now.timeIntervalSince($0) < AppTiming.captureIndicatorHold } ?? false
+        guard recut, let lastFilm else { return lit }
+        return lit && now.timeIntervalSince(lastFilm) >= twinRefilmGap
+    }
+    /// Past the indicator's ~3 s and the agent watch's 2 s read gap, twice
+    /// over: no film's own light lasts to the next.
+    static let twinRefilmGap: TimeInterval = 10
     /// Pixels kept around each glyph's ink.
     private static let twinSpread = 2
     /// MenuBarAgent tells AX when an item comes or goes (`AXLayoutChanged`,
@@ -1682,14 +1700,16 @@ final class ConcealGhostOverlay {
     /// Mission Control is up, so this runs once the held bar has settled.
     /// Only while the capture indicator is already lit: a capture that
     /// lights it shifts the bar 3pt, which re-holds, which would capture
-    /// again. A miss keeps the twin whole, or keeps its cut, following the
-    /// icons (`fillIcons`).
+    /// again. Nor again soon after its own film, whose light this would
+    /// take for another picture's (`twinFilms`). A miss keeps the twin
+    /// whole, or keeps its cut, following the icons (`fillIcons`).
     private func shapeTwin() async {
         guard twin != nil, !finished, let picture = twinPicture, listedOnScreen else { return }
         let layout = Self.iconLayout()
+        let films = Self.twinFilms(recut: twinFilmedAt != nil, lastCapture: Self.lastCaptureAt, lastFilm: twinFilmedAt, now: Date())
         // The icons moved since the cut: with no new picture to be had the
         // cut follows them, with one it stays until the new one lands.
-        if twinLayout != nil, twinLayout != layout, !Self.captureIndicatorLit { fillIcons() }
+        if twinLayout != nil, twinLayout != layout, !films { fillIcons() }
         if twinLayout != nil, twinLayout == layout {
             // Cut right (a clip that moved no icon, or a cut that followed).
             twinCovers = true
@@ -1703,10 +1723,14 @@ final class ConcealGhostOverlay {
             twinCovers = twinLayout != nil
             syncTwin()
         }
-        guard Self.captureIndicatorLit else { return miss("the capture indicator is out") }
+        guard films else {
+            let since = twinFilmedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
+            return miss(Self.captureIndicatorLit ? "it filmed the bar \(since)s ago" : "the capture indicator is out")
+        }
         guard let glyphs = await Self.barGlyphs(in: window.frame, scale: window.backingScaleFactor) else {
             return miss("no picture of the bar's icons")
         }
+        twinFilmedAt = Date()
         guard twin != nil, !finished, twinPicture === picture else { return }
         guard let layout, let frames = Self.iconFrames?(), Self.iconLayout() == layout else {
             return miss("the icons moved while they were filmed")
@@ -1732,8 +1756,8 @@ final class ConcealGhostOverlay {
     }
 
     /// Keeps a cut twin over the icons when an item came, went or moved
-    /// since the cut: cut afresh while the capture indicator is still lit,
-    /// the cut following them otherwise (`shapeTwin`).
+    /// since the cut: cut afresh when `twinFilms` lets it, the cut
+    /// following them otherwise (`shapeTwin`).
     private func followIcons() async {
         guard twinLayout != nil, !finished, Self.iconLayout() != twinLayout else { return }
         await shapeTwin()

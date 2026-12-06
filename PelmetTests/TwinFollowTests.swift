@@ -121,3 +121,45 @@ struct TwinFollowTests {
         #expect(a(50, 10) == 0)
     }
 }
+
+/// When a held bar's twin films the bar for a cut. Every film lights the
+/// capture indicator, and the bar shifts 3pt as it lights and goes out:
+/// the twin's own film must not be what lets it film again (2026-12-06, a
+/// cut every 2 s for 70 s, WindowServer +26 s a minute).
+struct TwinFilmTests {
+    let t0 = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    func films(recut: Bool, capture: TimeInterval?, film: TimeInterval?, at now: TimeInterval) -> Bool {
+        ConcealGhostOverlay.twinFilms(
+            recut: recut, lastCapture: capture.map { t0 + $0 }, lastFilm: film.map { t0 + $0 }, now: t0 + now)
+    }
+
+    @Test func theFirstCutFilmsWhileAPictureHasTheIndicatorLit() {
+        #expect(films(recut: false, capture: 0, film: nil, at: 1))
+        #expect(!films(recut: false, capture: 0, film: nil, at: 3))
+        #expect(!films(recut: false, capture: nil, film: nil, at: 0))
+    }
+
+    @Test func aTwinsOwnFilmDoesNotLetItFilmAgain() {
+        // Its own film 2 s ago is the only picture lighting the indicator.
+        #expect(!films(recut: true, capture: 0, film: 0, at: 2))
+    }
+
+    @Test func aTwinFilmsAtMostOnceInTheGap() {
+        // Another picture lit the indicator, but the twin filmed 2 s ago.
+        #expect(!films(recut: true, capture: 1.5, film: 0, at: 2))
+        // Long after its last film, another picture's light is used.
+        #expect(films(recut: true, capture: 11, film: 0, at: 12))
+    }
+
+    @Test func theBarFlippingEvery2sFilmsNoMore() {
+        // The 2026-12-06 loop: the bar flips 3pt as the indicator lights and
+        // goes out, and the read every 2 s (`agentReadGap`) asks for a cut.
+        var capture: TimeInterval? = 0, film: TimeInterval? = 0, count = 0
+        for now in stride(from: 2.0, through: 70, by: 2) where films(recut: true, capture: capture, film: film, at: now) {
+            capture = now
+            film = now
+            count += 1
+        }
+        #expect(count == 0)
+    }
+}
