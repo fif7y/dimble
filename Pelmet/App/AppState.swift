@@ -544,7 +544,8 @@ final class AppState {
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             MenuBarPolicy.registerSystemAgents(Self.systemAgentBundles(in: [app]))
             guard let bundle = app.bundleIdentifier, Self.isBundleMainProcess(app) else { return }
-            MainActor.assumeIsolated { self?.adoptRelaunchedBundle(bundle) }
+            let launched: SiblingLaunch.Instance = (pid: app.processIdentifier, launchDate: app.launchDate)
+            MainActor.assumeIsolated { self?.adoptRelaunchedBundle(bundle, launched: launched) }
         }
         // Battery, Wi-Fi and Apple's other icons come and go from System
         // Settings › Menu Bar with no launch to announce them: MenuBarAgent
@@ -747,13 +748,13 @@ final class AppState {
             }
             let quit = before.subtracting(now)
             if !quit.isEmpty { Task { @MainActor [weak self] in self?.appsQuit(quit) } }
-            let appeared = (change.newValue ?? [])
+            let appeared: [(bundle: String, launched: SiblingLaunch.Instance)] = (change.newValue ?? [])
                 .filter { Self.isBundleMainProcess($0) }
-                .compactMap(\.bundleIdentifier)
-                .filter { !before.contains($0) }
+                .compactMap { app in app.bundleIdentifier.map { ($0, (app.processIdentifier, app.launchDate)) } }
+                .filter { !before.contains($0.bundle) }
             guard !appeared.isEmpty else { return }
             Task { @MainActor [weak self] in
-                for bundle in appeared { self?.adoptRelaunchedBundle(bundle) }
+                for app in appeared { self?.adoptRelaunchedBundle(app.bundle, launched: app.launched) }
             }
         }
     }
@@ -831,7 +832,7 @@ final class AppState {
     /// sibling reusing the id.
     private var lastSeenPID: [String: pid_t] = [:]
 
-    private func adoptRelaunchedBundle(_ bundle: String) {
+    private func adoptRelaunchedBundle(_ bundle: String, launched: SiblingLaunch.Instance) {
         let keys = Self.relaunchAdoptionKeys(for: bundle, model: settings.sectionModel)
         guard !keys.isEmpty else {
             if settings.sectionModel.knownBundles.contains(bundle) { watchVisibleLaunch(bundle) }
@@ -885,9 +886,11 @@ final class AppState {
                 // an instance of the app older than this launch is still
                 // up, so the item is concealed, not parked.
                 if self.lastSeenPID[bundle] == nil,
-                   NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: {
-                       Self.isBundleMainProcess($0) && ($0.launchDate ?? .now) < queuedAt.addingTimeInterval(-1)
-                   }) {
+                   SiblingLaunch.olderInstanceRunning(
+                       launched: launched, queuedAt: queuedAt,
+                       instances: NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+                           .filter(Self.isBundleMainProcess)
+                           .map { ($0.processIdentifier, $0.launchDate) }) {
                     if self.siblingLaunchLogged.insert(bundle).inserted {
                         PelmetLog.log("adoptWindow: \(bundle) an older instance is still running — sibling launch, nothing to adopt (logged once)")
                     }
