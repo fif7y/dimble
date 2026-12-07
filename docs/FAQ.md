@@ -210,3 +210,15 @@ archive-export), or quit Dimble while iterating. Everything behaves normally
 for the same app once it runs from a stable location. The same goes for any app
 run from ~/Applications. macOS doesn't match it either, so move it to
 /Applications.
+
+**A script that opens a hidden icon's menu leaves the menu bar showing in full screen.**
+A macOS bug. While Dimble hides an icon, macOS's menu bar agent drops it from
+its own list. A script that clicks the icon through Accessibility (AppleScript,
+Hammerspoon) asks the agent to open a menu it doesn't know about anymore. The
+agent stays stuck as if a menu were open, so full screen keeps the menu bar and
+the title bar. Not every app's icon does it, Outlook's My Day and Unclutter do.
+Have the script open the icon with the link instead,
+`dimble://open?icon=…&key=…` (1.1.0 or later, see
+[Shortcuts and links](../README.md#shortcuts-and-links)). Dimble brings the
+icon out and clicks it, so nothing gets stuck. If it's stuck already, show your
+Hidden icons and click that icon once.
