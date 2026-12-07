@@ -11,6 +11,9 @@
   <a href="https://github.com/sponsors/fif7y"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa" alt="Sponsor Dimble"></a>
 </p>
 
+> [!NOTE]
+> **Dimble is on Product Hunt today.** Come say hi on the [launch page](https://www.producthunt.com/posts/dimble), I'll be around all day answering questions.
+
 Dimble is a menu bar manager for macOS 27 with just the right features and a
 lot of attention to detail. It keeps your Live Activities on the bar while
 everything else is hidden, a click opens the card. The icons you don't need
