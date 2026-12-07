@@ -101,6 +101,15 @@ struct MenuBarPolicyTests {
         #expect(MenuBarPolicy.isSystemAgentLocation("/System/Library/CoreServices/screencaptureui.app"))
         #expect(!MenuBarPolicy.isSystemAgentLocation("/System/Applications/Weather.app/Contents/PlugIns/WeatherMenu.appex"))
         #expect(!MenuBarPolicy.isSystemAgentLocation("/System/Library/PrivateFrameworks/AppSSOKerberos.framework/Support/KerberosMenuExtra.app"))
+
+        // Apple's Script menu lives in CoreServices but its icon is an app's
+        // own, switched on in Script Editor's settings. As a system agent it
+        // was hidden under the assertion and left out of Settings (#199).
+        // Same test as above: the registry is shared, parallel tests race.
+        MenuBarPolicy.registerSystemAgents(["com.apple.ScriptMenuApp"])
+        #expect(!MenuBarPolicy.isUnmanagedAppleBundle("com.apple.ScriptMenuApp"))
+        #expect(MenuBarPolicy.isSectionManageable(.status(bundle: "com.apple.ScriptMenuApp", title: "Item-0")))
+        #expect(MenuBarPolicy.isUnmanagedAppleBundle("com.apple.AirPlayUIAgent"))
         MenuBarPolicy.resetSystemAgentsForTesting()
     }
 

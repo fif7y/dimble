@@ -136,6 +136,7 @@ public enum MenuBarPolicy {
     /// never placed. Apple's apps with an icon of their own live elsewhere
     /// (/System/Applications, a framework's Support folder) and stay apps.
     /// SystemUIServer is here too and keeps its pinned-host role (#19).
+    /// The Script menu is here but is an app (`coreServicesApps`, #199).
     public static let systemAgentLocation = "/System/Library/CoreServices/"
     public static func isSystemAgentLocation(_ path: String) -> Bool {
         path.hasPrefix(systemAgentLocation)
@@ -150,10 +151,19 @@ public enum MenuBarPolicy {
         ["/Applications/", "/System/Applications/"].contains { path.hasPrefix($0) }
     }
     private static let systemAgentRegistry = LockedSet()
+    /// Apps that live in CoreServices but whose icon is their own, one the
+    /// user switches on: Apple's Script menu (Script Editor › Settings ›
+    /// "Show Script menu in menu bar"). Nothing about its item tells it from
+    /// a system pill (AirPlay's is an `Item-0` from a CoreServices app too),
+    /// so it is named. As a system agent it was hidden under the assertion
+    /// and left out of Settings (#199). It hides, moves and lists like any
+    /// app's icon.
+    public static let coreServicesApps: Set<String> = ["com.apple.ScriptMenuApp"]
     /// The app registers running processes found at `systemAgentLocation`
     /// (boot sweep, then every launch notification).
     public static func registerSystemAgents(_ bundles: some Sequence<String>) {
-        systemAgentRegistry.withLock { $0.formUnion(bundles) }
+        let agents = bundles.filter { !coreServicesApps.contains($0) }
+        systemAgentRegistry.withLock { $0.formUnion(agents) }
     }
     public static func resetSystemAgentsForTesting() {
         systemAgentRegistry.withLock { $0.removeAll() }
