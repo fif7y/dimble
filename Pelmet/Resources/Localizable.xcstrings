@@ -36522,7 +36522,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het niet vanuit /⁠Applications draait. Verplaats het daarheen en open het opnieuw."
+            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het niet vanuit de map Programma's draait. Verplaats het daarheen en open het opnieuw."
           }
         },
         "pt-BR": {
@@ -36650,7 +36650,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS haalt bedieningselementen van het bedieningspaneel uit de menubalk zodra Dimble symbolen verbergt. Gebruik %@ in plaats daarvan via het bedieningspaneel."
+            "value": "macOS haalt bedieningselementen van het Bedieningspaneel uit de menubalk zodra Dimble symbolen verbergt. Gebruik %@ in plaats daarvan via het Bedieningspaneel."
           }
         },
         "pt-BR": {
