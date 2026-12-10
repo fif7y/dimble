@@ -265,6 +265,10 @@ final class ItemPress {
         // is held, so no idle picture is taken of it meanwhile.
         let transitions = appState.transitions
         let changesBar = revealsItem || trapped
+        // Read before this press's own swap: a bar that moved just before
+        // it, under a picture pass's put-back say, is still settling.
+        let lastSwap = revealsItem ? await appState.engine.lastSwap : .distantPast
+        let barJustMoved = Date().timeIntervalSince(lastSwap) < AppTiming.pressAfterBarMoved
         var cover: TransitionCoordinator.BlinkCover?
         if changesBar {
             transitions.pressBegan()
@@ -283,7 +287,7 @@ final class ItemPress {
                 revealed = true
                 await appState.engine.reveal(items: [key])
                 appState.updateSnapshot(await appState.engine.snapshot())
-                let found = await settledItem(key, display: aimDisplay, run: run)
+                let found = await settledItem(key, display: aimDisplay, atRest: barJustMoved, run: run)
                 target = found?.item
                 aim = found?.aim
                 if let found {
@@ -298,7 +302,7 @@ final class ItemPress {
                 let unsettled = found?.settled != false ? ""
                     : aimDisplay != nil && found?.aim.onPressDisplay == false ? ", no copy on the press display's bar by the cap"
                     : ", frame still moving"
-                PelmetLog.log("press: \(key.rawValue) revealed at \(ms())ms (\(found?.walks ?? 0) walk(s)\(unsettled))")
+                PelmetLog.log("press: \(key.rawValue) revealed at \(ms())ms (\(found?.walks ?? 0) walk(s)\(barJustMoved ? ", at rest after the bar moved" : "")\(unsettled))")
             }
             if trapped {
                 toggle = await OverflowToggle.expandForPass()
@@ -584,7 +588,7 @@ final class ItemPress {
     /// display waits there for that display's copy while its bar lists
     /// icons, and falls back to the main copy only at the cap.
     private func settledItem(
-        _ key: ItemID, display: CGDirectDisplayID? = nil, run: Run
+        _ key: ItemID, display: CGDirectDisplayID? = nil, atRest: Bool = false, run: Run
     ) async -> (item: ObservedItem, snap: EngineSnapshot, aim: PressAim, walks: Int, settled: Bool)? {
         guard let appState else { return nil }
         let by = Date().addingTimeInterval(AppTiming.pressFrameCap)
@@ -602,7 +606,12 @@ final class ItemPress {
                 // clicked from then on, ~0.5s in, not at the 1s cap (review,
                 // 2026-10-13).
                 let awaiting = read.awaitingDisplay && !snap.itemsAtRest
-                if PressAim.settles(last?.aim, read.aim, tolerance: tolerance, awaitingDisplay: awaiting) {
+                // `atRest`: the bar moved just before the press. Right after a
+                // picture pass put it back, two agreeing walks still read an
+                // icon mid-layout: Wi-Fi's panel opened 0 of 9 times then, 12
+                // of 12 once a walk at rest had to agree (#201, 2026-12-10).
+                let stillMoving = atRest && snap.shownAlone.contains(key) && !snap.itemsAtRest
+                if PressAim.settles(last?.aim, read.aim, tolerance: tolerance, awaitingDisplay: awaiting), !stillMoving {
                     return (item, snap, read.aim, walks, true)
                 }
                 last = (item, snap, read.aim)

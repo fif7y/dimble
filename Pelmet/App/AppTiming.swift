@@ -338,6 +338,11 @@ enum AppTiming {
     /// Bounded: a frame that never settles is clicked where it last read.
     static let pressFrameTolerance: CGFloat = 1
     static let pressFrameCap: TimeInterval = 1
+    /// A press that starts this soon after something else moved the bar (a
+    /// picture pass putting it back, most often) clicks its icon only once
+    /// a walk at rest agrees: two walks can agree while macOS still lays
+    /// the bar out (#201). Later presses don't pay the wait.
+    static let pressAfterBarMoved: TimeInterval = 1
     /// A layer-0 window taller than this is a panel, not a bar row: the
     /// floor the press oracle counts a menu from (`ItemPress.counts`).
     nonisolated static let pressPanelFloor: CGFloat = 40
