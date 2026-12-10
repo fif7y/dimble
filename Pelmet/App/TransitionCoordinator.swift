@@ -112,9 +112,7 @@ final class TransitionCoordinator {
     /// The pass in flight is a quiet Apply (`holdBarForApply`): seconds of
     /// drags, not a picture pass's one.
     var quietApplyInFlight: Bool { barHold == .quietApply }
-    /// A reveal or a press arrived while the pass ran and is waiting for it
-    /// (`passWaiterArrived`). The follow-up rounds check it before each
-    /// round and stop: the user's bar comes first.
+    /// 用户正在等待菜单栏。采图可在读取之间让出，但临时显示的图标和遮罩仍须按原顺序收回。
     private var passHasWaiter = false
     /// The dropped cover, kept with the signature it was taken under. Most
     /// changes are one window in and out of the zone (#49's log: 9→8→9;
@@ -309,10 +307,7 @@ final class TransitionCoordinator {
         if passInFlight { passHasWaiter = true }
     }
 
-    /// A reveal or a press starting during a picture pass would reveal and
-    /// conceal over it, and the pass's conceal would take the user's bar
-    /// back in. Wait it out, bounded: a pass takes about a second, plus at
-    /// most the one follow-up round it finishes once it hears of the waiter.
+    /// 等采图恢复原来的菜单栏并撤下遮罩，再转发点击，避免收尾时把刚点开的图标收回。
     func awaitPicturePass() async {
         guard passInFlight else { return }
         passWaiterArrived()
@@ -2489,7 +2484,7 @@ extension TransitionCoordinator {
         // An icon a press revealed alone, or the « it expanded: the reveal
         // would reflow the bar under the menu it opened (review XF-3). The
         // next open takes the pictures.
-        guard !pressHoldsBar else {
+        guard !pressHoldsBar, !appState.pressRunning else {
             PelmetLog.log("pass: an item press holds the bar, deferred")
             return nil
         }
@@ -2536,7 +2531,7 @@ extension TransitionCoordinator {
         let bars = Self.filmedBars(sharper)
         var empty = anchoredPass || livePass ? [] : freshEmptyBarSnapshots(cropped: false)
         let emptySource = livePass ? "bare, with each film" : anchoredPass ? "captured bare" : empty.isEmpty ? "captured" : "precaptured"
-        if empty.isEmpty, !livePass {
+        if empty.isEmpty, !livePass, !passHasWaiter {
             empty = await ConcealGhostOverlay.snapshotSet(
                 of: precaptureRect, excludingOwnWindows: true, primaryOnly: bars == nil, displays: bars, bare: anchoredPass)
         }
@@ -2548,8 +2543,9 @@ extension TransitionCoordinator {
         func settledWalk(
             watching watch: (ItemID) -> Bool, awaiting: Set<ItemID> = [], quiet: TimeInterval = 0.2,
             leaving: ((EngineSnapshot) -> Bool)? = nil, label: String? = nil
-        ) async -> EngineSnapshot {
-            await appState.waitUntilQuiesced(interval: quiet, deadline: 2, poll: .milliseconds(30))
+        ) async -> EngineSnapshot? {
+            await appState.waitUntilQuiesced(interval: quiet, deadline: 2, poll: .milliseconds(30), unless: { self.passHasWaiter })
+            guard !passHasWaiter else { return nil }
             // What was just put away leaves the agent's tree a moment later
             // (system items such as Sound after the rest), and its frame
             // overlaps the ones that took its place: a read with it still
@@ -2559,6 +2555,7 @@ extension TransitionCoordinator {
                 var last = await engine.freshSnapshot()
                 while Date() < by, leaving(last) {
                     try? await Task.sleep(for: .milliseconds(60))
+                    guard !passHasWaiter else { return nil }
                     last = await engine.freshSnapshot()
                 }
                 if let label {
@@ -2569,7 +2566,9 @@ extension TransitionCoordinator {
             var snap = await engine.snapshot()
             for k in 0..<12 {
                 try? await Task.sleep(for: .milliseconds(50))
+                guard !passHasWaiter else { return nil }
                 let next = await engine.snapshot()
+                guard !passHasWaiter else { return nil }
                 // The icons the panel asked for are in the walk too: settled on
                 // the first one in, the walk framed Shortcuts before Snib came
                 // and pushed it aside, and its cut was half of Snib (2026-10-12).
@@ -2592,7 +2591,14 @@ extension TransitionCoordinator {
         // Hidden) changes the bar, under a cover of the bar as it looks:
         // held pictures included, so every display stays as it was.
         var adds = anchoredPass ? sections.subtracting(anchoredSections) : livePass ? [] : sections
-        var cover = !livePass && (!anchoredPass || !adds.isEmpty) ? await beginBarCover(label: "pass") : nil
+        var cover = !passHasWaiter && !livePass && (!anchoredPass || !adds.isEmpty) ? await beginBarCover(label: "pass") : nil
+        guard !passHasWaiter else {
+            // 此处还没有改变菜单栏，可以直接撤下刚准备好的遮罩。
+            cover?.dismiss()
+            endBarHold()
+            PelmetLog.log("pass: deferred before reveal for a waiting action at \(ms())ms")
+            return nil
+        }
         if anchoredPass, cover == nil, !adds.isEmpty {
             // Out bare, Always Hidden would show on the displays that show
             // all icons, and past a held picture's run.
@@ -2618,16 +2624,19 @@ extension TransitionCoordinator {
         // Live, the icons are already out and nothing slides in: one still
         // missing never comes, and waiting on it held the bar 0.6 s.
         let snap = await settledWalk(watching: { wanted($0) }, awaiting: livePass ? [] : awaiting)
-        appState.updateSnapshot(snap)
-        // The panel orders its tiles the way the bar just drew them.
-        appState.recordDrawnOrder(snap, revealed: anchoredPass ? passSections.union(anchoredSections) : sections)
-        let drawn = snap.items.filter { wanted($0.id) && $0.frame != nil }
+        if let snap {
+            appState.updateSnapshot(snap)
+            appState.recordDrawnOrder(snap, revealed: anchoredPass ? passSections.union(anchoredSections) : sections)
+        }
+        // 被点击打断的读取不能证明图标消失，也不能改变面板顺序。
+        let items = snap?.items ?? []
+        let drawn = items.filter { wanted($0.id) && $0.frame != nil }
         let onPrimary = drawn.filter { MenuBarGeometry.isInPrimaryBand($0.frame!, primaryMaxX: primaryMaxX) }
         PelmetLog.log("pass: revealed at \(ms())ms (\(drawn.count) drawn, \(onPrimary.count) on the primary bar)")
         // Waited for and never listed, with the others drawn around it: its
         // app runs with no icon in the bar (CleanShot with its own icon
         // switched off kept a tile, #26). One behind the « is still listed.
-        let listedKeys = Set(snap.items.map(\.id.sectionKey))
+        let listedKeys = Set(items.map(\.id.sectionKey))
         let absent = drawn.isEmpty ? [] : Set(awaiting.filter { !listedKeys.contains($0.sectionKey) })
         if !absent.isEmpty { PelmetLog.log("pass: no icon on the bar for \(absent.map(\.rawValue).sorted())") }
         // A walk read across a live mode change says nothing about absence.
@@ -2638,7 +2647,7 @@ extension TransitionCoordinator {
         // a frame stacked on the others behind it, and a cut of it is the «
         // (#81, every tile a chevron on a full MacBook Air bar). The rounds
         // below give those the room to themselves.
-        let primaryFrames = snap.items.compactMap { item in
+        let primaryFrames = items.compactMap { item in
             item.frame.flatMap { MenuBarGeometry.isInPrimaryBand($0, primaryMaxX: primaryMaxX) ? (key: item.id.sectionKey, frame: $0) : nil }
         }
         let chevrons = drawn.isEmpty ? [] : await nativeChevrons(primaryMaxX: primaryMaxX)
@@ -2657,13 +2666,14 @@ extension TransitionCoordinator {
         var movedWhileFilmed = Set<ItemID>()
         var liveCutAgainstEmpty = false
         if !shown.isEmpty {
-            let film = await filmAndCut(shown, empty: empty, dump: dump, live: livePass, sharper: sharper, ms: ms)
-            for (key, picture) in film.pictures {
-                pictures?[key] = picture
+            if let film = await filmAndCut(shown, empty: empty, dump: dump, live: livePass, sharper: sharper, ms: ms) {
+                pictures = film.pictures
+                movedWhileFilmed = film.moved
+                liveCutAgainstEmpty = film.hadEmpty
+                PelmetLog.log("pass: \(pictures?.count ?? 0) of \(onPrimary.count) pictures at \(ms())ms")
+            } else {
+                pictures = nil
             }
-            movedWhileFilmed = film.moved
-            liveCutAgainstEmpty = film.hadEmpty
-            PelmetLog.log("pass: \(pictures?.count ?? 0) of \(onPrimary.count) pictures at \(ms())ms")
         }
 
         // The narrow fallback: what the walk saw frameless or behind the «
@@ -2677,7 +2687,7 @@ extension TransitionCoordinator {
         if pictures != nil, !wanting.isEmpty {
             let asking = Set(wanting.filter(wanted))
             leftovers = PicturePassBatches.leftovers(
-                wanted: asking, items: snap.items.map { (key: $0.id.sectionKey, frame: $0.frame) }, primaryMaxX: primaryMaxX,
+                wanted: asking, items: items.map { (key: $0.id.sectionKey, frame: $0.frame) }, primaryMaxX: primaryMaxX,
                 chevrons: chevrons)
             // An icon that moved under the film gets a round too: the «
             // kicked in mid-film on a full reveal, all 15 moved and none was
@@ -2700,7 +2710,7 @@ extension TransitionCoordinator {
             deferred.subtract(leftovers)
             // Anchored, a Hidden-only pass went without a cover: the rounds
             // reflow the bar, so they get one now, of the bar as it looks.
-            if anchoredPass, cover == nil, !leftovers.isEmpty {
+            if anchoredPass, cover == nil, !leftovers.isEmpty, !passHasWaiter {
                 coverStart = Date()
                 cover = await beginBarCover(label: "pass")
                 PelmetLog.log("pass: cover \(cover == nil ? "none" : "up") for the rounds (anchored) at \(ms())ms")
@@ -2756,10 +2766,13 @@ extension TransitionCoordinator {
                 let back = itemsOut.subtracting(asked)
                 if !back.isEmpty { await engine.conceal(items: back) }
                 itemsOut = asked
-                let walk = await settledWalk(
+                guard let walk = await settledWalk(
                     watching: { asked.contains($0.sectionKey) },
                     leaving: { snap in snap.items.contains { wanted($0.id) && !asked.contains($0.id.sectionKey) && $0.frame != nil } },
-                    label: "batch \(followUps)")
+                    label: "batch \(followUps)") else {
+                    deferred.formUnion(leftovers)
+                    break
+                }
                 let bar = walk.items.compactMap { item in
                     item.frame.flatMap { MenuBarGeometry.isInPrimaryBand($0, primaryMaxX: primaryMaxX) ? (key: item.id.sectionKey, frame: $0) : nil }
                 }
@@ -2783,7 +2796,12 @@ extension TransitionCoordinator {
                     let ruled = now.solid.filter { !clearOfRule($0.value) }.count
                     PelmetLog.log("pass: batch \(followUps) left \(asked.count - cut.count) uncropped — \(asked.subtracting(onBar).count) not on the bar, \(behind) behind the «, \(ruled) under the rule")
                 }
-                let got = cut.isEmpty ? [:] : await filmAndCut(cut, empty: empty, dump: false, sharper: sharper, ms: ms).pictures
+                guard let film = await filmAndCut(cut, empty: empty, dump: false, sharper: sharper, ms: ms) else {
+                    // 中途让出的补拍下次再试，不能将这些图标缓存为采图失败。
+                    deferred.formUnion(leftovers)
+                    break
+                }
+                let got = film.pictures
                 for (key, picture) in got { pictures?[key] = picture }
                 lastPictured = got.count
                 // From every leftover, not only this round's ask: a capped
@@ -2794,6 +2812,9 @@ extension TransitionCoordinator {
             if !itemsOut.isEmpty { await engine.conceal(items: itemsOut) }
         }
 
+        if passHasWaiter, pictures == nil || !leftovers.isEmpty {
+            PelmetLog.log("pass: remaining pictures deferred for a waiting action at \(ms())ms")
+        }
         appState.picturePassSections = nil
         if !anchoredPass, !livePass {
             await engine.conceal()
@@ -2918,7 +2939,8 @@ extension TransitionCoordinator {
         _ items: [(key: ItemID, frame: CGRect)],
         empty: [ConcealGhostOverlay.BarSnapshot], dump: Bool, live: Bool = false,
         sharper: CGDirectDisplayID? = nil, ms: () -> Int
-    ) async -> (pictures: [ItemID: ItemPictures.Picture], moved: Set<ItemID>, hadEmpty: Bool) {
+    ) async -> (pictures: [ItemID: ItemPictures.Picture], moved: Set<ItemID>, hadEmpty: Bool)? {
+        guard !passHasWaiter else { return nil }
         let frames = items.map(\.frame)
         guard let minX = frames.map(\.minX).min(), let maxX = frames.map(\.maxX).max(), let band = frames.first else { return ([:], [], !empty.isEmpty) }
         let rect = CGRect(x: minX - 8, y: band.minY, width: maxX - minX + 16, height: band.height)
@@ -2936,15 +2958,19 @@ extension TransitionCoordinator {
         let bars = Self.filmedBars(sharper)
         let copiesBefore = sharper == nil ? [:] : await engine.barCopies()
         let own = live ? nil : await ConcealGhostOverlay.ownWindows()
+        guard !passHasWaiter else { return nil }
         let under = live
             ? await ConcealGhostOverlay.snapshotSet(of: rect, excludingOwnWindows: true, ownWindows: own, primaryOnly: bars == nil, displays: bars, bare: true, liveMirror: true)
             : empty
+        guard !passHasWaiter else { return nil }
         var strip = await ConcealGhostOverlay.snapshotSet(of: rect, excludingOwnWindows: true, ownWindows: own, primaryOnly: bars == nil, displays: bars, liveMirror: live)
         var decoded = strip.filter(Self.isOnPrimary).map(Self.decoded)
         var filmed = 1
         var lastApart: Double = 1
         for _ in 0..<4 {
+            guard !passHasWaiter else { return nil }
             try? await Task.sleep(for: .milliseconds(80))
+            guard !passHasWaiter else { return nil }
             let next = await ConcealGhostOverlay.snapshotSet(of: rect, excludingOwnWindows: true, ownWindows: own, primaryOnly: bars == nil, displays: bars, liveMirror: live)
             let nextDecoded = next.filter(Self.isOnPrimary).map(Self.decoded)
             filmed += 1
@@ -2959,7 +2985,9 @@ extension TransitionCoordinator {
         // An icon that moved since the walk was filmed at its old place: a cut
         // there is its neighbour, stored under its key. It waits for the next
         // pass instead.
+        guard !passHasWaiter else { return nil }
         let after = await engine.freshSnapshot()
+        guard !passHasWaiter else { return nil }
         let still = items.filter { item in
             after.items.contains {
                 $0.id.sectionKey == item.key && $0.frame.map { abs($0.minX - item.frame.minX) <= 1 && abs($0.maxX - item.frame.maxX) <= 1 } == true
@@ -2991,6 +3019,7 @@ extension TransitionCoordinator {
                 before[key].map { abs($0.minX - f.minX) <= 1 && abs($0.maxX - f.maxX) <= 1 } == true
             })
         }
+        guard !passHasWaiter else { return nil }
         return (Self.pictures(of: clear, strip: strip, empty: under, dump: dump, sharper: copies), Set((moved + behindMenus).map(\.key)), !under.isEmpty)
     }
 

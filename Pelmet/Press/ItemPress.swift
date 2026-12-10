@@ -149,11 +149,18 @@ final class ItemPress {
         }
         let run = Run()
         current = run
+        // 点击先占队列，等待采图安全收尾的时间也计入日志；连续点选仍由最新一次接手。
+        appState?.transitions.passWaiterArrived()
         let after = previous?.task
         run.task = Task { @MainActor [weak self] in
             await after?.value
+            if !run.yielded { await self?.appState?.transitions.awaitPicturePass() }
             await self?.relay(id.sectionKey, button: button, display: display, requested: requested, run: run)
-            if self?.current === run { self?.current = nil }
+            if self?.current === run {
+                self?.current = nil
+                // 排队期间推迟的溢出检查只使用已稳定的布局，动画中的布局留给下一次读取。
+                if self?.appState?.snapshot?.itemsAtRest == true { self?.appState?.overflowHoldEnded() }
+            }
         }
     }
 

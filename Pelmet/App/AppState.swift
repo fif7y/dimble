@@ -1383,16 +1383,6 @@ final class AppState {
             openNotificationCenter()
             return
         }
-        // A picture pass has the bar revealed under its cover: the press
-        // waits for it, or both would reveal and conceal at once.
-        if transitions.passInFlight {
-            transitions.passWaiterArrived()
-            Task {
-                await transitions.awaitPicturePass()
-                press.open(id, button: button, display: display)
-            }
-            return
-        }
         press.open(id, button: button, display: display)
     }
 
@@ -1875,10 +1865,10 @@ final class AppState {
     }
 
     func waitUntilQuiesced(
-        interval: TimeInterval, deadline: TimeInterval, poll: Duration
+        interval: TimeInterval, deadline: TimeInterval, poll: Duration, unless stopWaiting: () -> Bool = { false }
     ) async {
         let by = Date().addingTimeInterval(deadline)
-        while !Task.isCancelled, Date() < by, await !engine.quiesced(for: interval) {
+        while !Task.isCancelled, !stopWaiting(), Date() < by, await !engine.quiesced(for: interval) {
             do {
                 try await Task.sleep(for: poll)
             } catch {

@@ -380,12 +380,14 @@ public actor ItemEnumerator {
             logDrop("no bundle id for leaf", pid: pid, role: role(of: element))
             return nil
         }
-        let candidates = [
-            copyAttribute(element, kAXTitleAttribute) as? String,
-            copyAttribute(element, kAXIdentifierAttribute) as? String,
-            copyAttribute(element, kAXDescriptionAttribute) as? String,
-        ]
-        var title = candidates.compactMap { $0?.isEmpty == false ? $0 : nil }.first
+        // 每个 AX 属性都可能跨进程读取，找到可用名称就无需再向应用查询。
+        var title: String?
+        for attribute in [kAXTitleAttribute, kAXIdentifierAttribute, kAXDescriptionAttribute] {
+            if let name = copyAttribute(element, attribute) as? String, !name.isEmpty {
+                title = name
+                break
+            }
+        }
         // Time Machine's extra is a bare AXUnknown leaf with no title of its
         // own, so it collapsed onto "Item-0" and the editor called the tile
         // "System" (#19). SystemUIServer's extras bar still lists it: name
@@ -520,10 +522,9 @@ public actor ItemEnumerator {
     /// button windows): never the stand-in group's, so they only order an
     /// app's items.
     private func statusExtras(in appNode: AXUIElement) -> StatusExtras {
-        let menuBars = children(of: appNode).filter { role(of: $0) == "AXMenuBar" }
         let explicit = copyAttribute(appNode, kAXExtrasMenuBarAttribute)
             .flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
-        let extrasBar = Self.extrasBar(explicit: explicit, among: menuBars) { bar in
+        let extrasBar = Self.extrasBar(explicit: explicit, among: children(of: appNode).filter { role(of: $0) == "AXMenuBar" }) { bar in
             (frame(of: bar)?.width, children(of: bar).map { copyAttribute($0, kAXSubroleAttribute) as? String })
         }
         let entries = extrasBar.map { children(of: $0) } ?? []
@@ -554,9 +555,12 @@ public actor ItemEnumerator {
     /// else `extrasBarFallback`'s pick among its AXMenuBar children (`shape`
     /// reads a bar's width and its entries' subroles), else none.
     static func extrasBar<Bar>(
-        explicit: Bar?, among bars: [Bar], shape: (Bar) -> (width: CGFloat?, subroles: [String?])
+        explicit: Bar?, among candidates: @autoclosure () -> [Bar], shape: (Bar) -> (width: CGFloat?, subroles: [String?])
     ) -> Bar? {
-        explicit ?? extrasBarFallback(among: bars.map(shape)).map { bars[$0] }
+        // 应用已提供状态栏时，不枚举其所有窗口。只有回退才读取候选，并复用同一批结果。
+        if let explicit { return explicit }
+        let bars = candidates()
+        return extrasBarFallback(among: bars.map(shape)).map { bars[$0] }
     }
 
     /// Whether the app at `pid` lists a status item in its own extras bar,
@@ -575,10 +579,9 @@ public actor ItemEnumerator {
             value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
         }
         guard let nodes = value(app, kAXChildrenAttribute) as? [AXUIElement] else { return nil }
-        let bars = nodes.filter { value($0, kAXRoleAttribute) as? String == "AXMenuBar" }
         let explicit = value(app, kAXExtrasMenuBarAttribute)
             .flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
-        let bar = extrasBar(explicit: explicit, among: bars) { bar in
+        let bar = extrasBar(explicit: explicit, among: nodes.filter { value($0, kAXRoleAttribute) as? String == "AXMenuBar" }) { bar in
             var size = CGSize.zero
             let width = value(bar, kAXSizeAttribute).flatMap { AXValueGetValue($0 as! AXValue, .cgSize, &size) ? size.width : nil }
             return (width, children(of: bar).map { value($0, kAXSubroleAttribute) as? String })

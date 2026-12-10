@@ -37,6 +37,18 @@ struct TransitionCancellationTests {
         #expect(start.duration(to: clock.now) >= .milliseconds(50))
     }
 
+    @Test func aWaitingPressEndsThePictureWaitOnItsNextPoll() async {
+        let appState = AppState()
+        var polls = 0
+        let start = ContinuousClock.now
+        await appState.waitUntilQuiesced(interval: .infinity, deadline: 2, poll: .milliseconds(10)) {
+            polls += 1
+            return polls == 2
+        }
+        #expect(polls == 2)
+        #expect(start.duration(to: .now) < .seconds(1))
+    }
+
     @Test func aQuietEngineDoesNotWaitForTheDeadline() async {
         let appState = AppState()
         let clock = ContinuousClock()
