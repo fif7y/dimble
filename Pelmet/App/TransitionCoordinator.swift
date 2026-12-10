@@ -114,6 +114,8 @@ final class TransitionCoordinator {
     var quietApplyInFlight: Bool { barHold == .quietApply }
     /// 用户正在等待菜单栏。采图可在读取之间让出，但临时显示的图标和遮罩仍须按原顺序收回。
     private var passHasWaiter = false
+    /// 采图已恢复菜单栏后，隐藏图标的点击可接手当前遮罩，避免先撤下再重新截屏。
+    private var picturePassLift: (cover: BlinkCover, task: Task<Void, Never>)?
     /// The dropped cover, kept with the signature it was taken under. Most
     /// changes are one window in and out of the zone (#49's log: 9→8→9;
     /// Notification Center opening and closing under the clock): when the
@@ -307,8 +309,8 @@ final class TransitionCoordinator {
         if passInFlight { passHasWaiter = true }
     }
 
-    /// 等采图恢复原来的菜单栏并撤下遮罩，再转发点击，避免收尾时把刚点开的图标收回。
-    func awaitPicturePass() async {
+    /// 采图恢复原有布局后，下一次单图标显示可以沿用遮罩。其他操作需要等遮罩完全撤下。
+    func awaitPicturePass(pressing key: ItemID? = nil) async {
         guard passInFlight else { return }
         passWaiterArrived()
         let started = Date()
@@ -318,9 +320,27 @@ final class TransitionCoordinator {
             ? AppTiming.quietApplyCoverCeiling
             : AppTiming.picturePassWait + AppTiming.picturePassBatch
         while passInFlight, Date().timeIntervalSince(started) < limit {
+            if let key, key.bundleID != PelmetBundle.mainID, picturePassLift?.cover.current.isUp == true,
+               appState?.snapshot?.concealed.contains(where: { $0.sectionKey == key }) == true {
+                return
+            }
             try? await Task.sleep(for: .milliseconds(15))
         }
         PelmetLog.log("transition: waited \(Int(-started.timeIntervalSinceNow * 1000))ms for the picture pass\(passInFlight ? " — still running, going on" : "")")
+    }
+
+    func beginItemPressCover() async -> BlinkCover? {
+        pressBegan()
+        if let lift = picturePassLift, lift.cover.current.isUp {
+            // 同一主线程上交接持有权；旧任务不能再撤掉新菜单的遮罩，也不能重复释放菜单栏。
+            picturePassLift = nil
+            lift.task.cancel()
+            endBarHold()
+            lift.cover.keepUp(for: AppTiming.transitionCoverSafety)
+            PelmetLog.log("press: took over picture pass cover \(lift.cover.ids)")
+            return lift.cover
+        }
+        return await beginBarCover(label: "press")
     }
 
     private func awaitCoverRetake(style: RevealAnimation) async {
@@ -1427,18 +1447,21 @@ final class TransitionCoordinator {
     /// left the tree, then hold for the agent's fade.
     /// `then` runs once the cover is down (an item press ends its hold on
     /// the idle picture there).
-    func endBarCover(_ cover: BlinkCover, label: String = "clock", then: (@MainActor () -> Void)? = nil) {
+    @discardableResult
+    func endBarCover(_ cover: BlinkCover, label: String = "clock", then: (@MainActor () -> Void)? = nil) -> Task<Void, Never> {
         Task { @MainActor in
-            defer { then?() }
+            guard !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { then?() } }
             guard let appState else { cover.dismiss(); return }
             let started = Date()
             await appState.waitUntilQuiesced(interval: 0.15, deadline: 2, poll: .milliseconds(30))
             let deadline = Date().addingTimeInterval(AppTiming.clockBlinkCoverDeadline)
-            while Date() < deadline, await appState.engine.concealedItemsStillVisible() {
+            while !Task.isCancelled, Date() < deadline, await appState.engine.concealedItemsStillVisible() {
                 try? await Task.sleep(for: .milliseconds(60))
             }
             let gone = Int(-started.timeIntervalSinceNow * 1000)
             try? await Task.sleep(for: .seconds(AppTiming.clockBlinkLiftHold))
+            guard !Task.isCancelled else { return }
             cover.dismiss()
             PelmetLog.log("\(label): cover \(cover.ids) down — concealed gone at \(gone)ms, lifted at \(Int(-started.timeIntervalSinceNow * 1000))ms")
         }
@@ -2839,10 +2862,12 @@ extension TransitionCoordinator {
             PelmetLog.log("pass: held bars back at \(ms())ms")
         }
         if let cover {
-            endBarCover(cover, label: "pass") { [weak self] in
+            let lift = endBarCover(cover, label: "pass") { [weak self] in
+                self?.picturePassLift = nil
                 self?.endBarHold()
                 PelmetLog.log("pass: cover lifted at \(ms())ms")
             }
+            picturePassLift = (cover, lift)
         } else {
             endBarHold()
         }

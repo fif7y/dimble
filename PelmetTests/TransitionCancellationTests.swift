@@ -6,6 +6,24 @@ import Testing
 
 @MainActor
 struct TransitionCancellationTests {
+    @Test func aMovingBarNeedsOneNativeButtonUnderThePointOnTheChosenDisplay() {
+        let display = CGRect(x: -800, y: -150, width: 800, height: 600)
+        let button = CGRect(x: -240, y: -148, width: 24, height: 24)
+        let otherDisplay = CGRect(x: 100, y: 2, width: 24, height: 24)
+        let point = CGPoint(x: button.midX, y: button.midY)
+        func match(_ frames: [CGRect], duringReveal: Bool = true) -> CGRect? {
+            ItemPress.matchingNativeButton(in: frames, at: point, on: display, duringReveal: duringReveal) { $0 }
+        }
+        #expect(match([otherDisplay, button]) == button)
+        #expect(match([button, button.offsetBy(dx: 2, dy: 0)]) == nil)
+        #expect(match([otherDisplay], duringReveal: false) == nil)
+        // 单按钮的系统占位图标可能与真实按钮错开，这个后备规则只用于已经稳定的菜单栏。
+        let offsetButton = button.offsetBy(dx: 50, dy: 0)
+        #expect(match([offsetButton]) == nil)
+        #expect(match([offsetButton], duringReveal: false) == offsetButton)
+        #expect(match([offsetButton, otherDisplay], duringReveal: false) == nil)
+    }
+
     @Test func aConcealingItemCannotBeClickedAtItsOldFrame() {
         let item = ObservedItem(id: .status(bundle: "example.app", title: "Item-0"),
                                 frame: CGRect(x: 200, y: 0, width: 30, height: 24), appName: nil)

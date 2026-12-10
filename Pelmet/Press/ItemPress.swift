@@ -151,7 +151,7 @@ final class ItemPress {
         let after = previous?.task
         run.task = Task { @MainActor [weak self] in
             await after?.value
-            if !run.yielded { await self?.appState?.transitions.awaitPicturePass() }
+            if !run.yielded { await self?.appState?.transitions.awaitPicturePass(pressing: id.sectionKey) }
             await self?.relay(id.sectionKey, button: button, display: display, requested: requested, run: run)
             if self?.current === run {
                 self?.current = nil
@@ -258,12 +258,12 @@ final class ItemPress {
         let changesBar = revealsItem || trapped
         var cover: TransitionCoordinator.BlinkCover?
         if changesBar {
-            transitions.pressBegan()
-            cover = await transitions.beginBarCover(label: "press")
+            cover = await transitions.beginItemPressCover()
         }
         var target = onBar
         var revealed = false
         var toggle: OverflowToggle.Toggle?
+        var nativeMenu: (before: WindowCounts, wasFront: Bool)?
         // Unhighlighted, with nothing of its own open: the item can be
         // pictured as the bar draws it.
         var atRest = false
@@ -274,10 +274,18 @@ final class ItemPress {
                 revealed = true
                 await appState.engine.reveal(items: [key])
                 appState.updateSnapshot(await appState.engine.snapshot())
-                let found = await settledItem(key, display: aimDisplay, run: run)
+                let found = await settledItem(key, display: aimDisplay, run: run) { item, snap, aim in
+                    guard button == .primary, aimDisplay == nil || aim.onPressDisplay else { return false }
+                    let overlaps = !aim.onPressDisplay && ApplyPass.trapped(snap, appState: appState).contains(key)
+                    nativeMenu = await Self.pressNativeMenu(
+                        of: item, in: aim.frame, on: CGDisplayBounds(aimDisplay ?? CGMainDisplayID()),
+                        duringReveal: true, overlapping: overlaps
+                    )
+                    return nativeMenu != nil
+                }
                 target = found?.item
                 aim = found?.aim
-                if let found {
+                if let found, nativeMenu == nil {
                     snap = found.snap
                     trapped = !found.aim.onPressDisplay && ApplyPass.trapped(snap, appState: appState).contains(key)
                     if trapped, let elsewhere = await drawnElsewhere(found.item, besides: aimDisplay) {
@@ -290,6 +298,11 @@ final class ItemPress {
                     : aimDisplay != nil && found?.aim.onPressDisplay == false ? ", no copy on the press display's bar by the cap"
                     : ", frame still moving"
                 PelmetLog.log("press: \(key.rawValue) revealed at \(ms())ms (\(found?.walks ?? 0) walk(s)\(unsettled))")
+            }
+            if trapped, !run.yielded, button == .primary, let target, let aim {
+                // 采图后残留的坐标也会重叠。只有主屏确实没有系统折叠按钮，才直接打开应用自己的菜单。
+                nativeMenu = await Self.pressNativeMenu(of: target, in: aim.frame, on: CGDisplayBounds(CGMainDisplayID()), overlapping: true)
+                trapped = nativeMenu == nil
             }
             if trapped {
                 toggle = await OverflowToggle.expandForPass()
@@ -314,7 +327,7 @@ final class ItemPress {
             }
         }
 
-        if run.yielded {
+        if run.yielded, nativeMenu == nil {
             PelmetLog.log("press: \(key.rawValue) — superseded before the click, \(ms())ms")
         } else if trapped, toggle == nil {
             // The frame is the « 's phantom: a click there lands on a neighbour.
@@ -326,20 +339,7 @@ final class ItemPress {
             let targetDisplay = (clickedElsewhere ? clickDisplay : nil) ?? CGMainDisplayID()
             let unheld = transitions.unholdForPress(display: targetDisplay, at: frame.midX)
             defer { if unheld { transitions.reholdAfterPress() } }
-            // The held pictures carry the same catcher, and the one this
-            // press lifted is still fading while the others stay up, so a
-            // held bar ate the click and the item showed nothing (#142).
-            // Every cover passes clicks for the press, from before live
-            // mode's wait below: a cover it puts up meanwhile passes too (#150).
-            ConcealGhostOverlay.everyCoverPassesClicks(true)
-            // Live mode's cover takes every click on the bar: this one goes through it.
-            let passed = await appState.liveMirror.passClicksForPress()
-            // The window server commits the change a frame or two late, so a
-            // press that live mode has not already waited for waits here.
-            if !passed { try? await Task.sleep(for: .milliseconds(40)) }
             let geometry = Self.geometry(at: frame)
-            let before = await Self.counts(pid: target.pid, geometry: geometry)
-            let wasFront = Self.isFrontmost(target.pid)
             if Self.aimProbeOn {
                 let mid = CGPoint(x: frame.midX, y: frame.midY)
                 PelmetLog.log("press: \(key.rawValue) aim x\(Int(frame.minX))..\(Int(frame.maxX)) y\(Int(frame.minY))..\(Int(frame.maxY)) click \(Int(mid.x)),\(Int(mid.y)) → \(Self.whatIsAt(mid)), want pid \(target.pid)")
@@ -350,31 +350,48 @@ final class ItemPress {
             // opened Dimble's menu instead, 4 of 4 (MenuHog, 2026-11-21). The
             // click takes whichever copy has the item under it.
             let point = CGPoint(x: frame.midX, y: frame.midY)
-            var nativeMenu = false
-            if button == .primary {
-                nativeMenu = await Self.pressNativeMenu(of: target, at: point, on: CGDisplayBounds(targetDisplay))
+            let alreadyOpened = nativeMenu != nil
+            if nativeMenu == nil, button == .primary {
+                nativeMenu = await Self.pressNativeMenu(of: target, in: frame, on: CGDisplayBounds(targetDisplay))
             }
+            let before: WindowCounts
+            let wasFront: Bool
             var barCameDown: Int?
-            if !nativeMenu {
+            if let nativeMenu {
+                (before, wasFront) = nativeMenu
+            } else {
+                // 只有坐标点击才需要遮罩放行。窗口服务器约需两帧才会让鼠标事件穿过。
+                ConcealGhostOverlay.everyCoverPassesClicks(true)
+                let passed = await appState.liveMirror.passClicksForPress()
+                defer {
+                    if passed { appState.liveMirror.takeClicksAfterPress() }
+                    ConcealGhostOverlay.everyCoverPassesClicks(false)
+                }
+                if !passed { try? await Task.sleep(for: .milliseconds(40)) }
                 let others = Self.otherCopies(of: target.id, besides: frame, in: await appState.engine.barCopies())
+                let hit = await Self.statusButtonCenter(of: target, near: point, on: CGDisplayBounds(targetDisplay)) ?? point
+                before = await Self.counts(pid: target.pid, geometry: geometry)
+                wasFront = Self.isFrontmost(target.pid)
                 appState.pressHoldsPointer = true
                 let clicked = await ItemMover.shieldedClick(
-                    at: point, or: others.map { CGPoint(x: $0.midX, y: $0.midY) },
+                    at: hit, or: others.map { CGPoint(x: $0.midX, y: $0.midY) },
                     button: button == .secondary ? .right : .left, owner: target.pid
                 )
                 barCameDown = clicked.waited
                 appState.pressHoldsPointer = false
+                if hit != point {
+                    PelmetLog.log("press: \(key.rawValue) confirmed its own status button at x\(Int(hit.x)), walk x\(Int(point.x))")
+                }
                 if let moved = others.first(where: { $0.midX == clicked.point.x && $0.midY == clicked.point.y }) {
                     PelmetLog.log("press: \(key.rawValue) — the walk's copy at x\(Int(frame.minX))..\(Int(frame.maxX)) had something else under it, the copy at x\(Int(moved.minX))..\(Int(moved.maxX)) clicked")
                 }
             }
-            if passed { appState.liveMirror.takeClicksAfterPress() }
-            ConcealGhostOverlay.everyCoverPassesClicks(false)
             let bar = clickDisplay.map {
                 clickedElsewhere ? ", on display \($0)'s bar" : ", on the main bar (display \($0)'s had no copy to click)"
             } ?? ""
             let fullScreen = barCameDown.map { ", after the hidden bar came down (\($0)ms)" } ?? ""
-            PelmetLog.log("press: \(key.rawValue) clicked at \(ms())ms\(nativeMenu ? " (native menu)" : "")\(toggle == nil ? "" : " (« expanded)")\(bar)\(fullScreen)")
+            let route = alreadyOpened ? " (native menu during reveal)" : nativeMenu != nil ? " (native menu)" : ""
+            PelmetLog.log("press: \(key.rawValue) clicked at \(ms())ms\(route)\(toggle == nil ? "" : " (« expanded)")\(bar)\(fullScreen)")
             // The reveal and the click are behind the cover; from here the
             // real icon shows, highlighted, with its menu dropping from it.
             if AppTiming.pressCoverLiftsAfterClick, toggle == nil, let lifting = cover {
@@ -519,33 +536,79 @@ final class ItemPress {
 
     /// 只操作目标应用在该显示器上的原生菜单按钮，避免过渡中的菜单栏或其他窗口截走点击。
     @concurrent
-    private static func pressNativeMenu(of item: ObservedItem, at point: CGPoint, on display: CGRect) async -> Bool {
-        guard item.pid > 0, item.pid != getpid(), let bundle = item.id.bundleID,
-              !bundle.hasPrefix("com.apple."), !PelmetBundle.ownIDs.contains(bundle),
-              !ItemMover.hiddenBarCovers(point) else { return false }
-        func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-            AXUIElementSetMessagingTimeout(element, 0.12)
-            var value: CFTypeRef?
-            return axCopyAttribute(element, name as CFString, &value) == .success ? value : nil
-        }
-        let app = AXUIElementCreateApplication(item.pid)
-        guard let bar = attribute(app, kAXExtrasMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
-              let buttons = attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] else { return false }
-        // 单图标应用的真实按钮和系统占位图标可能错开。多图标应用必须命中具体按钮。
-        let button = buttons.first { element in
-            var frame = CGRect.zero
-            guard let bounds = attribute(element, "AXFrame"), CFGetTypeID(bounds) == AXValueGetTypeID(),
-                  AXValueGetValue(bounds as! AXValue, .cgRect, &frame), !frame.isEmpty,
-                  MenuBarGeometry.isInBand(frame, ofDisplay: display) else { return false }
-            return buttons.count == 1 || frame.contains(point)
-        }
-        guard let button, attribute(button, kAXRoleAttribute) as? String == kAXMenuBarItemRole,
+    private static func pressNativeMenu(
+        of item: ObservedItem, in frame: CGRect, on display: CGRect, duringReveal: Bool = false, overlapping: Bool = false
+    ) async -> (before: WindowCounts, wasFront: Bool)? {
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        guard let button = statusButton(of: item, near: point, on: display, duringReveal: duringReveal, overlapping: overlapping),
               let children = attribute(button, kAXChildrenAttribute) as? [AXUIElement],
-              children.contains(where: { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole })
-        else { return false }
+              children.contains(where: { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole }),
+              !overlapping || OverflowToggle.toggleFrames(onDisplay: display).isEmpty
+        else { return nil }
+        // 菜单窗口可以在操作返回前出现；关闭判定必须使用打开前的窗口记录。
+        let before = await counts(pid: item.pid, geometry: Self.geometry(at: frame))
+        let wasFront = await isFrontmost(item.pid)
         let result = AXUIElementPerformAction(button, kAXPressAction as CFString)
         // 原生菜单可能在关闭后才回复。超时也可能已经弹出，再补点会立即把菜单关闭。
-        return result == .success || result == .cannotComplete
+        return result == .success || result == .cannotComplete ? (before, wasFront) : nil
+    }
+
+    /// 重排时同一进程的空白菜单栏也会命中。自绘弹窗使用系统实际命中的状态按钮中心。
+    @concurrent
+    private static func statusButtonCenter(of item: ObservedItem, near point: CGPoint, on display: CGRect) async -> CGPoint? {
+        guard let button = statusButton(of: item, near: point, on: display),
+              let frame = buttonFrame(button), MenuBarGeometry.isInBand(frame, ofDisplay: display) else { return nil }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.12)
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(system, Float(center.x), Float(center.y), &hit) == .success,
+              let hit, CFEqual(hit, button) else { return nil }
+        return center
+    }
+
+    nonisolated private static func statusButton(
+        of item: ObservedItem, near point: CGPoint, on display: CGRect, duringReveal: Bool = false, overlapping: Bool = false
+    ) -> AXUIElement? {
+        guard item.pid > 0, item.pid != getpid(), let bundle = item.id.bundleID,
+              !bundle.hasPrefix("com.apple."), !PelmetBundle.ownIDs.contains(bundle),
+              !ItemMover.hiddenBarCovers(point) else { return nil }
+        let app = AXUIElementCreateApplication(item.pid)
+        guard let bar = attribute(app, kAXExtrasMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
+              let buttons = attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement],
+              let button = matchingNativeButton(in: buttons, at: point, on: display,
+                                               duringReveal: duringReveal || (overlapping && buttons.count > 1), frameOf: buttonFrame),
+              attribute(button, kAXRoleAttribute) as? String == kAXMenuBarItemRole else { return nil }
+        return button
+    }
+
+    nonisolated private static func buttonFrame(_ element: AXUIElement) -> CGRect? {
+        var frame = CGRect.zero
+        guard let bounds = attribute(element, "AXFrame"), CFGetTypeID(bounds) == AXValueGetTypeID(),
+              AXValueGetValue(bounds as! AXValue, .cgRect, &frame) else { return nil }
+        return frame
+    }
+
+    nonisolated private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        AXUIElementSetMessagingTimeout(element, 0.12)
+        var value: CFTypeRef?
+        return axCopyAttribute(element, name as CFString, &value) == .success ? value : nil
+    }
+
+    /// 动画中只认所选屏幕上唯一命中的真实按钮。布局稳定后，单按钮应用允许系统占位图标与按钮错开。
+    nonisolated static func matchingNativeButton<Element>(
+        in buttons: [Element], at point: CGPoint, on display: CGRect, duringReveal: Bool,
+        frameOf: (Element) -> CGRect?
+    ) -> Element? {
+        var hit: Element?
+        for button in buttons {
+            guard let frame = frameOf(button), !frame.isEmpty, MenuBarGeometry.isInBand(frame, ofDisplay: display),
+                  frame.contains(point) || (!duringReveal && buttons.count == 1) else { continue }
+            if !duringReveal { return button }
+            guard hit == nil else { return nil }
+            hit = button
+        }
+        return hit
     }
 
     /// The item's copy on the primary bar when the walk carries several
@@ -608,13 +671,15 @@ final class ItemPress {
     /// display waits there for that display's copy while its bar lists
     /// icons, and falls back to the main copy only at the cap.
     private func settledItem(
-        _ key: ItemID, display: CGDirectDisplayID? = nil, run: Run
+        _ key: ItemID, display: CGDirectDisplayID? = nil, run: Run,
+        openWhileSettling: ((ObservedItem, EngineSnapshot, PressAim) async -> Bool)? = nil
     ) async -> (item: ObservedItem, snap: EngineSnapshot, aim: PressAim, walks: Int, settled: Bool)? {
         guard let appState else { return nil }
         let by = Date().addingTimeInterval(AppTiming.pressFrameCap)
         let tolerance = AppTiming.pressFrameTolerance
         var last: (item: ObservedItem, snap: EngineSnapshot, aim: PressAim)?
         var walks = 0
+        var openEarly = openWhileSettling
         while !run.yielded {
             let snap = await appState.engine.freshSnapshot()
             lastWalkEmpty = snap.items.isEmpty
@@ -628,8 +693,13 @@ final class ItemPress {
                 // 新图标的坐标可能连续两次相同，但系统仍在重排按钮；用引擎已有的布局稳定标记判断可点击时机。
                 let stillRevealing = snap.shownAlone.contains(key) && !snap.itemsAtRest
                 let awaiting = read.awaitingDisplay && !snap.itemsAtRest
-                if !stillRevealing, PressAim.settles(last?.aim, read.aim, tolerance: tolerance, awaitingDisplay: awaiting) {
-                    return (item, snap, read.aim, walks, true)
+                if PressAim.settles(last?.aim, read.aim, tolerance: tolerance, awaitingDisplay: awaiting) {
+                    if !stillRevealing { return (item, snap, read.aim, walks, true) }
+                    // 同一应用可有多个图标；只在两次读到同一图标时提前打开，失败后等菜单栏稳定。
+                    if !run.yielded, last?.item.id == item.id, let attempt = openEarly {
+                        openEarly = nil
+                        if await attempt(item, snap, read.aim) { return (item, snap, read.aim, walks, true) }
+                    }
                 }
                 last = (item, snap, read.aim)
             } else {
