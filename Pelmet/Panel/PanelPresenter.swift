@@ -311,8 +311,14 @@ final class PanelPresenter: RevealPresenter {
         // effect returns: the machine is still in this dispatch.
         DispatchQueue.main.async { [weak self] in self?.appState?.panelDidSettle() }
         if reason == .barDrag { barDragging = true }
-        picturePassUnlessBarDrag(shown.missing)
-        if !wasOpen, !barDragging { checkIconsGone() }
+        // 已有图像时，先给用户点选的时间。关闭或重新打开面板后，上一轮补拍不能再展开菜单栏。
+        let refreshDelay: DispatchTimeInterval = bare == 0 && !barDragging ? .milliseconds(800) : .milliseconds(0)
+        let openedGeneration = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + refreshDelay) { [weak self] in
+            guard let self, self.isOpen, self.generation == openedGeneration else { return }
+            self.picturePassUnlessBarDrag(shown.missing)
+            if !self.barDragging { self.checkIconsGone() }
+        }
     }
 
     func conceal(trace: PerfTrace) {

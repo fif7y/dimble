@@ -10,11 +10,8 @@
 // The cover hides the reveal and the click, then lifts: the real icon shows
 // highlighted with its menu dropping from it (`pressCoverLiftsAfterClick`).
 //
-// Always a click, never an AX press: a press left a SwiftUI menu bar extra's
-// button stuck highlighted (a capsule behind the glyph that survived
-// relaunches, 2026-09-21), and the system's hosts and modules took it and
-// did nothing. The cover above the bar ignores mouse events, so the click
-// reaches the item beneath it.
+// 第三方按钮明确挂有原生菜单时可直接打开。自绘弹窗、系统模块和右键菜单仍按实际坐标点击：
+// SwiftUI 按钮收到辅助功能操作后可能一直高亮，系统模块也可能接受操作却不弹窗。
 //
 // Pelmet's own extras are not clicked at all: their action runs directly
 // (`pressOwn`), the one their button runs on a click. A click on our own
@@ -326,8 +323,8 @@ final class ItemPress {
             let frame = aim.frame
             clickedElsewhere = aim.onPressDisplay
             // Anchored, the item is out under that bar's held picture (#88).
-            let unheld = transitions.unholdForPress(
-                display: (clickedElsewhere ? clickDisplay : nil) ?? CGMainDisplayID(), at: frame.midX)
+            let targetDisplay = (clickedElsewhere ? clickDisplay : nil) ?? CGMainDisplayID()
+            let unheld = transitions.unholdForPress(display: targetDisplay, at: frame.midX)
             defer { if unheld { transitions.reholdAfterPress() } }
             // The held pictures carry the same catcher, and the one this
             // press lifted is still fading while the others stay up, so a
@@ -352,18 +349,24 @@ final class ItemPress {
             // of where the bar drew it, on Dimble's own icon, and the press
             // opened Dimble's menu instead, 4 of 4 (MenuHog, 2026-11-21). The
             // click takes whichever copy has the item under it.
-            let others = Self.otherCopies(of: target.id, besides: frame, in: await appState.engine.barCopies())
-            appState.pressHoldsPointer = true
-            let clicked = await ItemMover.shieldedClick(
-                at: CGPoint(x: frame.midX, y: frame.midY),
-                or: others.map { CGPoint(x: $0.midX, y: $0.midY) },
-                button: button == .secondary ? .right : .left,
-                owner: target.pid
-            )
-            let barCameDown = clicked.waited
-            appState.pressHoldsPointer = false
-            if let moved = others.first(where: { $0.midX == clicked.point.x && $0.midY == clicked.point.y }) {
-                PelmetLog.log("press: \(key.rawValue) — the walk's copy at x\(Int(frame.minX))..\(Int(frame.maxX)) had something else under it, the copy at x\(Int(moved.minX))..\(Int(moved.maxX)) clicked")
+            let point = CGPoint(x: frame.midX, y: frame.midY)
+            var nativeMenu = false
+            if button == .primary {
+                nativeMenu = await Self.pressNativeMenu(of: target, at: point, on: CGDisplayBounds(targetDisplay))
+            }
+            var barCameDown: Int?
+            if !nativeMenu {
+                let others = Self.otherCopies(of: target.id, besides: frame, in: await appState.engine.barCopies())
+                appState.pressHoldsPointer = true
+                let clicked = await ItemMover.shieldedClick(
+                    at: point, or: others.map { CGPoint(x: $0.midX, y: $0.midY) },
+                    button: button == .secondary ? .right : .left, owner: target.pid
+                )
+                barCameDown = clicked.waited
+                appState.pressHoldsPointer = false
+                if let moved = others.first(where: { $0.midX == clicked.point.x && $0.midY == clicked.point.y }) {
+                    PelmetLog.log("press: \(key.rawValue) — the walk's copy at x\(Int(frame.minX))..\(Int(frame.maxX)) had something else under it, the copy at x\(Int(moved.minX))..\(Int(moved.maxX)) clicked")
+                }
             }
             if passed { appState.liveMirror.takeClicksAfterPress() }
             ConcealGhostOverlay.everyCoverPassesClicks(false)
@@ -371,7 +374,7 @@ final class ItemPress {
                 clickedElsewhere ? ", on display \($0)'s bar" : ", on the main bar (display \($0)'s had no copy to click)"
             } ?? ""
             let fullScreen = barCameDown.map { ", after the hidden bar came down (\($0)ms)" } ?? ""
-            PelmetLog.log("press: \(key.rawValue) clicked at \(ms())ms\(toggle == nil ? "" : " (« expanded)")\(bar)\(fullScreen)")
+            PelmetLog.log("press: \(key.rawValue) clicked at \(ms())ms\(nativeMenu ? " (native menu)" : "")\(toggle == nil ? "" : " (« expanded)")\(bar)\(fullScreen)")
             // The reveal and the click are behind the cover; from here the
             // real icon shows, highlighted, with its menu dropping from it.
             if AppTiming.pressCoverLiftsAfterClick, toggle == nil, let lifting = cover {
@@ -514,9 +517,42 @@ final class ItemPress {
 
     // MARK: - Locating
 
+    /// 只操作目标应用在该显示器上的原生菜单按钮，避免过渡中的菜单栏或其他窗口截走点击。
+    @concurrent
+    private static func pressNativeMenu(of item: ObservedItem, at point: CGPoint, on display: CGRect) async -> Bool {
+        guard item.pid > 0, item.pid != getpid(), let bundle = item.id.bundleID,
+              !bundle.hasPrefix("com.apple."), !PelmetBundle.ownIDs.contains(bundle),
+              !ItemMover.hiddenBarCovers(point) else { return false }
+        func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            AXUIElementSetMessagingTimeout(element, 0.12)
+            var value: CFTypeRef?
+            return axCopyAttribute(element, name as CFString, &value) == .success ? value : nil
+        }
+        let app = AXUIElementCreateApplication(item.pid)
+        guard let bar = attribute(app, kAXExtrasMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
+              let buttons = attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] else { return false }
+        // 单图标应用的真实按钮和系统占位图标可能错开。多图标应用必须命中具体按钮。
+        let button = buttons.first { element in
+            var frame = CGRect.zero
+            guard let bounds = attribute(element, "AXFrame"), CFGetTypeID(bounds) == AXValueGetTypeID(),
+                  AXValueGetValue(bounds as! AXValue, .cgRect, &frame), !frame.isEmpty,
+                  MenuBarGeometry.isInBand(frame, ofDisplay: display) else { return false }
+            return buttons.count == 1 || frame.contains(point)
+        }
+        guard let button, attribute(button, kAXRoleAttribute) as? String == kAXMenuBarItemRole,
+              let children = attribute(button, kAXChildrenAttribute) as? [AXUIElement],
+              children.contains(where: { attribute($0, kAXRoleAttribute) as? String == kAXMenuRole })
+        else { return false }
+        let result = AXUIElementPerformAction(button, kAXPressAction as CFString)
+        // 原生菜单可能在关闭后才回复。超时也可能已经弹出，再补点会立即把菜单关闭。
+        return result == .success || result == .cannotComplete
+    }
+
     /// The item's copy on the primary bar when the walk carries several
     /// (another display's bar has its own), with a frame.
-    private static func onBar(_ key: ItemID, in snap: EngineSnapshot) -> ObservedItem? {
+    static func onBar(_ key: ItemID, in snap: EngineSnapshot) -> ObservedItem? {
+        // 图标收回时，辅助功能树仍可能保留旧坐标；先按引擎的隐藏状态决定是否需要重新显示。
+        guard !snap.concealed.contains(where: { $0.sectionKey == key }) else { return nil }
         let maxX = NSScreen.screens.first?.frame.maxX ?? .greatestFiniteMagnitude
         let copies = snap.items.filter { $0.id.sectionKey == key && $0.frame != nil }
         return copies.first { $0.frame.map { PlacementGeometry.isPrimary($0, screenMaxX: maxX) } ?? false }
@@ -589,8 +625,10 @@ final class ItemPress {
                 // will (an unnamed stand-in, a phantom): the main copy is
                 // clicked from then on, ~0.5s in, not at the 1s cap (review,
                 // 2026-10-13).
+                // 新图标的坐标可能连续两次相同，但系统仍在重排按钮；用引擎已有的布局稳定标记判断可点击时机。
+                let stillRevealing = snap.shownAlone.contains(key) && !snap.itemsAtRest
                 let awaiting = read.awaitingDisplay && !snap.itemsAtRest
-                if PressAim.settles(last?.aim, read.aim, tolerance: tolerance, awaitingDisplay: awaiting) {
+                if !stillRevealing, PressAim.settles(last?.aim, read.aim, tolerance: tolerance, awaitingDisplay: awaiting) {
                     return (item, snap, read.aim, walks, true)
                 }
                 last = (item, snap, read.aim)

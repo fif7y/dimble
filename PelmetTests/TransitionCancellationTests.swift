@@ -1,9 +1,21 @@
 import AppKit
+import PelmetCore
+import PelmetEngine
 import Testing
 @testable import Pelmet
 
 @MainActor
 struct TransitionCancellationTests {
+    @Test func aConcealingItemCannotBeClickedAtItsOldFrame() {
+        let item = ObservedItem(id: .status(bundle: "example.app", title: "Item-0"),
+                                frame: CGRect(x: 200, y: 0, width: 30, height: 24), appName: nil)
+        let key = item.id.sectionKey
+        let hiding = EngineSnapshot(items: [item], concealed: [key], takenAt: Date(), itemsAtRest: false)
+        let revealed = EngineSnapshot(items: [item], concealed: [], takenAt: Date(), shownAlone: [key])
+        #expect(ItemPress.onBar(key, in: hiding) == nil)
+        #expect(ItemPress.onBar(key, in: revealed) == item)
+    }
+
     @Test func cancelledPrecaptureDoesNotSpinUntilTheQuietDeadline() async {
         let appState = AppState()
         let clock = ContinuousClock()
