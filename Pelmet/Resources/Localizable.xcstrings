@@ -2218,7 +2218,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toegang tot Toegankelijkheid staat uit. Zet het aan…"
+            "value": "Toegang tot Toegankelijkheid staat uit. Zet die aan…"
           }
         },
         "pt-BR": {
@@ -8810,7 +8810,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klikken op de klok opent het berichtencentrum"
+            "value": "Klikken op de klok opent Berichtencentrum"
           }
         },
         "pt-BR": {
@@ -9130,7 +9130,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Het bedieningspaneel staat altijd naast de klok en kan dus niet worden verplaatst. Zet het in een verborgen sectie om het te verbergen."
+            "value": "Het Bedieningspaneel staat altijd naast de klok en kan dus niet worden verplaatst. Zet het in een verborgen sectie om het te verbergen."
           }
         },
         "pt-BR": {
@@ -9386,7 +9386,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liggend streepje"
+            "value": "Streepje"
           }
         },
         "pt-BR": {
@@ -9514,7 +9514,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste niet"
+            "value": "Geen ruimte"
           }
         },
         "pt-BR": {
@@ -20394,7 +20394,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open berichtencentrum"
+            "value": "Open Berichtencentrum"
           }
         },
         "pt-BR": {
@@ -22762,7 +22762,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neem toetscombinatie op"
+            "value": "Stel in"
           }
         },
         "pt-BR": {
@@ -24938,7 +24938,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoek"
+            "value": "Zoeken"
           }
         },
         "pt-BR": {
@@ -32618,7 +32618,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Typ toetscombinatie…"
+            "value": "Typ toetsen…"
           }
         },
         "pt-BR": {
@@ -36266,7 +36266,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS heeft de toegankelijkheidstoestemming van Dimble ingetrokken; dat gebeurt na sommige updates en herinstallaties. Verleen het opnieuw en alles gaat verder waar het gebleven was."
+            "value": "macOS heeft de toegankelijkheidstoestemming van Dimble ingetrokken; dat gebeurt na sommige updates en herinstallaties. Verleen die opnieuw en alles gaat verder waar het gebleven was."
           }
         },
         "pt-BR": {
@@ -36522,7 +36522,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het niet vanuit /⁠Applications draait. Verplaats het daarheen en open het opnieuw."
+            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het niet vanuit de map Programma's draait. Verplaats het daarheen en open het opnieuw."
           }
         },
         "pt-BR": {
@@ -36650,7 +36650,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS haalt bedieningselementen van het bedieningspaneel uit de menubalk zodra Dimble symbolen verbergt. Gebruik %@ in plaats daarvan via het bedieningspaneel."
+            "value": "macOS haalt bedieningselementen van het Bedieningspaneel uit de menubalk zodra Dimble symbolen verbergt. Gebruik %@ in plaats daarvan via het Bedieningspaneel."
           }
         },
         "pt-BR": {
