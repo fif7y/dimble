@@ -40,6 +40,20 @@ import Testing
         #expect(naming(explicit: Self.pelmetExtras, bars: [Self.veljaMainMenu, Self.oneIconExtras]) == .byPosition)
     }
 
+    @Test func fallbackBarsAreOnlyReadWhenTheAppNamesNone() {
+        var walks = 0
+        func candidates() -> [Int] {
+            walks += 1
+            return [24]
+        }
+        let explicit = ItemEnumerator.extrasBar(explicit: 48, among: candidates()) { (CGFloat($0), ["AXMenuExtra"]) }
+        #expect(explicit == 48)
+        #expect(walks == 0)
+        let fallback = ItemEnumerator.extrasBar(explicit: nil, among: candidates()) { (CGFloat($0), ["AXMenuExtra"]) }
+        #expect(fallback == 24)
+        #expect(walks == 1)
+    }
+
     @Test func withoutItTheBarOfStatusItemsIsRead() {
         #expect(naming(explicit: nil, bars: [Self.veljaMainMenu, Self.oneIconExtras]) == .named("Item-0"))
     }

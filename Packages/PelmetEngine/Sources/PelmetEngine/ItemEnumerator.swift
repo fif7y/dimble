@@ -423,12 +423,15 @@ public actor ItemEnumerator {
             logDrop("no bundle id for leaf", pid: pid, role: role(of: element))
             return nil
         }
-        let candidates = [
-            copyAttribute(element, kAXTitleAttribute) as? String,
-            copyAttribute(element, kAXIdentifierAttribute) as? String,
-            copyAttribute(element, kAXDescriptionAttribute) as? String,
-        ]
-        var title = candidates.compactMap { $0?.isEmpty == false ? $0 : nil }.first
+        // Each attribute is a round trip to the app: stop at the first name
+        // it gives, a title, else an identifier, else a description.
+        var title: String?
+        for attribute in [kAXTitleAttribute, kAXIdentifierAttribute, kAXDescriptionAttribute] {
+            if let name = copyAttribute(element, attribute) as? String, !name.isEmpty {
+                title = name
+                break
+            }
+        }
         // Time Machine's extra is a bare AXUnknown leaf with no title of its
         // own, so it collapsed onto "Item-0" and the editor called the tile
         // "System" (#19). SystemUIServer's extras bar still lists it: name
@@ -563,10 +566,9 @@ public actor ItemEnumerator {
     /// button windows): never the stand-in group's, so they only order an
     /// app's items.
     private func statusExtras(in appNode: AXUIElement) -> StatusExtras {
-        let menuBars = children(of: appNode).filter { role(of: $0) == "AXMenuBar" }
         let explicit = copyAttribute(appNode, kAXExtrasMenuBarAttribute)
             .flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
-        let extrasBar = Self.extrasBar(explicit: explicit, among: menuBars) { bar in
+        let extrasBar = Self.extrasBar(explicit: explicit, among: children(of: appNode).filter { role(of: $0) == "AXMenuBar" }) { bar in
             (frame(of: bar)?.width, children(of: bar).map { copyAttribute($0, kAXSubroleAttribute) as? String })
         }
         let entries = extrasBar.map { children(of: $0) } ?? []
@@ -596,10 +598,15 @@ public actor ItemEnumerator {
     /// The bar to read an app's status items from: the one the app names,
     /// else `extrasBarFallback`'s pick among its AXMenuBar children (`shape`
     /// reads a bar's width and its entries' subroles), else none.
+    /// `candidates` is only read for the fallback: an app that names its
+    /// extras bar isn't asked for the roles of all its children (a walk of
+    /// 24 icons went from 62 to 38 ms, #201).
     static func extrasBar<Bar>(
-        explicit: Bar?, among bars: [Bar], shape: (Bar) -> (width: CGFloat?, subroles: [String?])
+        explicit: Bar?, among candidates: @autoclosure () -> [Bar], shape: (Bar) -> (width: CGFloat?, subroles: [String?])
     ) -> Bar? {
-        explicit ?? extrasBarFallback(among: bars.map(shape)).map { bars[$0] }
+        if let explicit { return explicit }
+        let bars = candidates()
+        return extrasBarFallback(among: bars.map(shape)).map { bars[$0] }
     }
 
     /// Whether the app at `pid` lists a status item in its own extras bar,
@@ -618,10 +625,9 @@ public actor ItemEnumerator {
             value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
         }
         guard let nodes = value(app, kAXChildrenAttribute) as? [AXUIElement] else { return nil }
-        let bars = nodes.filter { value($0, kAXRoleAttribute) as? String == "AXMenuBar" }
         let explicit = value(app, kAXExtrasMenuBarAttribute)
             .flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil }
-        let bar = extrasBar(explicit: explicit, among: bars) { bar in
+        let bar = extrasBar(explicit: explicit, among: nodes.filter { value($0, kAXRoleAttribute) as? String == "AXMenuBar" }) { bar in
             var size = CGSize.zero
             let width = value(bar, kAXSizeAttribute).flatMap { AXValueGetValue($0 as! AXValue, .cgSize, &size) ? size.width : nil }
             return (width, children(of: bar).map { value($0, kAXSubroleAttribute) as? String })
