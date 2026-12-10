@@ -1,4 +1,6 @@
 import AppKit
+import PelmetCore
+import PelmetEngine
 import Testing
 @testable import Pelmet
 
@@ -35,6 +37,16 @@ struct TransitionCancellationTests {
         let start = clock.now
         await appState.waitUntilQuiesced(interval: .infinity, deadline: 0.05, poll: .milliseconds(10))
         #expect(start.duration(to: clock.now) >= .milliseconds(50))
+    }
+
+    @Test func aConcealedItemIsNotClickedAtTheFrameItHadBeforeItWent() {
+        let item = ObservedItem(id: .status(bundle: "example.app", title: "Item-0"),
+                                frame: CGRect(x: 200, y: 0, width: 30, height: 24), appName: nil)
+        let key = item.id.sectionKey
+        let hiding = EngineSnapshot(items: [item], concealed: [key], takenAt: Date(), itemsAtRest: false)
+        let shownAlone = EngineSnapshot(items: [item], concealed: [], takenAt: Date(), shownAlone: [key])
+        #expect(ItemPress.onBar(key, in: hiding) == nil)
+        #expect(ItemPress.onBar(key, in: shownAlone) == item)
     }
 
     @Test func aWaitingPressEndsThePictureWaitOnItsNextPoll() async {

@@ -521,8 +521,12 @@ final class ItemPress {
     // MARK: - Locating
 
     /// The item's copy on the primary bar when the walk carries several
-    /// (another display's bar has its own), with a frame.
-    private static func onBar(_ key: ItemID, in snap: EngineSnapshot) -> ObservedItem? {
+    /// (another display's bar has its own), with a frame. None for an item
+    /// the engine conceals: a walk taken while it goes away still lists it
+    /// at its old frame, and a click there lands on whatever took its place
+    /// (one way a menu only opened on the second click, #201).
+    static func onBar(_ key: ItemID, in snap: EngineSnapshot) -> ObservedItem? {
+        guard !snap.concealed.contains(where: { $0.sectionKey == key }) else { return nil }
         let maxX = NSScreen.screens.first?.frame.maxX ?? .greatestFiniteMagnitude
         let copies = snap.items.filter { $0.id.sectionKey == key && $0.frame != nil }
         return copies.first { $0.frame.map { PlacementGeometry.isPrimary($0, screenMaxX: maxX) } ?? false }
