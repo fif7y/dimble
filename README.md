@@ -209,6 +209,9 @@ shortcuts run "Menu Bar Layout" --output-path layout.json --output-type public.p
   Language. Translations are machine-drafted for now, corrections are welcome
   in `scripts/gen-xcstrings.py`.
 
+The [features page](https://dimble.fif7y.com/features/) has every one of them,
+plus the keyboard shortcuts and what Dimble needs to run.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshot-general-light.png">
@@ -260,7 +263,8 @@ Dimble is notarized by Apple and ships with the hardened runtime. It isn't
 sandboxed, managing the menu bar requires APIs the App Store sandbox
 forbids.
 
-More in the [FAQ](docs/FAQ.md).
+More in the [FAQ](docs/FAQ.md), and quick fixes on the
+[support page](https://dimble.fif7y.com/support/).
 
 ## Build from source
 
