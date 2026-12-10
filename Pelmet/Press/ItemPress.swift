@@ -149,11 +149,24 @@ final class ItemPress {
         }
         let run = Run()
         current = run
+        // The press takes its place in line at once and waits for a picture
+        // pass inside its run, so a later click yields it while it waits. The
+        // pass hears of it now, not once the press before it is done, and
+        // stops at its next read (#201).
+        appState?.transitions.passWaiterArrived()
         let after = previous?.task
         run.task = Task { @MainActor [weak self] in
             await after?.value
+            if !run.yielded { await self?.appState?.transitions.awaitPicturePass() }
             await self?.relay(id.sectionKey, button: button, display: display, requested: requested, run: run)
-            if self?.current === run { self?.current = nil }
+            if self?.current === run {
+                self?.current = nil
+                // A running press holds the overflow read, and the pass's
+                // end, which takes a skipped one, came while it waited: read
+                // now, if the bar is at rest. An icon still sliding out would
+                // read as not fitting: then the next read takes it.
+                if self?.appState?.snapshot?.itemsAtRest == true { self?.appState?.overflowHoldEnded() }
+            }
         }
     }
 
