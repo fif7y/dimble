@@ -46,6 +46,8 @@ struct TransitionCancellationTests {
         let hiding = EngineSnapshot(items: [item], concealed: [key], takenAt: Date(), itemsAtRest: false)
         let shownAlone = EngineSnapshot(items: [item], concealed: [], takenAt: Date(), shownAlone: [key])
         #expect(ItemPress.onBar(key, in: hiding) == nil)
+        // macOS won't hide it: still drawn, so still clicked where it sits.
+        #expect(ItemPress.onBar(key, in: hiding, drawn: { $0 == key }) == item)
         #expect(ItemPress.onBar(key, in: shownAlone) == item)
     }
 

@@ -210,7 +210,7 @@ final class ItemPress {
         // width change since (a growing meter, the camera pill) puts the
         // frames where the click would land on a neighbour.
         var snap = await appState.engine.freshSnapshot()
-        var onBar = Self.onBar(key, in: snap)
+        var onBar = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap))
         // Where the click lands: `onBar`'s frame, or its copy on the
         // display the press was made from.
         var aim = await aimed(onBar, display: aimDisplay)?.aim
@@ -524,9 +524,11 @@ final class ItemPress {
     /// (another display's bar has its own), with a frame. None for an item
     /// the engine conceals: a walk taken while it goes away still lists it
     /// at its old frame, and a click there lands on whatever took its place
-    /// (one way a menu only opened on the second click, #201).
-    static func onBar(_ key: ItemID, in snap: EngineSnapshot) -> ObservedItem? {
-        guard !snap.concealed.contains(where: { $0.sectionKey == key }) else { return nil }
+    /// (one way a menu only opened on the second click, #201). One `drawn`
+    /// says the bar still draws is kept: macOS won't hide it (a bundle-less
+    /// host, `AppState.drawnNow`), so it is clicked where it sits.
+    static func onBar(_ key: ItemID, in snap: EngineSnapshot, drawn: (ItemID) -> Bool = { _ in false }) -> ObservedItem? {
+        guard !snap.concealed.contains(where: { $0.sectionKey == key }) || drawn(key) else { return nil }
         let maxX = NSScreen.screens.first?.frame.maxX ?? .greatestFiniteMagnitude
         let copies = snap.items.filter { $0.id.sectionKey == key && $0.frame != nil }
         return copies.first { $0.frame.map { PlacementGeometry.isPrimary($0, screenMaxX: maxX) } ?? false }
@@ -593,7 +595,7 @@ final class ItemPress {
             let snap = await appState.engine.freshSnapshot()
             lastWalkEmpty = snap.items.isEmpty
             walks += 1
-            let item = Self.onBar(key, in: snap)
+            let item = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap))
             if let item, let read = await aimed(item, display: display) {
                 // A bar read at rest that still names no copy there never
                 // will (an unnamed stand-in, a phantom): the main copy is
