@@ -897,6 +897,9 @@ final class TransitionCoordinator {
                 trace.mark("preattach")
             }
             PelmetLog.log("effect reveal \(sections) → engine (anim=\(style.rawValue), cover=\(cover != nil), finished=\(finished != nil)\(lifting ? ", lifting" : ""))")
+            // Read before the swap: once Hidden is out, an icon shown alone
+            // in it no longer counts as shown alone.
+            let entranceHold = Self.coverHold(AppTiming.entranceCoverHold, before: appState.snapshot)
             // Live mode: its hold ends here, in the reveal's own swap.
             await appState.liveMirror.releaseForReveal()
             await engine.reveal(sections, liftingAssertion: lifting)
@@ -913,7 +916,7 @@ final class TransitionCoordinator {
                 // reflow are over — lifting on swap-quiet alone showed the
                 // hidden icons jump a few points as the bar finished
                 // settling beneath the picture (Gab, 2026-09-08).
-                let liftAt = Date().addingTimeInterval(AppTiming.entranceCoverHold)
+                let liftAt = Date().addingTimeInterval(entranceHold)
                 liftsInFlight += 1
                 Task { @MainActor in
                     await appState.waitUntilQuiesced(interval: 0.15, deadline: 2, poll: .milliseconds(30))
@@ -1046,7 +1049,11 @@ final class TransitionCoordinator {
             // companion inside this swap hides them with the section's extras.
             let ownReleased = released.filter(appState.isOwnExtra)
             appState.forgetExtrasAlone(ownReleased)
+            // Under the cover, Dimble's own items leave in the swap's reflow,
+            // which is over before the lift (see `StatusItemFader.swapIsCovered`).
+            StatusItemFader.swapIsCovered = cover != nil
             await engine.conceal(releasing: released.subtracting(ownReleased))
+            StatusItemFader.swapIsCovered = false
             trace.mark("engine")
             trace.note(await engine.lastConvergeTiming)
             // The strip's move starts the moment the swap has landed — the
@@ -1060,7 +1067,7 @@ final class TransitionCoordinator {
                 // The agent's own fade beneath runs ~300ms past the swap
                 // (measured 2026-09-08) — lifting the cover on swap-quiet
                 // alone (150ms) showed its tail. Hold for both.
-                let liftAt = Date().addingTimeInterval(AppTiming.exitCoverHold)
+                let liftAt = Date().addingTimeInterval(Self.coverHold(AppTiming.exitCoverHold, before: appState.snapshot))
                 liftsInFlight += 1
                 Task { @MainActor in
                     await appState.waitUntilQuiesced(interval: 0.15, deadline: 2, poll: .milliseconds(30))
@@ -1457,6 +1464,15 @@ final class TransitionCoordinator {
     /// The stored picture spans `precaptureRect` — the reveal cover widened
     /// to the blink's footprint — so the reveal path takes it `cropped`
     /// back to its own rect and the blink cuts its own cover out of it.
+    /// A cover's hold, longer while an icon is shown alone (a rule's
+    /// Wi-Fi or Battery, a press): the swap slides it across the hidden
+    /// run, see `AppTiming.displacedIconCoverHold`. `snapshot` is the bar
+    /// with the hidden section in, where that icon counts as shown alone.
+    private static func coverHold(_ base: TimeInterval, before snapshot: EngineSnapshot?) -> TimeInterval {
+        guard snapshot?.shownAlone.isEmpty == false else { return base }
+        return max(base, AppTiming.displacedIconCoverHold)
+    }
+
     private func freshEmptyBarSnapshots(cropped: Bool = true) -> [ConcealGhostOverlay.BarSnapshot] {
         guard let first = revealCoverSnapshot.first else {
             lastCoverMiss = "no picture"

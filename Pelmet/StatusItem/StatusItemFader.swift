@@ -34,6 +34,15 @@ enum StatusItemFader {
     /// the alpha in the first frames and the hide read as a pop.
     private static let hideCurve: (Float, Float, Float, Float) = (0.55, 0, 0.8, 0.4)
 
+    /// True while a conceal's swap runs under its empty-bar cover. The
+    /// three phases are for a conceal you watch: under a cover that lifts
+    /// ~0.45s after the swap, the collapse (0.26s) and the layout drop
+    /// (0.7s) reflowed the bar after the lift, in the open, and an icon
+    /// shown left of a Hidden extra jumped 22pt left, then slid back twice
+    /// (the hotspot Wi-Fi beside a Shortcuts icon, 60fps film 2026-12-10).
+    /// Covered, the item leaves layout in the swap's own reflow.
+    static var swapIsCovered = false
+
     /// Apply visibility with the standard choreography. `stillCurrent` guards
     /// the delayed phases: it must return true only while `visible` is still
     /// the desired state for this item (a quick reversal must cancel them).
@@ -47,6 +56,10 @@ enum StatusItemFader {
         if visible {
             attach(item, shownLength: shownLength)
             fadeIn(item, shownAlpha: shownAlpha, stillCurrent: stillCurrent)
+        } else if swapIsCovered {
+            item.button?.alphaValue = 0
+            item.length = 0
+            item.isVisible = false
         } else {
             showFadingGhost(for: item)
             item.button?.alphaValue = 0

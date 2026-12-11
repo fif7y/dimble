@@ -149,6 +149,13 @@ enum AppTiming {
     /// Minimum time the empty-bar cover stays over a conceal: the agent's
     /// own fade of the concealed items runs ~300ms past the swap.
     static let exitCoverHold: TimeInterval = 0.42
+    /// Both holds above while an icon is shown alone left of the hidden
+    /// run (a rule's hotspot Wi-Fi, a press): the swap slides it the run's
+    /// whole width (~180pt), and macOS's slide overshoots 2–3pt and only
+    /// settles ~0.62s past the swap, either way (60fps, 2026-12-10). At the
+    /// usual holds the lift showed that settle. Gab: "a small movement to
+    /// that icon on expand and on collapse".
+    static let displacedIconCoverHold: TimeInterval = 0.7
     /// How long another display's bar stays under its empty-bar picture
     /// while a bar reveal is out (#88) before it gives up and shows the
     /// icons: past this the picture risks a stale wallpaper or backdrop.
