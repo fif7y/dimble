@@ -17,6 +17,26 @@ import Testing
         #expect(budget.check([a], roster: hidden).newlyExhausted.isEmpty)
     }
 
+    @Test func aPassGivenUpWithTheBarOutSpendsItsTry() {
+        // #203: a user typing all along gave up every pass after its reveal,
+        // none spent a try, and the bar came out every 2 minutes for good.
+        var budget = StrayBudget()
+        var reveals = 0
+        while budget.check([a], roster: hidden).ready == [a], reveals < 10 {
+            reveals += 1
+            budget.record([a], roster: hidden, outcome: .abandoned(barShown: true))
+        }
+        #expect(reveals == budget.limit)
+    }
+
+    @Test func aPassGivenUpBeforeTheBarWentOutSpendsNothing() {
+        var budget = StrayBudget()
+        for _ in 0..<5 { budget.record([a], roster: hidden, outcome: .abandoned(barShown: false)) }
+        #expect(budget.used(a, roster: hidden) == 0)
+        budget.record([a], roster: hidden, outcome: .ran)
+        #expect(budget.used(a, roster: hidden) == 1)
+    }
+
     @Test func eachItemHasItsOwnBudget() {
         var budget = StrayBudget()
         budget.spend([a], roster: hidden)

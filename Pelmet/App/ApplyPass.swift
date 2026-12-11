@@ -20,8 +20,11 @@ struct ApplyReport: Equatable {
     var skipped: [Skipped] = []
     var planned = 0
     /// A grouping pass that gave up before its first drag because the user
-    /// was typing or pointing again: nothing moved, nothing was spent.
+    /// was typing or pointing again: nothing moved.
     var abandoned = false
+    /// The pass brought the hidden icons out for its plan, whatever came of
+    /// it: an abandoned one still spends its try (`StrayBudget.record`).
+    var revealedBar = false
     /// Abandoned because no walk read the bar: the edits wait for the next pass.
     var barUnread = false
     /// Icons this pass marked immovable: it moved none of them, and they are
@@ -573,6 +576,7 @@ enum ApplyPass {
             break
         }
         if revealedForPass {
+            report.revealedBar = true
             appState.reveal([.hidden, .alwaysHidden], reason: .settingsPreview)
             try? await Task.sleep(for: AppTiming.tidyRevealWait)
         }
@@ -752,7 +756,7 @@ enum ApplyPass {
             // The reveal above took over a second: idle then is not idle now.
             // A busy user means no pass at all (never the shielded drag a
             // busy pointer gets from Apply after its 8s wait): the reveal is
-            // closed again by the defer above and the budget stays unspent.
+            // closed again by the defer above, and the try is spent (#203).
             // A held button sends no input: the gate's check ran before the
             // reveal, and the recording pill's pass has no gate (#159).
             let buttonDown = NSEvent.pressedMouseButtons != 0
@@ -791,6 +795,8 @@ enum ApplyPass {
         if ItemMover.hiddenBarCovers(hiddenBarProbe) {
             PelmetLog.log("apply: the bar is hidden over a full-screen app — the drags wait")
             report.abandoned = true
+            // Out of sight under the band: nothing seen, no try spent.
+            report.revealedBar = false
             return report
         }
         // Settings is held above the drag and re-fronted after it only when

@@ -360,12 +360,14 @@ final class SectionGrouper {
         passRunning = false
         guard let report, !report.abandoned else {
             // Nothing was dragged (an Apply pass has the bar, or the user
-            // came back): not our flips, and no attempt spent.
+            // came back): not our flips. A pass that showed the bar first
+            // spent its try all the same (#203).
             ownMoves = []
+            if let report { budget.record(ready, roster: roster, outcome: .abandoned(barShown: report.revealedBar)) }
             schedule(after: AppTiming.groupingDebounce)
             return
         }
-        budget.spend(ready, roster: roster)
+        budget.record(ready, roster: roster, outcome: .ran)
         PelmetLog.log("group: pass applied=\(report.applied.count) failed=\(report.failed.count) skipped=\(report.skipped.count)")
         // Look again: a second attempt for what stayed, or "no strays".
         schedule(after: AppTiming.groupingDebounce)
@@ -577,14 +579,18 @@ final class SectionGrouper {
             ownMoves = []
             // Abandoned after its reveal (input during the wait): the
             // cooldown holds, or a user pausing every 2s saw the bar open
-            // and shut on every pause (review, 2026-10-20).
-            if report != nil { lastDriftPass = .now }
+            // and shut on every pause (review, 2026-10-20), and the try is
+            // spent, or one typing all along saw it every 2 minutes (#203).
+            if let report {
+                lastDriftPass = .now
+                driftBudget.record(ready, roster: model.roster, outcome: .abandoned(barShown: report.revealedBar))
+            }
             schedule(after: AppTiming.groupingDebounce)
             return
         }
         lastDriftPass = .now
         driftSeen = nil
-        driftBudget.spend(ready, roster: model.roster)
+        driftBudget.record(ready, roster: model.roster, outcome: .ran)
         dropCarried(Set(report.applied))
         PelmetLog.log("order: pass applied=\(report.applied.count) failed=\(report.failed.count) skipped=\(report.skipped.count)")
         schedule(after: AppTiming.groupingDebounce)

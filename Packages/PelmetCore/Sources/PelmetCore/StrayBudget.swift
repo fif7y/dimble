@@ -81,6 +81,25 @@ public struct StrayBudget: Equatable, Sendable {
         entry(id, roster).used
     }
 
+    /// How an automatic pass over these items ended.
+    public enum PassOutcome: Equatable, Sendable {
+        /// It planned its moves and dragged what it could.
+        case ran
+        /// It gave up before its first drag (the user typing or pointing
+        /// again). `barShown`: it had already brought the hidden icons out.
+        case abandoned(barShown: Bool)
+    }
+
+    /// The pass over `ids` ended this way. Bringing the hidden icons out is
+    /// what the user sees, so a pass given up after that spends its try like
+    /// one that ran: unspent, a user typing all along saw the bar come out
+    /// and go back every 2 minutes for good (#203). Given up before it, the
+    /// pass cost nothing and the try waits.
+    public mutating func record(_ ids: [ItemID], roster: Roster, outcome: PassOutcome) {
+        if case .abandoned(barShown: false) = outcome { return }
+        spend(ids, roster: roster)
+    }
+
     /// A pass that started tried these items.
     public mutating func spend(_ ids: [ItemID], roster: Roster) {
         for id in ids {
