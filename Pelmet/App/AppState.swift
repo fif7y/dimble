@@ -716,6 +716,7 @@ final class AppState {
     private var siblingLaunchLogged: Set<String> = []
     private var launchSeenLogged: Set<String> = []
     private var visibleLaunchWatched: Set<String> = []
+    private var iconlessLaunches: [String: Date] = [:]
     private var chevronHostObservers: [NSObjectProtocol] = []
     private var chevronHostCheck: Task<Void, Never>?
     /// When the chevron was last re-hosted, for `ChevronHosting.budget`.
@@ -835,7 +836,11 @@ final class AppState {
     private func adoptRelaunchedBundle(_ bundle: String, launched: SiblingLaunch.Instance) {
         let keys = Self.relaunchAdoptionKeys(for: bundle, model: settings.sectionModel)
         guard !keys.isEmpty else {
-            if settings.sectionModel.knownBundles.contains(bundle) { watchVisibleLaunch(bundle) }
+            if settings.sectionModel.knownBundles.contains(bundle) {
+                watchVisibleLaunch(bundle)
+            } else if MenuBarAgentTrackLog.isNewBundle(bundle, model: settings.sectionModel) {
+                adoptNewBundle(bundle)
+            }
             return
         }
         // The notification and the KVO path can both report one launch.
@@ -917,6 +922,53 @@ final class AppState {
                 }
             }
             PelmetLog.log("adoptWindow: \(bundle) never registered — giving up")
+        }
+    }
+
+    /// An app Dimble has never seen that starts while icons are hidden: on
+    /// macOS 27.3 its icons are created and parked, out of the bar and the
+    /// AX tree, so no walk finds it and it's in no section until nothing is
+    /// hidden for a moment (#204). It gets the window a known app's relaunch
+    /// gets, but only once MenuBarAgent's log says it made an icon: most
+    /// apps make none.
+    private func adoptNewBundle(_ bundle: String) {
+        if let last = lastRelaunchQueue[bundle], Date.now.timeIntervalSince(last) < 3 { return }
+        lastRelaunchQueue[bundle] = .now
+        if let checked = iconlessLaunches[bundle],
+           Date.now.timeIntervalSince(checked) < AppTiming.iconlessLaunchRecheck { return }
+        guard let predicate = MenuBarAgentTrackLog.predicate(for: bundle) else { return }
+        let queuedAt = Date.now
+        Task { [weak self] in
+            for delay in [AppTiming.relaunchAdoptionDelay, AppTiming.relaunchAdoptionRetry] {
+                try? await Task.sleep(for: delay)
+                guard let self else { return }
+                // Shown by itself, or already registered and concealed: the
+                // walk has it.
+                let snap = await self.engine.snapshot()
+                if snap.items.contains(where: { $0.id.bundleID == bundle })
+                    || snap.concealed.contains(where: { $0.bundleID == bundle }) { return }
+                // Nothing is hidden, so nothing parks.
+                guard await self.engine.holdsAssertion else { return }
+                let seconds = Int(Date.now.timeIntervalSince(queuedAt)) + 5
+                let lines = await Task.detached(priority: .utility) {
+                    FocusStatus.run(["show", "--last", "\(seconds)s", "--style", "compact", "--predicate", predicate],
+                                    qualityOfService: .utility)
+                }.value
+                switch MenuBarAgentTrackLog.read(lines, bundle: bundle) {
+                case .unreadable:
+                    PelmetLog.log("launch: \(bundle) is new and the system log can't be read — its icons wait until nothing is hidden")
+                    return
+                case .untracked:
+                    continue
+                case .tracked:
+                    PelmetLog.log("launch: \(bundle) is new and macOS parked its icons, \(Int(Date.now.timeIntervalSince(queuedAt)))s after its launch")
+                    if await self.coveringAdoption({ await self.engine.openAdoptionWindow(for: bundle) }) {
+                        self.updateSnapshot(await self.engine.snapshot())
+                    }
+                    return
+                }
+            }
+            self?.iconlessLaunches[bundle] = .now
         }
     }
 

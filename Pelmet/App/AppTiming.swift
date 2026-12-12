@@ -322,6 +322,9 @@ enum AppTiming {
     /// apps build their tray ~20s in).
     static let relaunchAdoptionDelay: Duration = .seconds(3)
     static let relaunchAdoptionRetry: Duration = .seconds(15)
+    /// A new app found icon-less isn't read from the system log again for
+    /// this long: an agent that respawns (#12) would pay a read each time.
+    static let iconlessLaunchRecheck: TimeInterval = 600
     /// Wake, unlock or a display change → is the chevron still on a bar
     /// (#26)? The walk is back ~200ms after an unlock, and the wait leaves
     /// the agent time to re-host what it will. A missing chevron gets one
