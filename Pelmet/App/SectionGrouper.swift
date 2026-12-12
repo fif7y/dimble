@@ -152,24 +152,35 @@ final class SectionGrouper {
         return false
     }
 
-    /// The owner of an on-screen window at the pop-up-menu level, from any
-    /// process: another app's open menu (or a popover-menu ItemPress opened)
-    /// that no notification of ours announces. Narrow like the band
-    /// monitor's elevated-window test: visible and menu-sized, since helper
-    /// apps keep invisible windows at high levels.
+    /// An open menu can outlive its pointer. The same window test gates
+    /// automatic rehide, click-away conceal and moves of the bar's items.
     static func popUpMenuOwner() -> String? {
         guard let list = ConcealGhostOverlay.onScreenWindows() else { return nil }
-        let level = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        let statusLevel = Int(CGWindowLevelForKey(.statusWindow))
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        var bars: [CGRect]?
         for w in list {
-            guard let layer = w[kCGWindowLayer as String] as? Int, layer == level,
-                  // Our own windows at this level — the panel's drag ghost,
-                  // the chevron's context menu — are not another app's menu.
-                  (w[kCGWindowOwnerPID as String] as? pid_t) != ProcessInfo.processInfo.processIdentifier,
-                  (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
+            guard let layer = w[kCGWindowLayer as String] as? Int,
+                  layer == menuLevel || layer == statusLevel,
+                  // Our drag ghosts and chevron menus must not hold the bar.
+                  (w[kCGWindowOwnerPID as String] as? pid_t) != ownPID,
                   let b = w[kCGWindowBounds as String] as? [String: CGFloat],
-                  let width = b["Width"], let height = b["Height"], width > 20, height > 12
+                  let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"]
             else { continue }
-            return w[kCGWindowOwnerName as String] as? String ?? "pid \(w[kCGWindowOwnerPID as String] ?? "?")"
+            if layer == statusLevel, bars == nil {
+                let screens = NSScreen.screens
+                let primaryTop = screens.first?.frame.maxY ?? 0
+                bars = screens.map { screen -> CGRect in
+                    let band = GlassPanel.barBand(of: screen)
+                    return CGRect(x: band.minX, y: primaryTop - band.maxY, width: band.width, height: band.height)
+                }
+            }
+            let alpha = CGFloat(w[kCGWindowAlpha as String] as? Double ?? 1)
+            if BarPopover.blocksConceal(window: CGRect(x: x, y: y, width: width, height: height),
+                                        layer: layer, alpha: alpha, bars: bars ?? []) {
+                return w[kCGWindowOwnerName as String] as? String ?? "pid \(w[kCGWindowOwnerPID as String] ?? "?")"
+            }
         }
         return nil
     }
