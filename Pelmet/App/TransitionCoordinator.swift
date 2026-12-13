@@ -48,6 +48,10 @@ final class TransitionCoordinator {
         self.appState = appState
         self.engine = engine
         backdropWatch.start()
+        ConcealGhostOverlay.showDesktopChanged = { [weak self] in
+            self?.backdropSignal()
+            self?.appState?.liveMirror.showDesktopChanged()
+        }
     }
 
     /// The bar is glass — a window parked under it tints the pictures, and
@@ -60,8 +64,9 @@ final class TransitionCoordinator {
     /// screen-recording indicator, while the picture is only ever read at
     /// a reveal. The pointer entering the hover zone is the first sign one
     /// is coming; the reveal itself starts the capture when nothing did.
-    private lazy var backdropWatch = BackdropWatch { [weak self] in
-        guard let self else { return }
+    private lazy var backdropWatch = BackdropWatch { [weak self] in self?.backdropSignal() }
+
+    private func backdropSignal() {
         backdropMayHaveChanged()
         // Anchored, also a bar back from full screen with nothing held.
         if anchored || !held.isEmpty { refreshHeldOnceSettled() }
@@ -3035,7 +3040,7 @@ extension TransitionCoordinator {
         // menus over the slots AX reports for them: a cut there is the end of
         // Window and the start of Help, stored under the icon's key (#127).
         // These wait for a round like an icon that moved.
-        let menusEnd = await frontMenusRight()
+        let menusEnd = await Self.frontMenusRight()
         let behindMenus = menusEnd.map { end in items.filter { $0.frame.minX + 1 < end } } ?? []
         if let menusEnd, !behindMenus.isEmpty {
             PelmetLog.log("pass: \(behindMenus.count) behind the front app's menus (to \(Int(menusEnd))), not cut \(behindMenus.map(\.key.rawValue))")
@@ -3059,7 +3064,7 @@ extension TransitionCoordinator {
 
     /// Where the front app's menus end on the primary bar, read now. Nil when
     /// it shows none there.
-    private func frontMenusRight() async -> CGFloat? {
+    static func frontMenusRight() async -> CGFloat? {
         guard let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier else { return nil }
         let bounds = CGDisplayBounds(CGMainDisplayID())
         return await Task.detached(priority: .userInitiated) { PillProbe.menusRight(pid: pid, in: bounds) }.value

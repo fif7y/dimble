@@ -485,10 +485,13 @@ final class ConcealGhostOverlay {
     static var liveModeBlocksCaptures = false
 
     /// Windows of ordinary apps (layers below the Dock's): never part of a
-    /// picture of the bar that has to stay true for minutes.
+    /// picture of the bar that has to stay true for minutes. Show Desktop's
+    /// shade is in that range and darkens the bar: it stays in (#204).
     static func ordinaryAppWindows(_ windows: [SCWindow]) -> [SCWindow] {
         let me = ProcessInfo.processInfo.processIdentifier
-        return windows.filter { $0.windowLayer >= 0 && $0.windowLayer < 20 && $0.owningApplication?.processID != me }
+        return windows.filter {
+            $0.windowLayer >= 0 && $0.windowLayer < 20 && $0.owningApplication?.processID != me && $0.title != showDesktopShade
+        }
     }
 
     static func snapshotSet(
@@ -1589,6 +1592,19 @@ final class ConcealGhostOverlay {
     private static let watchRest: TimeInterval = 0.1
     private static let watchAway: TimeInterval = 0.008
     private static let twinHold: TimeInterval = 0.4
+    /// Show Desktop opened or closed while a held bar is up. Every window
+    /// slides away, macOS shades the bar differently while it lasts, and
+    /// nothing says so: no notification, and a trackpad gesture or a bare F11 is no
+    /// signal `BackdropWatch` hears. The held picture stood out as a
+    /// rectangle until the next click (#204). WindowManager shows this
+    /// window for as long as it lasts (measured 2026-12-12), looked for on
+    /// the watch below.
+    private static let showDesktopShade = "ShowDesktopOverlay"
+    static var showDesktopChanged: (() -> Void)?
+    private static var showDesktopUp = false
+    private static var showDesktopLookedAt = Date.distantPast
+    /// A look reads the whole window list (~0.4 ms), the watch one window.
+    private static let showDesktopLook: TimeInterval = 0.3
     /// After the held bar goes up: the icons it hides are out by then
     /// (a reveal's slide is 320 ms), and the hold's own capture still has
     /// the capture indicator lit.
@@ -2001,8 +2017,10 @@ final class ConcealGhostOverlay {
             missionWatch?.invalidate()
             missionWatch = nil
             awayHeld = []
+            showDesktopUp = false
             return
         }
+        lookForShowDesktop()
         // MenuBarAgent restarted: watch the new one.
         if let watch = agentWatch, kill(watch.pid, 0) != 0, errno == ESRCH {
             unwatchAgent()
@@ -2022,6 +2040,16 @@ final class ConcealGhostOverlay {
         }
         let want = awayHeld.isEmpty ? watchRest : watchAway
         if want != interval { watchMissionControl(every: want) }
+    }
+
+    private static func lookForShowDesktop() {
+        guard Date().timeIntervalSince(showDesktopLookedAt) >= showDesktopLook else { return }
+        showDesktopLookedAt = Date()
+        let up = LiveMirror.windowManagerShows([showDesktopShade])
+        guard up != showDesktopUp else { return }
+        showDesktopUp = up
+        PelmetLog.log("ghost: Show Desktop \(up ? "opened" : "closed") under a held bar")
+        showDesktopChanged?()
     }
 
     private var listedOnScreen: Bool {

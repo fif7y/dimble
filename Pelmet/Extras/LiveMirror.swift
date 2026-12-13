@@ -5090,7 +5090,10 @@ final class LiveMirror {
     /// windows are gone), and a cover that had stepped aside let every hidden
     /// icon show for that long (measured, build 23).
     private var missionControlUp = false
-    static func missionControlIsUp() -> Bool {
+    static func missionControlIsUp() -> Bool { windowManagerShows(["Spaces Bar", "ExposeShieldWindow"]) }
+
+    /// Whether WindowManager has a window with one of these names on screen.
+    static func windowManagerShows(_ titles: Set<String>) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) else { return false }
         let ownerKey = Unmanaged.passUnretained(kCGWindowOwnerName).toOpaque(), nameKey = Unmanaged.passUnretained(kCGWindowName).toOpaque()
         for i in 0..<CFArrayGetCount(list) {
@@ -5099,8 +5102,7 @@ final class LiveMirror {
                   CFStringCompare(unsafeBitCast(owner, to: CFString.self), "WindowManager" as CFString, []) == .compareEqualTo,
                   let name = CFDictionaryGetValue(window, nameKey)
             else { continue }
-            let title = unsafeBitCast(name, to: CFString.self) as String
-            if title == "Spaces Bar" || title == "ExposeShieldWindow" { return true }
+            if titles.contains(unsafeBitCast(name, to: CFString.self) as String) { return true }
         }
         return false
     }
@@ -5184,6 +5186,14 @@ final class LiveMirror {
             self.backdropGeneration += 1
             await self.backdropMayHaveChanged("the bar's dim changed")
         }
+    }
+
+    /// Show Desktop opened or closed: macOS shades the bar differently while
+    /// it is up, and the covers stood out as rectangles (#204).
+    func showDesktopChanged() {
+        guard isActive else { return }
+        backdropGeneration += 1
+        Task { await backdropMayHaveChanged("Show Desktop") }
     }
 
     private func backdropMayHaveChanged(_ reason: String) async {
