@@ -872,6 +872,11 @@ enum ApplyPass {
             let chevronX = appState.pelmetChevronItem(in: snap).flatMap { frames[$0.id.sectionKey]?.midX }
             if chevronX.map({ min(x, target) <= $0 }) ?? true { leftOfChevron = true }
         }
+        /// Where the front app's menus end, when they are drawn over `x`.
+        func menusOver(_ x: CGFloat) async -> CGFloat? {
+            guard let end = await TransitionCoordinator.frontMenusRight(), x <= end else { return nil }
+            return end
+        }
         var snap = await engine.snapshot()
         // Drags in a row that bounced (the icon ended where it started)
         // while the bar has a «: on a bar that full the agent bounces them
@@ -926,6 +931,17 @@ enum ApplyPass {
                 report.failed.append(move.item)
                 continue
             }
+            // An icon the front app's menus are drawn over keeps its AX
+            // frame: the press opens the menu there and the drag runs
+            // through its neighbours, the icon never moves, and three such
+            // bounces mark its app immovable for good (#203, PopClip at
+            // x=354 behind Safari's menus, which end at 658). Read for
+            // every drag: each one can hand the bar to another app.
+            if let end = await menusOver(frame.midX) {
+                PelmetLog.log("apply: \(move.item.rawValue) x=\(frame.midX) is behind the front app's menus (to \(Int(end))) — not dragged")
+                report.failed.append(move.item)
+                continue
+            }
             PelmetLog.log("apply: drag \(move.item.rawValue) x=\(frame.midX) → \(targetX) (after \(move.after?.rawValue ?? "-"), before \(move.before?.rawValue ?? "-"))")
             let ownItem = move.item.bundleID.map(PelmetBundle.ownIDs.contains) ?? false
             noteDrag(from: frame.midX, to: targetX, in: snap, frames: frames)
@@ -934,10 +950,18 @@ enum ApplyPass {
             appState.updateSnapshot(snap)
             frames = primaryFrames(snap, appState: appState)
             var landed = inSlot(frames)
+            var behindMenus = false
             // One retry, re-aimed at the bounds as they sit after the reflow,
             // as a jump: an eased drag bounces whenever WindowServer refuses
             // the agent's window drag (ItemMover.cmdDrag), a jump lands.
             if !landed, let x = frames[move.item]?.midX, let retryX = aim(frames), abs(retryX - x) > 4 {
+                // The first drag can have brought an app with longer menus up.
+                if let end = await menusOver(x) {
+                    PelmetLog.log("apply: \(move.item.rawValue) x=\(x) is behind the front app's menus (to \(Int(end))) — no retry")
+                    behindMenus = true
+                }
+            }
+            if !landed, !behindMenus, let x = frames[move.item]?.midX, let retryX = aim(frames), abs(retryX - x) > 4 {
                 PelmetLog.log("apply: retry \(move.item.rawValue) x=\(x) → \(retryX) (jump)")
                 noteDrag(from: x, to: retryX, in: snap, frames: frames)
                 await ItemMover.cmdDrag(from: CGPoint(x: x, y: 12), to: CGPoint(x: retryX, y: 12), ownItem: ownItem, jump: true)
@@ -953,13 +977,13 @@ enum ApplyPass {
                 report.applied.append(move.item)
                 continue
             }
-            let bounced = abs(finalX - frame.midX) < 0.5
+            let bounced = !behindMenus && abs(finalX - frame.midX) < 0.5
             misses = bounced && OverflowToggle.listedToggle() != nil ? misses + 1 : 0
             // Both drags landed back at the start: the item swallowed them
             // (OpenClip, 2026-09-20 18:54, two passes). Same bounce budget as
             // placement; once marked immovable it is a bound, not a failure —
             // the edit can clear instead of offering Retry forever.
-            if !ownItem, move.item.bundleID != nil, abs(finalX - frame.midX) < 0.5,
+            if !ownItem, move.item.bundleID != nil, bounced,
                appState.noteBounce(move.item, at: finalX) {
                 report.skipped.append(.init(item: move.item, why: .pinned))
                 report.gaveUp.append(move.item)
