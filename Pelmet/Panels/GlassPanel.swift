@@ -176,6 +176,14 @@ class GlassPanel: NSPanel {
         return NSRect(x: screen.frame.minX, y: screen.frame.maxY - bar, width: screen.frame.width, height: bar)
     }
 
+    /// `barBand` in the window list's coordinates (top-left origin, on the
+    /// primary display's top), to set against a window's `kCGWindowBounds`.
+    static func windowListBarBand(of screen: NSScreen) -> CGRect {
+        let band = barBand(of: screen)
+        let primaryTop = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
+        return CGRect(x: band.minX, y: primaryTop - band.maxY, width: band.width, height: band.height)
+    }
+
     /// The bar's window on each display, as read: kept while the display's
     /// bounds stay the same (a read walks every window on screen; another
     /// screens observer can run before this one clears it), a miss retried

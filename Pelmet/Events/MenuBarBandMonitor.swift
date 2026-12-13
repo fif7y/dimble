@@ -621,35 +621,32 @@ final class MenuBarBandMonitor {
     /// (PopClip, Unclutter, Raycast…) — that overreach made rehide never fire.
     private func pointerIsOverElevatedWindow() -> Bool {
         let location = NSEvent.mouseLocation
+        let screens = NSScreen.screens
         guard
-            let primary = NSScreen.screens.first,
+            let primary = screens.first,
+            let screen = screens.first(where: { NSMouseInRect(location, $0.frame, false) }),
             let windows = CGWindowListCopyWindowInfo(
                 [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
             ) as? [[String: Any]]
         else { return false }
         // CG window bounds are top-left-origin global coordinates.
         let cgPoint = CGPoint(x: location.x, y: primary.frame.maxY - location.y)
-        // Menus and popovers hang BELOW the bar. Anything whose top edge sits
-        // in or above the band is a host/overlay window, not something the
-        // user opened: Control Center keeps a 656×973 layer-101 window at
-        // y=0 and Sconce a 640×538 layer-25 overlay at y=-40 — both passed
-        // the size filter and pinned every hover-out reveal open (2026-09-02).
-        let bandHeight = primary.frame.maxY - primary.visibleFrame.maxY
+        // Menus and popovers hang from the bar of the pointer's display, a
+        // popover's arrow up to 12pt into it. A window whose top sits higher
+        // is a host or overlay, not something the user opened: Control
+        // Center keeps a 656×973 layer-101 window at y=0 and Sconce a
+        // layer-25 overlay at y=-40, which pinned every hover-out reveal
+        // open (2026-09-02).
+        let bar = GlassPanel.windowListBarBand(of: screen)
         for window in windows {
-            guard
-                let layer = window[kCGWindowLayer as String] as? Int,
-                // Status-item popovers and menus live in this level range;
-                // floating utility panels (level 3) and the Dock (20) don't count.
-                layer >= 24, layer <= 102,
-                let alpha = window[kCGWindowAlpha as String] as? CGFloat, alpha > 0.05,
-                let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
-                let x = bounds["X"], let y = bounds["Y"],
-                let width = bounds["Width"], let height = bounds["Height"],
-                // Menu/popover-sized, not screen-covering overlays.
-                width < 900, height < 1200, width > 4, height > 4,
-                y >= bandHeight - 1
+            guard let layer = window[kCGWindowLayer as String] as? Int,
+                  let alpha = window[kCGWindowAlpha as String] as? CGFloat,
+                  let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = bounds["X"], let y = bounds["Y"],
+                  let width = bounds["Width"], let height = bounds["Height"]
             else { continue }
-            if CGRect(x: x, y: y, width: width, height: height).contains(cgPoint) {
+            if BarPopover.containsPointer(cgPoint, window: CGRect(x: x, y: y, width: width, height: height),
+                                          layer: layer, alpha: alpha, bar: bar, displayHeight: screen.frame.height) {
                 return true
             }
         }
