@@ -687,6 +687,16 @@ enum ApplyPass {
             if edits.order[section] == nil {
                 edits.order[section] = model.order[section] ?? appState.currentOrder(in: section)
             }
+            // Dimble's icon at the right end is in no order (#168). Drawn here
+            // after the listed icons and before Control Center and the clock,
+            // a button the walk hasn't listed yet reads "not on screen" and
+            // is tried again, never "already in its slot".
+            if key.isPelmetButton, var visible = edits.order[.visible] {
+                visible.removeAll { $0 == key }
+                let tail = visible.reversed().prefix(while: MenuBarPolicy.isPinnedSystemItem).count
+                visible.insert(key, at: visible.count - tail)
+                edits.order[.visible] = visible
+            }
             planFor = { snap in
                 var plan = self.plan(for: appState, snapshot: snap, edits: edits)
                 plan.moves = plan.moves.filter { $0.item == key }

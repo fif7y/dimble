@@ -65,6 +65,9 @@ public extension ItemID {
     /// claimed any third-party item whose AX title happened to say so.
     enum PelmetItem: Equatable, Sendable {
         case chevron
+        /// Dimble's icon at the right end of the Visible icons (#168), while
+        /// the chevron stays the line between Hidden and Visible, drawn empty.
+        case button
         case separator
         case mediaControls
         case cameraMic
@@ -92,6 +95,7 @@ public extension ItemID {
         else { return nil }
         switch title {
         case "Pelmet.StatusItem": return .chevron
+        case "Pelmet.Button": return .button
         case "Pelmet.MediaControls": return .mediaControls
         case "Pelmet.CameraMic": return .cameraMic
         case "Pelmet.AirDrop": return .airdrop
@@ -113,6 +117,11 @@ public extension ItemID {
 
     /// Pelmet's chevron — the boundary every zone reading measures against.
     var isPelmetChevron: Bool { pelmetItem == .chevron }
+
+    /// Dimble's icon at the right end (#168). Like the chevron it is no
+    /// section's member and has no tile: it sits after the Visible icons,
+    /// which a plan's unlisted Visible members do on their own (`MovePlan`).
+    var isPelmetButton: Bool { pelmetItem == .button }
 
     /// A user-added separator. Section-managed like an extra; it moves
     /// through Apply like every own item.

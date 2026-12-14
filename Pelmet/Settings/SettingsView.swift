@@ -984,6 +984,15 @@ private struct GeneralPane: View {
                 SettingRow(title: "Icon") {
                     StatusIconPicker(selection: binding(\.statusIconStyle))
                 }
+                // Where it sits (#168): at the right end, the line between
+                // Hidden and Visible stays where the icon was, drawn empty.
+                SettingRow(title: "Position") {
+                    PelmetMenuPicker(selection: binding(\.statusIconAtRightEnd), options: [
+                        (false, "Between hidden and visible"),
+                        (true, "At the right end"),
+                    ])
+                }
+                .settingAnchor("statusIconAtRightEnd")
             }
             SettingRow(title: "Accent color") {
                 AccentSwatches()

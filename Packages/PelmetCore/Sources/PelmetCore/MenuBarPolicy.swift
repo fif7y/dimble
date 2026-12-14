@@ -102,7 +102,7 @@ public enum MenuBarPolicy {
     /// they live in sections and hide with them, extras-style.
     public static func isPelmetExtraID(_ id: ItemID) -> Bool {
         guard let item = id.pelmetItem else { return false }
-        return item != .chevron
+        return item != .chevron && item != .button
     }
 
     /// Pelmet's chevron itself. Two call sites reconstructed this from

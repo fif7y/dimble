@@ -9,16 +9,27 @@ import PelmetCore
 import PelmetEngine
 
 final class PelmetStatusItem {
+    /// The chevron is the line between Hidden and Visible the whole engine
+    /// anchors on. With Dimble's icon at the right end (#168) it stays
+    /// that line, drawn empty (`setDivider`), and a second item, the
+    /// button, draws Dimble right of the Visible icons.
+    enum Role {
+        case chevron, button
+        var title: String { self == .chevron ? "Pelmet.StatusItem" : "Pelmet.Button" }
+    }
+
+    let role: Role
     private let item: NSStatusItem
     private weak var appState: AppState?
     private var removalObservation: NSKeyValueObservation?
     private var middleClickMonitors: [Any] = []
     private var removed = false
 
-    init(appState: AppState) {
+    init(appState: AppState, role: Role = .chevron) {
         self.appState = appState
+        self.role = role
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.autosaveName = "Pelmet.StatusItem"
+        item.autosaveName = role.title
         // AppKit restores an item's visibility from `NSStatusItem VisibleCC
         // <autosaveName>`, stored in our OWN defaults domain — so a
         // preferences blob captured while the bar was concealed (a Time
@@ -39,7 +50,7 @@ final class PelmetStatusItem {
                 guard let self, !self.item.isVisible, !self.removed,
                       let appState = self.appState, appState.settings.showStatusItem
                 else { return }
-                PelmetLog.log("status: chevron dragged off the bar → hide Pelmet icon")
+                PelmetLog.log("status: \(self.role == .chevron ? "chevron" : "button") dragged off the bar → hide Pelmet icon")
                 appState.settings.showStatusItem = false
                 appState.settingsChanged()
             }
@@ -49,10 +60,10 @@ final class PelmetStatusItem {
             button.action = #selector(clicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             // Stable engine identity (chevron-boundary lookups key off this).
-            button.setAccessibilityTitle("Pelmet.StatusItem")
-            // The one item of ours that is always drawn: the bar's ink is
-            // read off it for the apps whose icons we hide.
-            MenuBarInkBroadcast.shared.track(button)
+            button.setAccessibilityTitle(role.title)
+            // The one item of ours that is always on the bar: the bar's ink
+            // is read off it for the apps whose icons we hide.
+            if role == .chevron { MenuBarInkBroadcast.shared.track(button) }
         }
         warning = !appState.accessibilityGranted
         applyImage()
@@ -68,6 +79,23 @@ final class PelmetStatusItem {
     private var appliedImage: String?
     /// Uptime of the last left click on the chevron, to time a double (#77).
     private var lastLeftClickAt: TimeInterval?
+    /// Drawn empty, as narrow as macOS lets an item be (16pt, measured
+    /// 2026-12-13): the button at the right end draws Dimble (#168).
+    private(set) var isDivider = false
+
+    func setDivider(_ on: Bool) {
+        guard on != isDivider else { return }
+        isDivider = on
+        item.length = on ? 0 : NSStatusItem.squareLength
+        appliedImage = nil
+        if on {
+            item.button?.image = nil
+            showUpdateDot(false)
+        } else {
+            applyImage()
+            showUpdateDot(SparkleController.shared.availableVersion != nil)
+        }
+    }
 
     /// Where the chevron is drawn right now, in screen coordinates. AppKit
     /// keeps the button's window on the drawn item (popovers anchor to it),
@@ -77,6 +105,12 @@ final class PelmetStatusItem {
     var windowFrame: NSRect? {
         guard let frame = item.button?.window?.frame, frame.width > 0, frame.height > 0 else { return nil }
         return frame
+    }
+
+    /// Where the item is drawn: its window, except for the button at the
+    /// right end, whose window stays where macOS first laid it out (#168).
+    private var drawnFrame: NSRect? {
+        role == .button ? appState?.rightEndButtonFrame : item.button?.window?.frame
     }
 
     /// The chevron's window; its occlusion is the one sign it went behind
@@ -95,6 +129,7 @@ final class PelmetStatusItem {
 
     func showUpdateDot(_ show: Bool) {
         guard let button = item.button else { return }
+        let show = show && !isDivider
         if show, updateDot == nil {
             let size: CGFloat = 5
             let dot = AccentDotView(frame: NSRect(
@@ -131,7 +166,8 @@ final class PelmetStatusItem {
         // Never return without setting one: this is the only code path that
         // draws the icon, so bailing here leaves an empty square in the bar.
         // The style is only a preference — losing the weak appState is not a
-        // reason to show nothing.
+        // reason to show nothing. A divider draws nothing on purpose.
+        guard !isDivider else { return }
         let style = appState?.settings.statusIconStyle ?? .chevron
         // The same glyph again is a ~5ms swap for nothing on macOS 27, and
         // every settingsChanged asks (a column drag asked per step).
@@ -167,7 +203,7 @@ final class PelmetStatusItem {
         removalObservation = nil
         middleClickMonitors.forEach(NSEvent.removeMonitor)
         middleClickMonitors.removeAll()
-        MenuBarInkBroadcast.shared.stop()
+        if role == .chevron { MenuBarInkBroadcast.shared.stop() }
         NSStatusBar.system.removeStatusItem(item)
     }
 
@@ -205,9 +241,9 @@ final class PelmetStatusItem {
     /// local monitor can keep it from going anywhere else.
     @discardableResult
     private func middleClicked(at point: NSPoint) -> Bool {
-        guard let appState, !removed,
+        guard let appState, !removed, !isDivider,
               let sections = appState.settings.revealTriggers.middleClick.sections,
-              let frame = item.button?.window?.frame, frame.contains(point)
+              let frame = drawnFrame, frame.contains(point)
         else { return false }
         lastLeftClickAt = nil
         let out = sections.isSubset(of: appState.revealedSectionsForExtras)
@@ -230,6 +266,9 @@ final class PelmetStatusItem {
 
     @objc private func clicked() {
         guard let appState else { return }
+        // Drawn empty, it is the bar's own blank between the sections: a
+        // click there does what a click on the bar does, nothing (#168).
+        guard !isDivider else { return PelmetLog.log("statusItem: a click on the empty divider — nothing to do") }
         // currentEvent is nil for synthetic AX presses (VoiceOver etc.) —
         // treat those as a plain left-click toggle instead of bailing.
         let event = NSApp.currentEvent

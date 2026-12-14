@@ -451,6 +451,10 @@ public struct SettingsStore: Codable, Equatable, Sendable {
     public var launchAtLogin: Bool = false
     public var showStatusItem: Bool = true
     public var statusIconStyle: StatusIconStyle = .chevron
+    /// Dimble's icon at the right end of the Visible icons, next to Control
+    /// Center and the clock, as Bartender has it (#168). The chevron stays
+    /// the line between Hidden and Visible, drawn empty.
+    public var statusIconAtRightEnd: Bool = false
     /// Off only as `.off`, set on purpose: a missing, null or unreadable
     /// value takes the default.
     public var hotkey: HotkeySpec? = .default
@@ -650,7 +654,7 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         case showSectionDivider
         case displayTemplate, displayOverrides, displayRevealTargets
         case notifyOnUpdates, barRightClickMenu, betaUpdates
-        case statusIconStyle
+        case statusIconStyle, statusIconAtRightEnd
         case chevronMenu, notificationCenterHotkey
         case showLiveActivities, hiddenLiveActivities, seededLiveActivityDefaults
         case orderEdits
@@ -691,6 +695,7 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         barRightClickMenu = c.field(Bool.self, .barRightClickMenu, defaults.barRightClickMenu)
         showSectionDivider = c.field(Bool.self, .showSectionDivider, defaults.showSectionDivider)
         statusIconStyle = c.field(StatusIconStyle.self, .statusIconStyle, defaults.statusIconStyle)
+        statusIconAtRightEnd = c.field(Bool.self, .statusIconAtRightEnd, defaults.statusIconAtRightEnd)
         chevronMenu = c.field(ChevronMenu.self, .chevronMenu, defaults.chevronMenu).normalized()
         notificationCenterHotkey = c.field(HotkeySpec?.self, .notificationCenterHotkey, defaults.notificationCenterHotkey) ?? defaults.notificationCenterHotkey
         showLiveActivities = c.field(Bool.self, .showLiveActivities, defaults.showLiveActivities)

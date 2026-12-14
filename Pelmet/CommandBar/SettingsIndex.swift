@@ -37,6 +37,8 @@ enum SettingsIndex {
                     ["startup", "login items", "open at login", "boot"]),
             general("showStatusItem", String(localized: "Show Dimble icon in the menu bar"),
                     ["chevron", "icon", "iconless", "hide icon"]),
+            general("statusIconAtRightEnd", String(localized: "Dimble icon at the right end"),
+                    ["position", "right", "bartender", "next to control center", "clock", "move icon"]),
             general("hotkey", String(localized: "Show hidden icons"),
                     ["hotkey", "shortcut", "keyboard shortcut", "toggle", "show hide", "key", "always hidden", "notification center"]),
             general("alwaysHiddenOnlyHotkey", String(localized: "Show Always Hidden only"),

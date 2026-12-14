@@ -47,7 +47,7 @@ enum ItemMenuActions {
     /// Whether Search can alias this icon: every one it lists, which leaves
     /// out Pelmet's separators and chevron.
     static func canAlias(_ id: ItemID) -> Bool {
-        !id.isPelmetSeparator && !id.isPelmetChevron
+        !id.isPelmetSeparator && !id.isPelmetChevron && !id.isPelmetButton
     }
 
     /// Add a Shortcut…: Settings › Search with the icon's row in view.

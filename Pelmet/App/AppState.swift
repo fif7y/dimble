@@ -147,6 +147,13 @@ final class AppState {
     /// One "rehide: deferred" line per armed countdown, not one per re-arm.
     private var rehideDeferLogged = false
     private var statusItem: PelmetStatusItem?
+    /// Dimble's icon at the right end of the Visible icons (#168), nil
+    /// unless the setting asks for it. The chevron is then drawn empty.
+    private var rightEndButton: PelmetStatusItem?
+    /// Every Dimble icon on the bar: the chevron, and the button at the
+    /// right end when there is one. The face, the warning and the update
+    /// dot go to both (a divider draws none of them).
+    private var dimbleIcons: [PelmetStatusItem] { [statusItem, rightEndButton].compactMap { $0 } }
     private var separators: SeparatorManager?
     private(set) var helperHosts: HelperHosts?
     /// Set once the first converge has run: helper registrations before it
@@ -403,11 +410,8 @@ final class AppState {
         SparkleController.shared.openUpdateHub = { [weak self] in self?.openSettings(tab: .about) }
         SparkleController.shared.betaUpdates = { [weak self] in self?.settings.betaUpdates ?? false }
         SparkleController.shared.onStatusChange = { [weak self] status in
-            if case .available = status {
-                self?.statusItem?.showUpdateDot(true)
-            } else {
-                self?.statusItem?.showUpdateDot(false)
-            }
+            let available = if case .available = status { true } else { false }
+            self?.dimbleIcons.forEach { $0.showUpdateDot(available) }
         }
         SparkleController.shared.start()
     }
@@ -427,6 +431,7 @@ final class AppState {
         if settings.showStatusItem {
             statusItem = PelmetStatusItem(appState: self)
         }
+        syncRightEndButton(userAsked: false)
         ConcealGhostOverlay.prewarmDisplay()
         helperHosts = HelperHosts(appState: self)
         separators = SeparatorManager(appState: self)
@@ -1147,6 +1152,7 @@ final class AppState {
         statusItem?.remove()
         statusItem = PelmetStatusItem(appState: self)
         statusItem?.updateSymbol(revealed: isRevealedOrRevealing)
+        statusItem?.setDivider(rightEndButton != nil)
         _ = await coveringAdoption { await engine.openAdoptionWindow(for: PelmetBundle.mainID, expecting: Self.chevronItemID) }
         updateSnapshot(await engine.snapshot())
         let after = await chevronHostingVerdict()
@@ -1885,6 +1891,32 @@ final class AppState {
     /// The chevron's drawn frame, nil with the icon off.
     var chevronWindowFrame: NSRect? { statusItem?.windowFrame }
 
+    /// Where Dimble's icon is drawn, for what hangs from it (the row, the
+    /// panel, Search): the button at the right end when there is one (#168),
+    /// else the chevron. The line between Hidden and Visible stays the
+    /// chevron's (`chevronWindowFrame`).
+    var dimbleIconFrame: NSRect? { rightEndButton == nil ? statusItem?.windowFrame : rightEndButtonFrame }
+
+    /// The right-end button's own window, for the log that compares it
+    /// with where the icon is drawn.
+    var rightEndButtonWindowFrame: NSRect? { rightEndButton?.windowFrame }
+
+    /// Where Dimble's icon at the right end is drawn (#168), in screen
+    /// coordinates, nil without one: where the walk last saw it on the main
+    /// display. Its own window is only the fallback: hung from it, the row
+    /// opened at x=1599 while the icon was drawn at 1599–1637, after Dimble
+    /// had dragged it there from beside the chevron (2026-12-13).
+    var rightEndButtonFrame: NSRect? {
+        guard let rightEndButton else { return nil }
+        guard let snapshot, let primary = NSScreen.screens.first,
+              let walked = snapshot.items.lazy
+                  .filter({ $0.id.bundleID == PelmetBundle.mainID && $0.id.isPelmetButton })
+                  .compactMap(\.frame)
+                  .first(where: { MenuBarGeometry.isInBand($0) && $0.midX > 0 && $0.midX < primary.frame.maxX })
+        else { return rightEndButton.windowFrame }
+        return NSRect(x: walked.minX, y: primary.frame.maxY - walked.maxY, width: walked.width, height: walked.height)
+    }
+
     /// Revealed OR heading there — what the chevron should show.
     private var isRevealedOrRevealing: Bool {
         if liveMirror.hiddenIsOut { return true }
@@ -1914,7 +1946,7 @@ final class AppState {
 
     /// Live mode put Hidden out or back under its covers, with no reveal.
     func chevronFaceChanged() {
-        statusItem?.updateSymbol(revealed: isRevealedOrRevealing)
+        dimbleIcons.forEach { $0.updateSymbol(revealed: isRevealedOrRevealing) }
         MenuBarIconsBroadcast.shared.liveModeShows(liveMirror.hiddenIsOut)
     }
 
@@ -2009,7 +2041,7 @@ final class AppState {
     private func accessibilityChanged(_ granted: Bool) {
         accessibilityGranted = granted
         PelmetLog.log("ax: trusted=\(granted)")
-        statusItem?.updateAccessibilityWarning(granted: granted)
+        dimbleIcons.forEach { $0.updateAccessibilityWarning(granted: granted) }
         guard granted else { return }
         clockRelay?.setEnabled(true)
         bandMonitor?.accessibilityGranted()
@@ -2879,9 +2911,12 @@ final class AppState {
             statusItem?.remove()
             statusItem = nil
         } else {
-            statusItem?.updateSymbol(revealed: isRevealedOrRevealing)
+            dimbleIcons.forEach { $0.updateSymbol(revealed: isRevealedOrRevealing) }
             statusItem?.syncMiddleClick()
         }
+        syncRightEndButton(userAsked: true)
+        rightEndButton?.updateSymbol(revealed: isRevealedOrRevealing)
+        rightEndButton?.syncMiddleClick()
         // Re-registering unregisters first — a per-tick re-register left the
         // shortcut momentarily dead. Only touch it when it actually changed.
         if settings.hotkey != registeredHotkey {
@@ -3473,6 +3508,37 @@ final class AppState {
         ownItemsAwaitingReveal.subtract(due)
         Task {
             for id in due { await placeOwnItemNow(id) }
+        }
+    }
+
+    static let rightEndButtonID = ItemID(rawValue: "status:\(PelmetBundle.mainID)::Pelmet.Button")
+
+    /// Dimble's icon at the right end (#168): the chevron stays the line
+    /// between Hidden and Visible, drawn empty, and a second item draws
+    /// Dimble right of the Visible icons. It is no section's member, so a
+    /// plan puts it after every listed Visible icon and before Control
+    /// Center and the clock (`MovePlan.desired`). macOS lays a new item out
+    /// at the bar's far left (probed 2026-11-20), so it goes through the
+    /// Apply door like an extra the user turns on. At launch it asks the
+    /// same pass, which finds it in its slot.
+    private func syncRightEndButton(userAsked: Bool) {
+        let wanted = statusItem != nil && settings.statusIconAtRightEnd
+        statusItem?.setDivider(wanted)
+        if wanted, rightEndButton == nil {
+            rightEndButton = PelmetStatusItem(appState: self, role: .button)
+            rightEndButton?.updateSymbol(revealed: isRevealedOrRevealing)
+            PelmetLog.log("status: Dimble's icon at the right end\(userAsked ? "" : " (launch)")")
+            if userAsked, engineStarted { ownItemsAddedByUser.insert(Self.rightEndButtonID) }
+            placeOwnItemSoon(Self.rightEndButtonID)
+        } else if !wanted, let button = rightEndButton {
+            button.remove()
+            rightEndButton = nil
+            // Nothing of its placement outlives it: switched on again, the
+            // new button starts its tries from the first.
+            cancelOwnItemPlacement(Self.rightEndButtonID)
+            ownItemMisses.removeValue(forKey: Self.rightEndButtonID)
+            ownItemsRetried.remove(Self.rightEndButtonID)
+            PelmetLog.log("status: Dimble's icon back between hidden and visible")
         }
     }
 
@@ -4481,7 +4547,7 @@ final class AppState {
         // unacknowledged click.
         defer {
             refreshSectionDivider()
-            statusItem?.updateSymbol(revealed: isRevealedOrRevealing)
+            dimbleIcons.forEach { $0.updateSymbol(revealed: isRevealedOrRevealing) }
             releaseOrphanedItemsInBar()
         }
         // The bar is about to move: bare bar the right-click tap was holding

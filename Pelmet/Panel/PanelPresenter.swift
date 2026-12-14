@@ -816,6 +816,12 @@ final class PanelPresenter: RevealPresenter {
         var right = target.frame.maxX - margin
         if let chevron = drawnChevron() {
             right = min(right, target.frame.maxX - (chevron.screen.frame.maxX - chevron.frame.maxX) + Self.pastChevron)
+            // Once an open: what it hangs from, and where the walk last saw
+            // Dimble's icon at the right end, if there is one (#168).
+            if placedGeneration != generation {
+                PelmetLog.log("panel: hangs from Dimble's icon at x=\(Int(chevron.frame.minX))–\(Int(chevron.frame.maxX))"
+                    + (appState?.rightEndButtonWindowFrame.map { ", its window at x=\(Int($0.minX))–\(Int($0.maxX))" } ?? ""))
+            }
         }
         let width = min(size.width, target.frame.width - 2 * margin)
         // The click is spent here, once: centred on the width the panel
@@ -897,7 +903,8 @@ final class PanelPresenter: RevealPresenter {
     /// the «, and the panel opens under the « (#81). The band is the bar's
     /// own height (`GlassPanel.barBand`), 30pt on an external display.
     private func drawnChevron() -> (frame: NSRect, screen: NSScreen)? {
-        guard let frame = appState?.chevronWindowFrame else { return nil }
+        // Dimble's icon at the right end hangs the panel instead (#168).
+        guard let frame = appState?.dimbleIconFrame else { return nil }
         let mid = NSPoint(x: frame.midX, y: frame.midY)
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mid, $0.frame, false) }) else { return nil }
         return Self.barBand(of: screen).intersects(frame) ? (frame, screen) : nil
@@ -912,7 +919,7 @@ final class PanelPresenter: RevealPresenter {
         guard appState?.settings.showStatusItem == true else { return false }
         let screen = openScreen.flatMap { id in NSScreen.screens.first { $0.directDisplayID == id } } ?? NSScreen.underPointer
         if let screen, LiveMirror.barOutOfSight(on: screen) { return true }
-        return appState?.chevronWindowFrame != nil && drawnChevron() == nil
+        return appState?.dimbleIconFrame != nil && drawnChevron() == nil
     }
 
     /// The menu bar across `screen`.

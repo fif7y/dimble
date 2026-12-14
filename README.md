@@ -202,8 +202,9 @@ shortcuts run "Menu Bar Layout" --output-path layout.json --output-type public.p
 - **Signed updates.** Sparkle with EdDSA signatures, checked against a
   signed appcast.
 - **Your icon, or none.** Nine menu bar icon styles (two chevrons, arrow,
-  eye, dots, grid, panel, two dots), or turn the icon off entirely and reach
-  Settings by shortcut or right-click.
+  eye, dots, grid, panel, two dots), between your hidden and visible icons or
+  at the right end next to Control Center. Or turn the icon off entirely and
+  reach Settings by shortcut or right-click.
 - **Tighter icons.** One slider for the gap macOS leaves between menu bar
   icons, down to 1 point. Dimble relaunches itself and the system icons so the
   clock and Control Center follow at once, other apps pick it up the next time

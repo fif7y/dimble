@@ -386,8 +386,9 @@ final class CommandBarController {
     /// displays (their bars lay out the same way).
     private func anchorRight(on screen: NSScreen, appState: AppState) -> CGFloat {
         var right = screen.frame.maxX - GlassPanel.edgeMargin
+        // Dimble's icon at the right end anchors it instead (#168).
         if appState.settings.showStatusItem, let snapshot = appState.snapshot,
-           let frame = appState.pelmetChevronItem(in: snapshot)?.frame,
+           let frame = appState.rightEndButtonFrame ?? appState.pelmetChevronItem(in: snapshot)?.frame,
            let primary = NSScreen.screens.first {
             let distance = primary.frame.maxX - frame.maxX
             if distance >= 0, distance < screen.frame.width / 2 {

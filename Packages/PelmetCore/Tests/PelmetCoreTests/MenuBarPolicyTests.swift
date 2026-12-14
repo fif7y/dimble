@@ -72,6 +72,8 @@ struct MenuBarPolicyTests {
         #expect(MenuBarPolicy.isPelmetExtraID(.status(bundle: PelmetBundle.fallbackID, title: "Pelmet.Extra.media")))
         #expect(MenuBarPolicy.isPelmetExtraID(.status(bundle: PelmetBundle.fallbackID, title: "Pelmet.Separator.X")))
         #expect(!MenuBarPolicy.isPelmetExtraID(.status(bundle: PelmetBundle.fallbackID, title: "Pelmet.StatusItem")))
+        // Dimble's icon at the right end is no extra either: no spec, no tile (#168).
+        #expect(!MenuBarPolicy.isPelmetExtraID(.status(bundle: PelmetBundle.fallbackID, title: "Pelmet.Button")))
         #expect(!MenuBarPolicy.isPelmetExtraID(.status(bundle: "com.example.App", title: "Item-0")))
     }
 

@@ -441,3 +441,54 @@ import Testing
         #expect(edits.touches(camera))
     }
 }
+
+/// Dimble's icon at the right end (#168): no section's member, it lands
+/// after the listed Visible icons and before Control Center and the clock.
+@Suite struct RightEndButtonPlanTests {
+    let chevron = ItemID(rawValue: "status:app.fif7y.Pelmet::Pelmet.StatusItem")
+    let a = ItemID.bundleKey("com.a"), v1 = ItemID.bundleKey("com.v1"), v2 = ItemID.bundleKey("com.v2")
+    var roster: Roster { Roster(members: [a: .hidden]) }
+
+    let button = ItemID(rawValue: "status:app.fif7y.Pelmet::Pelmet.Button")
+    let cc = ItemID.status(bundle: "com.apple.MenuBarAgent", title: "com.apple.menuextra.controlcenter")
+    let clock = ItemID.status(bundle: "com.apple.MenuBarAgent", title: "com.apple.menuextra.clock")
+
+    var rightEndRoster: Roster {
+        var members = roster.members
+        for id in [v1, v2, cc, clock] { members[id] = .visible }
+        return Roster(members: members)
+    }
+
+    @Test func theRightEndButtonIsNoSectionsMemberButLandsAfterTheVisibleIcons() {
+        #expect(button.isPelmetButton && !button.isPelmetChevron)
+        #expect(rightEndRoster.section(of: button) == .visible)
+        // Born at the bar's far left, as macOS lays out a new item: one move,
+        // after the last listed Visible icon and before Control Center.
+        let plan = MovePlan.compute(
+            bar: [button, a, chevron, v1, v2, cc, clock],
+            edits: OrderEdits(order: [.visible: [v1, v2, cc, clock]]),
+            roster: rightEndRoster, chevron: chevron, pinned: [cc, clock]
+        )
+        #expect(plan.moves == [Move(item: button, after: v2, before: cc)])
+    }
+
+    @Test func theRightEndButtonInItsSlotPlansNothing() {
+        let plan = MovePlan.compute(
+            bar: [a, chevron, v1, v2, button, cc, clock],
+            edits: OrderEdits(order: [.visible: [v1, v2, cc, clock]]),
+            roster: rightEndRoster, chevron: chevron, pinned: [cc, clock]
+        )
+        #expect(plan.moves.isEmpty)
+    }
+
+    @Test func aVisibleIconLandsLeftOfTheRightEndButton() {
+        // v2 drawn last in Visible, sitting left of the «: it goes after v1
+        // and before Dimble's icon, never between it and Control Center.
+        let plan = MovePlan.compute(
+            bar: [v2, a, chevron, v1, button, cc, clock],
+            edits: OrderEdits(order: [.visible: [v1, v2, cc, clock]]),
+            roster: rightEndRoster, chevron: chevron, pinned: [cc, clock]
+        )
+        #expect(plan.moves == [Move(item: v2, after: v1, before: button)])
+    }
+}

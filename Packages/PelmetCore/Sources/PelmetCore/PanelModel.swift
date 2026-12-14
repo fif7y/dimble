@@ -197,9 +197,10 @@ public struct PanelModel: Equatable, Sendable {
 
     // MARK: - Helpers
 
-    /// Items that get a tile: not the chevron, which is Pelmet's own anchor.
+    /// Items that get a tile: not the chevron, which is Pelmet's own anchor,
+    /// nor Dimble's icon at the right end (#168).
     private static func isTile(_ key: ItemID) -> Bool {
-        !key.isPelmetChevron
+        !key.isPelmetChevron && !key.isPelmetButton
     }
 
     private static func unique<T: Hashable>(_ list: [T]) -> [T] {
