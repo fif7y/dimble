@@ -1104,6 +1104,18 @@ private struct PelmetItemsStrip: View {
         )
     }
 
+    /// What a click on Media's Play does (#184).
+    private var clickOpensNowPlayingBinding: Binding<Bool> {
+        Binding(
+            get: { appState.settings.extraItems.first { $0.kind == .mediaControls }?.clickOpensNowPlaying == true },
+            set: { opens in
+                guard let index = appState.settings.extraItems.firstIndex(where: { $0.kind == .mediaControls }) else { return }
+                appState.settings.extraItems[index].clickOpensNowPlaying = opens ? true : nil
+                appState.settingsChanged()
+            }
+        )
+    }
+
     /// Media's "While playing" or "Always shows" (the timer's "While a timer
     /// runs"): an indicator like the camera's, so it lives on its own row,
     /// not in Show when it matters.
@@ -1179,7 +1191,8 @@ private struct PelmetItemsStrip: View {
                     isOn: hasKind(.mediaControls),
                     style: styleBinding(.mediaControls),
                     rule: ruleBinding(.mediaControls),
-                    idlePlay: idlePlayBinding
+                    idlePlay: idlePlayBinding,
+                    clickOpensNowPlaying: clickOpensNowPlayingBinding
                 ) { toggleKind(.mediaControls, on: $0) }
                 PelmetItemRow(
                     symbol: "video.fill", title: "Camera & mic indicator",
@@ -1352,11 +1365,25 @@ private struct PelmetItemRow: View {
     /// Media controls: what Play does with nothing to play, under the
     /// caption once the item is on.
     var idlePlay: Binding<String?>? = nil
+    /// Media controls: a click plays or pauses, or opens Now Playing (#184).
+    var clickOpensNowPlaying: Binding<Bool>? = nil
     let onToggle: (Bool) -> Void
 
     var body: some View {
         ItemRowShell(symbol: symbol, image: image, title: title) {
             Text(caption)
+            if isOn, let clickOpensNowPlaying {
+                HStack(spacing: 4) {
+                    Text("Click:")
+                    PelmetMenuPicker(
+                        selection: clickOpensNowPlaying,
+                        options: [(false, "Play or pause"), (true, "Open Now Playing")],
+                        borderless: true,
+                        accent: true
+                    )
+                    .fixedSize()
+                }
+            }
             if isOn, let idlePlay {
                 IdlePlayPicker(selection: idlePlay)
             }

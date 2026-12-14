@@ -344,6 +344,9 @@ public struct ExtraItemSpec: Codable, Equatable, Identifiable, Sendable {
     /// id of the app to open instead. A string, not an enum, for the same
     /// reason as `onlyWhileActive`.
     public var idlePlayApp: String?
+    /// Media controls: a click opens Apple's Now Playing panel, and Play or
+    /// Pause moves to the right-click menu (#184). Nil reads as false.
+    public var clickOpensNowPlaying: Bool?
 
     public init(
         id: UUID = UUID(),

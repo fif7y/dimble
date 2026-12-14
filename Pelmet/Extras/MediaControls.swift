@@ -1527,27 +1527,28 @@ final class ExtrasManager {
     private func perform(_ spec: ExtraItemSpec, on statusItem: (key: UUID, value: NSStatusItem), rightClick: Bool) {
         switch spec.kind {
         case .mediaControls:
+            // A click plays or pauses, or opens Now Playing (#184); the
+            // right-click menu offers the other one first.
+            let clickOpens = spec.clickOpensNowPlaying == true
             if rightClick {
                 let menu = NSMenu()
-                let nowPlaying = NSMenuItem(title: String(localized: "Now Playing"), action: #selector(showNowPlaying(_:)), keyEquivalent: "")
-                // The display it opens on: the item's, or the pointer's when
-                // the menu pops there (the item is off the bar).
-                let onBar = lastVisible[statusItem.key] == true
-                let anchor = onBar ? statusItem.value.button.map(Self.barPoint(of:)) : CGEvent(source: nil)?.location
-                nowPlaying.representedObject = anchor.map { NSValue(point: $0) }
+                let first: NSMenuItem
+                if clickOpens {
+                    first = NSMenuItem(title: mediaPlaying ? String(localized: "Pause") : String(localized: "Play"), action: #selector(playPauseFromMenu(_:)), keyEquivalent: "")
+                    first.representedObject = statusItem.key
+                } else {
+                    first = NSMenuItem(title: String(localized: "Now Playing"), action: #selector(showNowPlaying(_:)), keyEquivalent: "")
+                    first.representedObject = nowPlayingAnchor(statusItem).map { NSValue(point: $0) }
+                }
                 let previous = NSMenuItem(title: String(localized: "Previous Track"), action: #selector(previousTrack), keyEquivalent: "")
                 let next = NSMenuItem(title: String(localized: "Next Track"), action: #selector(nextTrack), keyEquivalent: "")
-                for menuItem in [nowPlaying, previous, next] { menuItem.target = self }
-                menu.items = [nowPlaying, .separator(), previous, next]
+                for menuItem in [first, previous, next] { menuItem.target = self }
+                menu.items = [first, .separator(), previous, next]
                 popUp(menu, on: statusItem.value)
+            } else if clickOpens {
+                openNowPlaying(near: nowPlayingAnchor(statusItem))
             } else {
-                // Not only when the glyph says nothing plays: any audio (a
-                // call, a game) shows as playing, and Play still finds no app.
-                if let instead = spec.idlePlayApp { stopMusicFallback(opening: instead) }
-                MediaKey.playPause.send()
-                mediaPlaying.toggle()
-                updateMediaSymbol(statusItem.value, spec: spec)
-                if mediaPlaying { checkPlayWasAnswered(statusItem.value, spec: spec) }
+                playPause(spec, on: statusItem.value)
             }
         case .cameraMicIndicator:
             // Apple's own pill (video effects, mic mode, Stop Sharing), which
@@ -1714,10 +1715,37 @@ final class ExtrasManager {
     /// MenuBarAgent's AX bar 2026-12-14, description "Now Playing").
     nonisolated static let nowPlayingPillIdentifier = AudioVideoPill.liveActivityPillPrefix + "com.apple.MediaRemoteUIService"
 
+    private func playPause(_ spec: ExtraItemSpec, on item: NSStatusItem) {
+        // Not only when the glyph says nothing plays: any audio (a call, a
+        // game) shows as playing, and Play still finds no app.
+        if let instead = spec.idlePlayApp { stopMusicFallback(opening: instead) }
+        MediaKey.playPause.send()
+        mediaPlaying.toggle()
+        updateMediaSymbol(item, spec: spec)
+        if mediaPlaying { checkPlayWasAnswered(item, spec: spec) }
+    }
+
+    /// Play or Pause in the right-click menu, while a click opens Now Playing.
+    @objc private func playPauseFromMenu(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? UUID, let item = items[key], let spec = specs[key] else { return }
+        playPause(spec, on: item)
+    }
+
     /// Apple's Now Playing panel: artwork, progress and its controls (#184).
     /// With no app holding Now Playing, macOS has no icon to press.
     @objc private func showNowPlaying(_ sender: NSMenuItem) {
-        guard let appState, let point = (sender.representedObject as? NSValue)?.pointValue else { return }
+        openNowPlaying(near: (sender.representedObject as? NSValue)?.pointValue)
+    }
+
+    /// The display Now Playing opens on: the item's, or the pointer's when
+    /// the item is off the bar (a menu popped at the pointer, a shortcut).
+    private func nowPlayingAnchor(_ statusItem: (key: UUID, value: NSStatusItem)) -> CGPoint? {
+        let onBar = lastVisible[statusItem.key] == true
+        return onBar ? statusItem.value.button.map(Self.barPoint(of:)) : CGEvent(source: nil)?.location
+    }
+
+    private func openNowPlaying(near point: CGPoint?) {
+        guard let appState, let point else { return }
         Task { @MainActor in
             let identifiers = [Self.nowPlayingPillIdentifier, Self.nowPlayingIdentifier]
             if !(await appState.openAudioVideoPill(near: point, identifiers: identifiers, wait: AppTiming.nowPlayingPillWait)) {

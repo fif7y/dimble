@@ -601,6 +601,7 @@ T = {
     "Start": dict(de="Starten", fr="Démarrer", es="Iniciar", it="Avvia", pt="Iniciar", ja="開始", zh="开始", ko="시작", ru="Начать", nl="Start"),
     "Cancel": dict(de="Abbrechen", fr="Annuler", es="Cancelar", it="Annulla", pt="Cancelar", ja="キャンセル", zh="取消", ko="취소", ru="Отменить", nl="Annuleer"),
     "%@ left": dict(de="Noch %@", fr="%@ restantes", es="Quedan %@", it="Mancano %@", pt="Faltam %@", ja="残り %@", zh="剩余 %@", ko="%@ 남음", ru="Осталось %@", nl="Nog %@"),
+    "Play": dict(de="Wiedergabe", fr="Lire", es="Reproducir", it="Riproduci", pt="Reproduzir", ja="再生", zh="播放", ko="재생", ru="Воспроизвести", nl="Afspelen"),
     "Pause": dict(de="Pause", fr="Pause", es="Pausar", it="Pausa", pt="Pausar", ja="一時停止", zh="暂停", ko="일시 정지", ru="Пауза", nl="Pauzeer"),
     "Resume": dict(de="Weiter", fr="Reprendre", es="Reanudar", it="Riprendi", pt="Retomar", ja="再開", zh="继续", ko="재개", ru="Возобновить", nl="Hervat"),
     "Add a minute": dict(de="Eine Minute hinzufügen", fr="Ajouter une minute", es="Añadir un minuto", it="Aggiungi un minuto", pt="Adicionar um minuto", ja="1分追加", zh="加一分钟", ko="1분 추가", ru="Добавить минуту", nl="Voeg een minuut toe"),
@@ -994,6 +995,9 @@ T = {
     "Some settings stayed as they were.": dict(de="Einige Einstellungen sind geblieben, wie sie waren.", fr="Certains réglages n’ont pas changé.", es="Algunos ajustes se han quedado como estaban.", it="Alcune impostazioni sono rimaste com’erano.", pt="Alguns ajustes ficaram como estavam.", ja="一部の設定は変わっていません。", zh="部分设置保持原样。", ko="일부 설정은 그대로 남았습니다.", ru="Некоторые настройки остались прежними.", nl="Sommige instellingen zijn gebleven zoals ze waren."),
     "Dimble couldn't use these from the file: %@": dict(de="Dimble konnte diese aus der Datei nicht verwenden: %@", fr="Dimble n’a pas pu utiliser ceux-ci du fichier : %@", es="Dimble no ha podido usar estos del archivo: %@", it="Dimble non ha potuto usare questi dal file: %@", pt="O Dimble não pôde usar estes do arquivo: %@", ja="Dimbleがファイルから使えなかった設定：%@", zh="Dimble 无法使用文件中的这些设置：%@", ko="Dimble이 파일에서 쓰지 못한 설정: %@", ru="Dimble не смог применить из файла: %@", nl="Dimble kon deze uit het bestand niet gebruiken: %@"),
     "Now Playing": dict(de="Jetzt läuft", fr="À l’écoute", es="Ahora suena", it="In riproduzione", pt="Tocando", ja="再生中", zh="正在播放", ko="지금 재생 중", ru="Исполняется", nl="Nu aan het afspelen"),
+    "Click:": dict(de="Klick:", fr="Clic :", es="Clic:", it="Clic:", pt="Clique:", ja="クリック：", zh="点按：", ko="클릭:", ru="Нажатие:", nl="Klik:"),
+    "Play or pause": dict(de="Wiedergabe oder Pause", fr="Lire ou mettre en pause", es="Reproducir o pausar", it="Riproduci o metti in pausa", pt="Reproduzir ou pausar", ja="再生または一時停止", zh="播放或暂停", ko="재생 또는 일시 정지", ru="Воспроизвести или пауза", nl="Afspelen of pauzeren"),
+    "Open Now Playing": dict(de="„Jetzt läuft“ öffnen", fr="Ouvrir À l’écoute", es="Abrir Ahora suena", it="Apri In riproduzione", pt="Abrir Tocando", ja="“再生中”を開く", zh="打开“正在播放”", ko="지금 재생 중 열기", ru="Открыть «Исполняется»", nl="Open Nu aan het afspelen"),
     "With nothing playing:": dict(de="Wenn nichts läuft:", fr="Si rien n’est en lecture :", es="Si no suena nada:", it="Se non è in riproduzione nulla:", pt="Sem nada tocando:", ja="何も再生していないとき：", zh="没有播放内容时：", ko="재생 중인 것이 없을 때:", ru="Если ничего не играет:", nl="Als er niets speelt:"),
     "Do nothing": dict(de="Nichts tun", fr="Ne rien faire", es="No hacer nada", it="Non fare nulla", pt="Não fazer nada", ja="何もしない", zh="不执行任何操作", ko="아무것도 안 함", ru="Ничего не делать", nl="Niets doen"),
 }
