@@ -291,6 +291,7 @@ final class PanelPresenter: RevealPresenter {
             selected = nil
             opens += 1
             if let appState { loadCorpus(appState) }
+            watchRightClicks()
         }
         if RevealRouting.centersPanelOnClick(reason, enabled: appState?.settings.panel.centersOnClick == true, isOpen: wasOpen) {
             clickAnchor = NSEvent.mouseLocation
@@ -2007,20 +2008,61 @@ final class PanelPresenter: RevealPresenter {
 
     // MARK: - Right-click
 
-    /// The mock's tile menu: the presses, the moves between sections, the
-    /// app. The command bar's ⌘K list has the same rows.
+    /// A right-click or Control-click on an icon opens the app's own
+    /// right-click menu, as it does on the bar (#193); ⌥ keeps Dimble's menu
+    /// (`menu(for:)`, SwiftUI's context menu), which a launcher, the fold
+    /// and the panel's background always get. Local: only the panel's own
+    /// window, before SwiftUI sees the press.
+    private var rightClickMonitor: Any?
+
+    private func watchRightClicks() {
+        guard rightClickMonitor == nil else { return }
+        rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard event.type == .rightMouseDown || flags.contains(.control), !flags.contains(.option) else { return event }
+            let number = event.windowNumber, location = event.locationInWindow
+            let taken = MainActor.assumeIsolated { () -> Bool in
+                guard let self, self.isOpen, let window = self.window, window.windowNumber == number,
+                      case .item(let key)? = self.tile(at: window.convertPoint(toScreen: location))
+                else { return false }
+                self.openAppMenu(key)
+                return true
+            }
+            return taken ? nil : event
+        }
+    }
+
+    private func openAppMenu(_ key: ItemID) {
+        PelmetLog.log("panel: right-click \(key.rawValue) — the app's menu")
+        let display = openScreen
+        appState?.concealNow()
+        appState?.openItemMenu(key, button: .secondary, display: display)
+    }
+
+    /// The tile under `point` (screen points), as the panel last drew it.
+    private func tile(at point: CGPoint) -> PanelTile? {
+        guard let content = lastContent else { return nil }
+        // The row is one grid, laid out from its first block.
+        let blocks = content.layout == .panel ? content.blocks.filter { !$0.isFolded } : Array(content.blocks.prefix(1))
+        for block in blocks {
+            guard let grid = screenFrame(of: .grid(block.kind)) else { continue }
+            for placement in block.grid.rows.joined() {
+                let cell = placement.frame
+                let rect = CGRect(x: grid.minX + cell.minX, y: grid.maxY - cell.maxY, width: cell.width, height: cell.height)
+                if rect.contains(point) { return placement.tile }
+            }
+        }
+        return nil
+    }
+
+    /// Dimble's tile menu, ⌥-right-click: the presses, the moves between
+    /// sections, the app. The command bar's ⌘K list has the same rows.
     func menu(for tile: PanelTile) -> [PanelMenuRow] {
         guard let appState else { return [] }
         switch tile {
         case .item(let key):
             var rows: [PanelMenuRow] = [
                 .action(ItemMenuActions.openMenuTitle) { [weak self] in self?.press(tile) },
-                .action(String(localized: "Open Right-Click Menu")) { [weak self, weak appState] in
-                    PelmetLog.log("panel: right-click \(key.rawValue)")
-                    let display = self?.openScreen
-                    appState?.concealNow()
-                    appState?.openItemMenu(key, button: .secondary, display: display)
-                },
                 .action(ItemMenuActions.showInBarTitle) { [weak appState] in
                     guard let appState else { return }
                     ItemMenuActions.showInBar(key, appState: appState, source: "panel")
