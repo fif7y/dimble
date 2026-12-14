@@ -835,7 +835,7 @@ struct SettingToggleRow: View {
     }
 }
 
-/// Nine glyphs for the menu bar icon, drawn at bar size. Picking one repaints
+/// Ten glyphs for the menu bar icon, drawn at bar size. Picking one repaints
 /// the live status item through settingsChanged().
 struct StatusIconPicker: View {
     @Binding var selection: StatusIconStyle
@@ -844,9 +844,7 @@ struct StatusIconPicker: View {
         HStack(spacing: 2) {
             ForEach(StatusIconStyle.allCases) { style in
                 StatusIconTile(
-                    glyph: style == .wideChevron
-                        ? Image(nsImage: WideChevron.image(revealed: false)).renderingMode(.template)
-                        : Image(systemName: style.symbol(revealed: false)),
+                    glyph: { hovered in style.tileGlyph(hovered: hovered) },
                     size: style.symbolPointSize ?? 13,
                     name: style.name,
                     selected: selection == style
@@ -865,6 +863,7 @@ extension StatusIconStyle {
     /// What the tile's tooltip calls the glyph.
     fileprivate var name: LocalizedStringKey {
         switch self {
+        case .logo: "Logo"
         case .chevron: "Chevron"
         case .wideChevron: "Wide Chevron"
         case .arrow: "Arrow"
@@ -876,10 +875,43 @@ extension StatusIconStyle {
         case .smallDot: "Small Dot"
         }
     }
+
+    /// The face a hidden bar shows. The logo's dots come out while the
+    /// pointer is on its tile, on the bar's own motion (#207).
+    @ViewBuilder
+    fileprivate func tileGlyph(hovered: Bool) -> some View {
+        switch self {
+        case .logo: LogoTileGlyph(out: hovered)
+        case .wideChevron: Image(nsImage: WideChevron.image(revealed: false)).renderingMode(.template)
+        default: Image(systemName: symbol(revealed: false))
+        }
+    }
 }
 
-private struct StatusIconTile: View {
-    let glyph: Image
+/// The logo's tile glyph, moved by the bar's own `LogoAnimator` so the
+/// preview is the motion the bar will show. Both dots: the full reveal.
+private struct LogoTileGlyph: View {
+    let out: Bool
+    @State private var image = LogoGlyph.image(near: 0, far: 0)
+    @State private var animator: LogoAnimator?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(nsImage: image)
+            .renderingMode(.template)
+            .onChange(of: out) { _, out in
+                let animator = animator ?? LogoAnimator { near, far in
+                    image = LogoGlyph.image(near: near, far: far)
+                }
+                self.animator = animator
+                animator.move(near: out ? 1 : 0, far: out ? 1 : 0, animated: !reduceMotion)
+            }
+            .onDisappear { animator?.stop() }
+    }
+}
+
+private struct StatusIconTile<Glyph: View>: View {
+    let glyph: (_ hovered: Bool) -> Glyph
     let size: Double
     let name: LocalizedStringKey
     let selected: Bool
@@ -888,7 +920,7 @@ private struct StatusIconTile: View {
 
     var body: some View {
         Button(action: action) {
-            glyph
+            glyph(hovered)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(selected ? PelmetAccent.accent : .secondary)
                 .frame(width: 30, height: 24)

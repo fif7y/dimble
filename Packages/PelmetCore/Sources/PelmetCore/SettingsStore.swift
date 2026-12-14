@@ -404,15 +404,20 @@ public struct ExtraItemSpec: Codable, Equatable, Identifiable, Sendable {
 /// Glyph for Pelmet's own menu bar icon. Each style has a concealed and a
 /// revealed face so the icon keeps pointing at what a click will do.
 public enum StatusIconStyle: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Dimble's logo, whose dots come out with the hidden icons (#207). It
+    /// leads the picker; the chevron stays the default. A build from before
+    /// it reads the chevron here and keeps every other setting (`field`).
+    case logo
     case chevron, wideChevron, arrow, eye, dots, grid, panel, dot, smallDot
 
     public var id: String { rawValue }
 
-    /// SF Symbol name for the current bar state. The wide chevron is no
-    /// symbol: the app draws it in the site's proportions (#101), and this
-    /// is the nearest symbol for anything that only takes a name.
+    /// SF Symbol name for the current bar state. The wide chevron and the
+    /// logo are no symbols: the app draws them (#101, #207), and this is
+    /// the nearest symbol for anything that only takes a name.
     public func symbol(revealed: Bool) -> String {
         switch self {
+        case .logo: "d.circle.fill"
         case .chevron: revealed ? "chevron.compact.right" : "chevron.compact.left"
         case .wideChevron: revealed ? "chevron.right" : "chevron.left"
         case .arrow: revealed ? "arrow.right" : "arrow.left"

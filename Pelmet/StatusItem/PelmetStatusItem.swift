@@ -66,6 +66,10 @@ final class PelmetStatusItem {
             if role == .chevron { MenuBarInkBroadcast.shared.track(button) }
         }
         warning = !appState.accessibilityGranted
+        // Born on the face the bar is in: a re-hosted chevron or a new
+        // right-end button made while icons are out draws its face at once,
+        // instead of the logo's dots sliding out from a face never shown.
+        revealedFace = !appState.sectionsShown.isEmpty
         applyImage()
         syncMiddleClick()
         showUpdateDot(SparkleController.shared.availableVersion != nil)
@@ -88,6 +92,8 @@ final class PelmetStatusItem {
         isDivider = on
         item.length = on ? 0 : NSStatusItem.squareLength
         appliedImage = nil
+        logoInk = nil
+        logoAnimator.stop()
         if on {
             item.button?.image = nil
             showUpdateDot(false)
@@ -169,11 +175,26 @@ final class PelmetStatusItem {
         // reason to show nothing. A divider draws nothing on purpose.
         guard !isDivider else { return }
         let style = appState?.settings.statusIconStyle ?? .chevron
+        let logo = style == .logo ? logoFace : nil
         // The same glyph again is a ~5ms swap for nothing on macOS 27, and
         // every settingsChanged asks (a column drag asked per step).
-        let key = "\(style.rawValue) \(revealedFace) \(warning)"
+        let key = "\(style.rawValue) \(revealedFace) \(warning)" + (logo.map { " \($0.near) \($0.far)" } ?? "")
         guard key != appliedImage || item.button?.image == nil else { return }
         appliedImage = key
+        if let logo {
+            // The dots move from the face on screen; a new style or a new ink
+            // starts at the face instead. Not held while the window reads
+            // occluded, as `ExtraAnimator` is: a whole move is ~15 swaps.
+            let animated = logoInk == warning && item.button?.image != nil
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let covered = drawnFrame.map { ConcealGhostOverlay.cover(over: $0) } ?? false
+            PelmetLog.log("status: logo dots → \(Int(logo.near))\(Int(logo.far))\(animated ? "" : " (snap)")\(covered ? ", under a cover" : "")")
+            logoInk = warning
+            logoAnimator.move(near: logo.near, far: logo.far, animated: animated)
+            return
+        }
+        logoInk = nil
+        logoAnimator.stop()
         if style == .wideChevron {
             item.button?.image = WideChevron.image(revealed: revealedFace, warning: warning)
             return
@@ -196,10 +217,32 @@ final class PelmetStatusItem {
         item.button?.image = tinted ?? glyph
     }
 
+    /// The logo style (#207): the ghost dots tuck into the solid one while
+    /// icons are hidden, the near one comes out with Hidden and the far one
+    /// with Always Hidden. 1 is out, 0 tucked.
+    private var logoFace: (near: CGFloat, far: CGFloat) {
+        guard revealedFace else { return (0, 0) }
+        return appState?.sectionsShown.contains(.alwaysHidden) == true ? (1, 1) : (1, 0)
+    }
+
+    /// The warning state the logo's frames are drawn in, nil while another
+    /// style (or nothing) is drawn: a move animates only within one ink.
+    private var logoInk: Bool?
+    private lazy var logoAnimator: LogoAnimator = {
+        let animator = LogoAnimator { [weak self] near, far in
+            guard let self, !self.isDivider, let button = self.item.button else { return }
+            let image = LogoGlyph.image(near: near, far: far, warning: self.warning)
+            if button.image !== image { button.image = image }
+        }
+        animator.hold = { [weak self] in self?.drawnFrame.map { ConcealGhostOverlay.cover(over: $0) } ?? false }
+        return animator
+    }()
+
     /// Call before releasing (deinit can't touch main-actor AppKit state under
     /// strict concurrency).
     func remove() {
         removed = true
+        logoAnimator.stop()
         removalObservation = nil
         middleClickMonitors.forEach(NSEvent.removeMonitor)
         middleClickMonitors.removeAll()

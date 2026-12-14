@@ -128,6 +128,23 @@ struct SettingsStoreTests {
         #expect(back.showSectionDivider)
     }
 
+    // The logo style (#207) survives a save; a style this build doesn't
+    // know, which is what a build from before the logo reads, falls back to
+    // the chevron and leaves every other setting alone.
+    @Test func statusIconStyleRoundTripsAndAnUnknownOneKeepsTheRest() throws {
+        #expect(SettingsStore().statusIconStyle == .chevron)
+        var settings = SettingsStore()
+        settings.statusIconStyle = .logo
+        let back = try JSONDecoder().decode(SettingsStore.self, from: JSONEncoder().encode(settings))
+        #expect(back.statusIconStyle == .logo)
+        let newer = try JSONDecoder().decode(SettingsStore.self, from: Data(
+            #"{"statusIconStyle":"fromALaterBuild","rehideDelay":3,"showStatusItem":false}"#.utf8
+        ))
+        #expect(newer.statusIconStyle == .chevron)
+        #expect(newer.rehideDelay == 3)
+        #expect(!newer.showStatusItem)
+    }
+
     // Turned off on purpose (#79) survives a save; only a missing, null or
     // unreadable value falls back to the default.
     @Test func turnedOffHotkeyRoundTrips() throws {

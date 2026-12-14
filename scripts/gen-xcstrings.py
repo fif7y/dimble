@@ -746,6 +746,7 @@ T = {
     "Wide Chevron": dict(de="Breites Chevron", fr="Chevron large", es="Chevrón ancho", it="Chevron largo", pt="Chevron largo", ja="幅広シェブロン", zh="宽尖角符号", ko="넓은 쉐브론", ru="Широкий шеврон", nl="Brede chevron"),
     "Arrow": dict(de="Pfeil", fr="Flèche", es="Flecha", it="Freccia", pt="Seta", ja="矢印", zh="箭头", ko="화살표", ru="Стрелка", nl="Pijl"),
     "Eye": dict(de="Auge", fr="Œil", es="Ojo", it="Occhio", pt="Olho", ja="目", zh="眼睛", ko="눈", ru="Глаз", nl="Oog"),
+    "Logo": dict(de="Logo", fr="Logo", es="Logotipo", it="Logo", pt="Logotipo", ja="ロゴ", zh="标志", ko="로고", ru="Логотип", nl="Logo"),
     "Dots": dict(de="Punkte", fr="Points", es="Puntos", it="Punti", pt="Pontos", ja="ドット", zh="圆点", ko="점", ru="Точки", nl="Stippen"),
     "Grid": dict(de="Raster", fr="Grille", es="Cuadrícula", it="Griglia", pt="Grade", ja="グリッド", zh="网格", ko="격자", ru="Сетка", nl="Raster"),
     "Dimble's menu from any empty spot on the bar.": dict(de="Dimbles Menü von jeder freien Stelle der Leiste.", fr="Le menu de Dimble depuis n’importe quel espace vide de la barre.", es="El menú de Dimble desde cualquier hueco de la barra.", it="Il menu di Dimble da qualsiasi spazio vuoto della barra.", pt="O menu do Dimble em qualquer espaço vazio da barra.", ja="バーの空いた場所からDimbleのメニューを開けます。", zh="在菜单栏任意空白处打开 Dimble 菜单。", ko="막대의 빈 곳 어디서든 Dimble 메뉴를 엽니다.", ru="Меню Dimble из любого пустого места строки.", nl="Het menu van Dimble vanaf elke lege plek in de menubalk."),
