@@ -525,6 +525,9 @@ final class ExtrasManager {
                 if audioActive != lastAudioOutputActive {
                     lastAudioOutputActive = audioActive
                     mediaPlaying = audioActive
+                    // Something answered the Play: a Music launched after
+                    // this is the user's own (#183).
+                    if audioActive { endMusicWatch() }
                 }
                 updateMediaSymbol(item, spec: spec)
                 // "Always": a play/pause button that rides its section like
@@ -1526,12 +1529,21 @@ final class ExtrasManager {
         case .mediaControls:
             if rightClick {
                 let menu = NSMenu()
+                let nowPlaying = NSMenuItem(title: String(localized: "Now Playing"), action: #selector(showNowPlaying(_:)), keyEquivalent: "")
+                // The display it opens on: the item's, or the pointer's when
+                // the menu pops there (the item is off the bar).
+                let onBar = lastVisible[statusItem.key] == true
+                let anchor = onBar ? statusItem.value.button.map(Self.barPoint(of:)) : CGEvent(source: nil)?.location
+                nowPlaying.representedObject = anchor.map { NSValue(point: $0) }
                 let previous = NSMenuItem(title: String(localized: "Previous Track"), action: #selector(previousTrack), keyEquivalent: "")
                 let next = NSMenuItem(title: String(localized: "Next Track"), action: #selector(nextTrack), keyEquivalent: "")
-                for menuItem in [previous, next] { menuItem.target = self }
-                menu.items = [previous, next]
+                for menuItem in [nowPlaying, previous, next] { menuItem.target = self }
+                menu.items = [nowPlaying, .separator(), previous, next]
                 popUp(menu, on: statusItem.value)
             } else {
+                // Not only when the glyph says nothing plays: any audio (a
+                // call, a game) shows as playing, and Play still finds no app.
+                if let instead = spec.idlePlayApp { stopMusicFallback(opening: instead) }
                 MediaKey.playPause.send()
                 mediaPlaying.toggle()
                 updateMediaSymbol(statusItem.value, spec: spec)
@@ -1641,6 +1653,79 @@ final class ExtrasManager {
     }
 
     @objc private func previousTrack() { MediaKey.previous.send() }
+
+    // MARK: Play with nothing to play (#183)
+
+    nonisolated static let musicID = "com.apple.Music"
+    /// Music came up 509-769 ms after the key with nothing to play (warm,
+    /// 2026-12-14); a cold launch takes longer.
+    private static let musicFallbackWindow: Duration = .seconds(5)
+    private var musicWatch: NSObjectProtocol?
+    private var musicWatchEnd: Task<Void, Never>?
+
+    /// With no app holding Now Playing, macOS answers Play by launching
+    /// Music, and Dimble can't ask first (MediaRemote answers "nothing" to
+    /// apps outside Apple's list, measured on 27.3). So: Music launched
+    /// right after a Play, while it wasn't running, is that answer. It goes
+    /// before it plays, and `instead` opens (empty: nothing does).
+    private func stopMusicFallback(opening instead: String) {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: Self.musicID).isEmpty else { return }
+        endMusicWatch()
+        musicWatch = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier == Self.musicID else { return }
+            app.forceTerminate()
+            MainActor.assumeIsolated { self?.musicFallbackStopped(opening: instead) }
+        }
+        musicWatchEnd = Task { [weak self] in
+            try? await Task.sleep(for: Self.musicFallbackWindow)
+            guard !Task.isCancelled else { return }
+            self?.endMusicWatch()
+        }
+    }
+
+    private func musicFallbackStopped(opening instead: String) {
+        endMusicWatch()
+        mediaPlaying = false
+        for (id, item) in items where specs[id]?.kind == .mediaControls {
+            if let spec = specs[id] { updateMediaSymbol(item, spec: spec) }
+        }
+        guard !instead.isEmpty, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: instead) else {
+            PelmetLog.log("media: Play had nothing to play — Music stopped\(instead.isEmpty ? "" : ", \(instead) isn't installed")")
+            return
+        }
+        PelmetLog.log("media: Play had nothing to play — Music stopped, opening \(instead)")
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    private func endMusicWatch() {
+        musicWatchEnd?.cancel()
+        musicWatchEnd = nil
+        if let musicWatch { NSWorkspace.shared.notificationCenter.removeObserver(musicWatch) }
+        musicWatch = nil
+    }
+
+    /// Apple's Now Playing icon, Control Center's. Like the camera pill it is
+    /// off the bar under any assertion (#184), so it opens the same way.
+    nonisolated static let nowPlayingIdentifier = "com.apple.menuextra.now-playing"
+    /// The same on 27.3, where it is a Live Activity pill (seen in
+    /// MenuBarAgent's AX bar 2026-12-14, description "Now Playing").
+    nonisolated static let nowPlayingPillIdentifier = AudioVideoPill.liveActivityPillPrefix + "com.apple.MediaRemoteUIService"
+
+    /// Apple's Now Playing panel: artwork, progress and its controls (#184).
+    /// With no app holding Now Playing, macOS has no icon to press.
+    @objc private func showNowPlaying(_ sender: NSMenuItem) {
+        guard let appState, let point = (sender.representedObject as? NSValue)?.pointValue else { return }
+        Task { @MainActor in
+            let identifiers = [Self.nowPlayingPillIdentifier, Self.nowPlayingIdentifier]
+            if !(await appState.openAudioVideoPill(near: point, identifiers: identifiers, wait: AppTiming.nowPlayingPillWait)) {
+                PelmetLog.log("media: Now Playing — no icon came back, nothing is playing")
+                NSSound.beep()
+            }
+        }
+    }
     @objc private func nextTrack() { MediaKey.next.send() }
 
     // MARK: Timer menu

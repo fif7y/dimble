@@ -33,6 +33,9 @@ enum AppTiming {
     /// Camera & mic relay (#68): longest Apple's pill may take to rejoin
     /// the AX tree after the drop before the relay gives up on it.
     static let audioVideoPillWait: TimeInterval = 1
+    /// Apple's Now Playing pill (#184) is a Live Activity on 27.3, and those
+    /// come back slower: 1934 and 2165 ms after the drop (2026-12-14).
+    static let nowPlayingPillWait: TimeInterval = 3.5
     /// Live Activities lift (#106): a lift the re-hide ended sooner than this
     /// didn't give the pills time to say anything about them.
     static let liftPillWait: TimeInterval = 3

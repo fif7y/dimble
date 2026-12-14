@@ -35,8 +35,10 @@ public struct HotkeySpec: Codable, Equatable, Sendable {
     /// ⌥⌘K opens the command bar (⌥⌘Space belongs to Finder's search
     /// window). kVK_ANSI_K = 0x28.
     public static let searchDefault = HotkeySpec(keyCode: 0x28, modifiers: 0x900, display: "⌥⌘K")
-    /// fn C, macOS's own for Control Center (#179), not one to set. Refused
-    /// like Notification Center's while a hide assertion holds.
+    /// fn C, macOS's own for Control Center (#179) and the default of
+    /// "Open Control Center" (#181). Refused like Notification Center's while
+    /// a hide assertion holds. The recorder can't take fn (third-party
+    /// keyboards keep it to themselves), so only Restore brings it back.
     /// kVK_ANSI_C = 0x08, kEventKeyModifierFnMask = 0x20000.
     public static let controlCenter = HotkeySpec(keyCode: 0x08, modifiers: 0x20000, display: "fn C")
     /// A shortcut the user turned off (#79: Pelmet's combos clashed with
@@ -337,6 +339,11 @@ public struct ExtraItemSpec: Codable, Equatable, Identifiable, Sendable {
     /// field of its own, not a third `ExtraShowRule`: an older build that
     /// meets an unknown rule drops every Dimble item.
     public var onlyWhileActive: Bool?
+    /// Media controls: what Play does when nothing can play (#183), where
+    /// macOS opens Music. Nil: macOS's own. Empty: nothing. Else the bundle
+    /// id of the app to open instead. A string, not an enum, for the same
+    /// reason as `onlyWhileActive`.
+    public var idlePlayApp: String?
 
     public init(
         id: UUID = UUID(),
@@ -537,6 +544,10 @@ public struct SettingsStore: Codable, Equatable, Sendable {
     /// Never off (⌫ restores the default).
     public var notificationCenterHotkey: HotkeySpec? = .notificationCenterDefault
 
+    /// fn C unless the user recorded another (#181: fn never reaches macOS
+    /// from most third-party keyboards). Off leaves fn C to macOS alone.
+    public var controlCenterHotkey: HotkeySpec? = .controlCenter
+
     /// Live mode: while a Live Activity runs, its pill shows next to the «
     /// and the system icons Dimble hides come back, the bar beneath held
     /// under a picture. Needs Screen Recording for that picture. Independent
@@ -645,7 +656,8 @@ public struct SettingsStore: Codable, Equatable, Sendable {
     // MARK: - Codable (resilient: new fields fall back to defaults instead of
     // failing the whole decode and silently resetting the user's settings)
 
-    private enum CodingKeys: String, CodingKey {
+    /// Every key the blob has, which a settings file may carry (#169).
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case onboardingCompleted, launchAtLogin, showStatusItem, hotkey, settingsHotkey, alwaysHiddenHotkey, searchHotkey
         case alwaysHiddenOnlyHotkey
         case itemHotkeys, itemAliases
@@ -655,7 +667,7 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         case displayTemplate, displayOverrides, displayRevealTargets
         case notifyOnUpdates, barRightClickMenu, betaUpdates
         case statusIconStyle, statusIconAtRightEnd
-        case chevronMenu, notificationCenterHotkey
+        case chevronMenu, notificationCenterHotkey, controlCenterHotkey
         case showLiveActivities, hiddenLiveActivities, seededLiveActivityDefaults
         case orderEdits
         case hiddenIconsIn, panel
@@ -698,6 +710,7 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         statusIconAtRightEnd = c.field(Bool.self, .statusIconAtRightEnd, defaults.statusIconAtRightEnd)
         chevronMenu = c.field(ChevronMenu.self, .chevronMenu, defaults.chevronMenu).normalized()
         notificationCenterHotkey = c.field(HotkeySpec?.self, .notificationCenterHotkey, defaults.notificationCenterHotkey) ?? defaults.notificationCenterHotkey
+        controlCenterHotkey = c.field(HotkeySpec?.self, .controlCenterHotkey, defaults.controlCenterHotkey) ?? defaults.controlCenterHotkey
         showLiveActivities = c.field(Bool.self, .showLiveActivities, defaults.showLiveActivities)
         hiddenLiveActivities = c.field(Set<String>.self, .hiddenLiveActivities, defaults.hiddenLiveActivities)
         seededLiveActivityDefaults = c.field(Set<String>.self, .seededLiveActivityDefaults, defaults.seededLiveActivityDefaults)
@@ -734,18 +747,31 @@ extension KeyedDecodingContainer {
     /// out of decodeIfPresent, and one bad field must fall back to `fallback`
     /// for that field alone, not throw the whole value out.
     func field<T: Decodable>(_ type: T.Type, _ key: Key, _ fallback: T) -> T {
-        ((try? decodeIfPresent(type, forKey: key)) ?? nil) ?? fallback
+        do {
+            return try decodeIfPresent(type, forKey: key) ?? fallback
+        } catch {
+            // A nested field names the top-level setting it sits in: that
+            // whole setting is what an import keeps or takes.
+            SettingsFieldFailures.current?.record(codingPath.first?.stringValue ?? key.stringValue)
+            return fallback
+        }
     }
 
     /// A string-keyed map read value by value: a value that isn't a string
     /// `make` knows drops that entry alone, where `field` would drop the
     /// whole map over one of them.
     func eachValue<T>(_ make: (String) -> T?, _ key: Key) -> [String: T] {
-        guard let map = try? nestedContainer(keyedBy: MapKey.self, forKey: key) else { return [:] }
+        let top = codingPath.first?.stringValue ?? key.stringValue
+        guard let map = try? nestedContainer(keyedBy: MapKey.self, forKey: key) else {
+            if contains(key), (try? decodeNil(forKey: key)) != true { SettingsFieldFailures.current?.record(top) }
+            return [:]
+        }
         var values: [String: T] = [:]
         for entry in map.allKeys {
             if let raw = try? map.decode(String.self, forKey: entry), let value = make(raw) {
                 values[entry.stringValue] = value
+            } else {
+                SettingsFieldFailures.current?.record(top)
             }
         }
         return values
@@ -758,4 +784,25 @@ private struct MapKey: CodingKey {
     init(stringValue: String) { self.stringValue = stringValue }
     var intValue: Int? { nil }
     init?(intValue: Int) { nil }
+}
+
+/// The fields a decode fell back on, for an import to leave alone and name
+/// (#169). Only a decode run inside `collect` records anything.
+public final class SettingsFieldFailures: @unchecked Sendable {
+    @TaskLocal static var current: SettingsFieldFailures?
+
+    private let lock = NSLock()
+    private var recorded: Set<String> = []
+
+    var keys: Set<String> { lock.withLock { recorded } }
+
+    func record(_ key: String) {
+        lock.withLock { _ = recorded.insert(key) }
+    }
+
+    static func collect<T>(_ body: () throws -> T) rethrows -> (T, Set<String>) {
+        let failures = SettingsFieldFailures()
+        let value = try $current.withValue(failures, operation: body)
+        return (value, failures.keys)
+    }
 }

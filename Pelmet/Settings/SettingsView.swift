@@ -7,6 +7,7 @@ import PelmetCore
 import PelmetEngine
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Accent choices for Settings › General: flat presets in hue order from the
 /// brand purple, the default, then the user's own color.
@@ -1044,6 +1045,12 @@ private struct GeneralPane: View {
             shortcutRow("Open Notification Center", binding(\.notificationCenterHotkey),
                         fallback: .notificationCenterDefault,
                         conflict: appState.notificationCenterHotkeyConflict)
+            // fn C, macOS's own, unless recorded over (#181): fn never
+            // reaches macOS from most third-party keyboards.
+            shortcutRow("Open Control Center", binding(\.controlCenterHotkey),
+                        fallback: .controlCenter,
+                        conflict: appState.controlCenterHotkeyConflict)
+                .settingAnchor("controlCenterHotkey")
             shortcutRow("Open Settings", binding(\.settingsHotkey), fallback: .settingsDefault,
                         conflict: appState.settingsHotkeyConflict)
                 .settingAnchor("settingsHotkey")
@@ -1052,6 +1059,11 @@ private struct GeneralPane: View {
         SettingsCard(title: "Links") {
             LinkKeyRow()
                 .settingAnchor("linkKey")
+        }
+
+        SettingsCard(title: "Backup") {
+            SettingsFileRow()
+                .settingAnchor("settingsFile")
         }
 
         SettingsCard(title: "Language") {
@@ -1242,6 +1254,109 @@ private struct LinkKeyRow: View {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         key = LinkKey.renew()
         copied = false
+    }
+}
+
+/// Every setting but the layout, to a file and back (#169). The layout has
+/// its own file, from Shortcuts' Get Menu Bar Layout.
+private struct SettingsFileRow: View {
+    @Environment(AppState.self) private var appState
+    @State private var imported = false
+
+    var body: some View {
+        SettingRow(title: "Settings file", caption: "Everything but the menu bar layout.") {
+            HStack(spacing: 8) {
+                Button("Export…") { exportFile() }
+                Button { importFile() } label: {
+                    // Sized for the longer word, as Copy is beside the key.
+                    ZStack {
+                        Text("Import…").hidden()
+                        Text("Imported").hidden()
+                        imported ? Text("Imported") : Text("Import…")
+                    }
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
+    /// Where both panels start: the folder used last, else Documents, not
+    /// the /Applications they'd inherit from Choose an App.
+    private static var folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+
+    private func exportFile() {
+        let panel = NSSavePanel()
+        panel.directoryURL = Self.folder
+        panel.nameFieldStringValue = "Dimble Settings.json"
+        panel.allowedContentTypes = [.json]
+        panel.canCreateDirectories = true
+        let text = Automation.exportSettings(appState)
+        present(panel) { url in
+            Self.folder = url.deletingLastPathComponent()
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                PelmetLog.log("settings: exported to a file")
+            } catch {
+                Self.alert(String(localized: "Dimble couldn't save the file."), error.localizedDescription)
+            }
+        }
+    }
+
+    private func importFile() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = Self.folder
+        panel.allowedContentTypes = [.json, .plainText]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.prompt = String(localized: "Import")
+        panel.message = String(localized: "The file's settings replace yours. The menu bar layout stays as it is.")
+        present(panel) { url in
+            Self.folder = url.deletingLastPathComponent()
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                Self.alert(String(localized: "Dimble couldn't read the file."), nil)
+                return
+            }
+            do {
+                let left = try Automation.importSettings(text, appState: appState)
+                if left.isEmpty {
+                    imported = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        imported = false
+                    }
+                } else {
+                    Self.alert(
+                        String(localized: "Some settings stayed as they were."),
+                        String(localized: "Dimble couldn't use these from the file: \(left.joined(separator: ", "))")
+                    )
+                }
+            } catch let error as AutomationError {
+                Self.alert(String(localized: error.localizedStringResource), nil)
+            } catch {
+                Self.alert(error.localizedDescription, nil)
+            }
+        }
+    }
+
+    /// As a sheet on Settings when it's in front.
+    private func present(_ panel: NSSavePanel, then done: @escaping (URL) -> Void) {
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let url = panel.url else { return }
+            done(url)
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(panel.runModal())
+        }
+    }
+
+    private static func alert(_ message: String, _ detail: String?) {
+        let alert = NSAlert()
+        alert.messageText = message
+        if let detail { alert.informativeText = detail }
+        alert.runModal()
     }
 }
 

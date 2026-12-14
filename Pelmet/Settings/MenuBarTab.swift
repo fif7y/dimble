@@ -1092,6 +1092,18 @@ private struct PelmetItemsStrip: View {
         )
     }
 
+    /// What Media's Play does with nothing to play (#183).
+    private var idlePlayBinding: Binding<String?> {
+        Binding(
+            get: { appState.settings.extraItems.first { $0.kind == .mediaControls }?.idlePlayApp },
+            set: { app in
+                guard let index = appState.settings.extraItems.firstIndex(where: { $0.kind == .mediaControls }) else { return }
+                appState.settings.extraItems[index].idlePlayApp = app
+                appState.settingsChanged()
+            }
+        )
+    }
+
     /// Media's "While playing" or "Always shows" (the timer's "While a timer
     /// runs"): an indicator like the camera's, so it lives on its own row,
     /// not in Show when it matters.
@@ -1166,7 +1178,8 @@ private struct PelmetItemsStrip: View {
                     caption: "Play, pause and switch tracks without leaving the bar.",
                     isOn: hasKind(.mediaControls),
                     style: styleBinding(.mediaControls),
-                    rule: ruleBinding(.mediaControls)
+                    rule: ruleBinding(.mediaControls),
+                    idlePlay: idlePlayBinding
                 ) { toggleKind(.mediaControls, on: $0) }
                 PelmetItemRow(
                     symbol: "video.fill", title: "Camera & mic indicator",
@@ -1336,11 +1349,17 @@ private struct PelmetItemRow: View {
     /// Time Machine with their own words), same menu, same moment.
     var rule: Binding<ExtraShowRule>? = nil
     var whileActive: LocalizedStringKey = "While playing"
+    /// Media controls: what Play does with nothing to play, under the
+    /// caption once the item is on.
+    var idlePlay: Binding<String?>? = nil
     let onToggle: (Bool) -> Void
 
     var body: some View {
         ItemRowShell(symbol: symbol, image: image, title: title) {
             Text(caption)
+            if isOn, let idlePlay {
+                IdlePlayPicker(selection: idlePlay)
+            }
         } trailing: {
             if isOn, let rule {
                 PelmetMenuPicker(
@@ -1361,6 +1380,54 @@ private struct PelmetItemRow: View {
                 .controlSize(.small)
                 .labelsHidden()
         }
+    }
+}
+
+/// What Play does with nothing to play (#183). macOS opens Music; Dimble
+/// can stop that and open another app, or nothing.
+private struct IdlePlayPicker: View {
+    @Binding var selection: String?
+    /// Not a bundle id: picking it asks for an app.
+    private static let choose = "\u{1}choose"
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("With nothing playing:")
+            PelmetMenuPicker(
+                selection: Binding(get: { selection }, set: pick),
+                options: options,
+                borderless: true,
+                accent: true
+            )
+            .fixedSize()
+        }
+    }
+
+    private var options: [(String?, LocalizedStringKey)] {
+        var list: [(String?, LocalizedStringKey)] = [(nil, "Open \(Self.name(of: ExtrasManager.musicID))")]
+        if let app = selection, !app.isEmpty { list.append((app, "Open \(Self.name(of: app))")) }
+        list.append(("", "Do nothing"))
+        list.append((Self.choose, "Choose an app…"))
+        return list
+    }
+
+    private func pick(_ value: String?) {
+        guard value == Self.choose else {
+            selection = value
+            return
+        }
+        // Off the menu's own event turn, as the launcher picker does.
+        DispatchQueue.main.async {
+            if let app = ExtrasManager.pickInstalledApp() { selection = app.bundleID }
+        }
+    }
+
+    private static func name(of bundleID: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
+        let bundle = Bundle(url: url)
+        return (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? url.deletingPathExtension().lastPathComponent
     }
 }
 

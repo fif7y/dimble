@@ -8,7 +8,7 @@ import PelmetCore
 import PelmetEngine
 
 final class HotkeyManager {
-    enum Slot: UInt32 { case toggle = 1, settings = 2, notificationCenter = 3, alwaysHidden = 4, search = 5, alwaysHiddenOnly = 6, controlCenter = 7 }
+    enum Slot: UInt32 { case toggle = 1, settings = 2, notificationCenter = 3, alwaysHidden = 4, search = 5, alwaysHiddenOnly = 6, controlCenter = 7, controlCenterFn = 8 }
 
     /// Per-item shortcuts (open that item's menu) take raw ids from here
     /// up. The owner hands them out, so a slot outlives nothing it does not
@@ -81,8 +81,9 @@ final class HotkeyManager {
     /// Fire when the key comes up, not down. Control Center closes on its
     /// shortcut's key-up even while it refuses to open: pressed on key-down,
     /// its panel opened ~230ms in and shut again as a finger held past that
-    /// let go, 8 of 8 holds from 250ms (#179, 2026-11-25).
-    private static let onRelease: Set<Slot> = [.controlCenter]
+    /// let go, 8 of 8 holds from 250ms (#179, 2026-11-25). Only while the
+    /// slot holds fn C itself: macOS never hears a combo recorded instead.
+    var onRelease: Set<Slot> = []
 
     private func installHandlerIfNeeded() {
         guard handlerRef == nil else { return }
@@ -104,7 +105,7 @@ final class HotkeyManager {
                 let id = hotKeyID.id
                 let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
                 if let slot = Slot(rawValue: id) {
-                    guard released == HotkeyManager.onRelease.contains(slot) else { return noErr }
+                    guard released == manager.onRelease.contains(slot) else { return noErr }
                     DispatchQueue.main.async { manager.onTrigger(slot) }
                 } else if id >= HotkeyManager.itemSlotBase, !released {
                     DispatchQueue.main.async { manager.onItemTrigger?(id) }

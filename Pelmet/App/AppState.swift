@@ -64,6 +64,7 @@ final class AppState {
     private(set) var alwaysHiddenHotkeyConflict = false
     private(set) var alwaysHiddenOnlyHotkeyConflict = false
     private(set) var notificationCenterHotkeyConflict = false
+    private(set) var controlCenterHotkeyConflict = false
     private(set) var searchHotkeyConflict = false
     /// One-shot: the setting row (`SettingsIndex` id) Settings should scroll
     /// to and mark. Set by `openSettings(tab:row:)`, cleared by the view.
@@ -506,7 +507,8 @@ final class AppState {
             case .toggle: self?.toggle(reason: .hotkey)
             case .settings: self?.openSettings()
             case .notificationCenter: self?.openNotificationCenter()
-            case .controlCenter: self?.openControlCenter()
+            case .controlCenter: self?.openControlCenter(fnC: false)
+            case .controlCenterFn: self?.openControlCenter(fnC: true)
             case .alwaysHidden: self?.toggleAll(reason: .hotkey)
             case .alwaysHiddenOnly: self?.toggleOnly([.alwaysHidden], reason: .hotkey)
             case .search:
@@ -526,7 +528,12 @@ final class AppState {
         alwaysHiddenOnlyHotkeyConflict = !hotkey.register(settings.alwaysHiddenOnlyHotkey, slot: .alwaysHiddenOnly)
         notificationCenterHotkeyConflict = !hotkey.register(activeNotificationCenterHotkey, slot: .notificationCenter)
         searchHotkeyConflict = !hotkey.register(settings.searchHotkey, slot: .search)
-        hotkey.register(.controlCenter, slot: .controlCenter)
+        // fn C is macOS's own: it stays registered whatever the row holds, so
+        // it keeps working under a hide assertion (#179) next to a recorded combo.
+        hotkey.onRelease = [.controlCenterFn]
+        hotkey.register(.controlCenter, slot: .controlCenterFn)
+        controlCenterHotkeyConflict = !hotkey.register(recordedControlCenterHotkey, slot: .controlCenter)
+        registeredControlCenterHotkey = settings.controlCenterHotkey
         registeredHotkey = settings.hotkey
         registeredSettingsHotkey = settings.settingsHotkey
         registeredAlwaysHiddenHotkey = settings.alwaysHiddenHotkey
@@ -1722,7 +1729,10 @@ final class AppState {
     private func itemHotkeyFired(_ slot: UInt32) {
         guard let key = itemHotkeyState.first(where: { $0.value.slot == slot })?.key else { return }
         PelmetLog.log("hotkey: item shortcut → \(key)")
-        openItemMenu(ItemID(rawValue: key))
+        Task {
+            await Self.waitForShortcutKeysUp(itemHotkeyState[key]?.spec.display ?? key)
+            openItemMenu(ItemID(rawValue: key))
+        }
     }
 
     /// Sets (or, with nil, removes) an item's shortcut. Nil back when it
@@ -1759,6 +1769,7 @@ final class AppState {
         if same(settings.searchHotkey) { return .pelmet(String(localized: "Search the menu bar")) }
         if same(settings.settingsHotkey) { return .pelmet(String(localized: "Open Settings")) }
         if same(activeNotificationCenterHotkey) { return .pelmet(String(localized: "Open Notification Center")) }
+        if same(settings.controlCenterHotkey) { return .pelmet(String(localized: "Open Control Center")) }
         if let other = settings.itemHotkeys.first(where: { $0.key != key && same($0.value) })?.key {
             return .item(ItemID(rawValue: other))
         }
@@ -2059,6 +2070,17 @@ final class AppState {
     private var registeredAlwaysHiddenOnlyHotkey: HotkeySpec?
     private var registeredNotificationCenterHotkey: HotkeySpec?
     private var registeredSearchHotkey: HotkeySpec?
+    private var registeredControlCenterHotkey: HotkeySpec?
+    /// The Control Center shortcut is fn C itself, which macOS hears too.
+    private var controlCenterHotkeyIsFnC: Bool {
+        settings.controlCenterHotkey.map {
+            $0.keyCode == HotkeySpec.controlCenter.keyCode && $0.modifiers == HotkeySpec.controlCenter.modifiers
+        } ?? false
+    }
+    /// The row's combo when it is one of the user's: fn C has its own slot.
+    private var recordedControlCenterHotkey: HotkeySpec? {
+        controlCenterHotkeyIsFnC ? nil : settings.controlCenterHotkey
+    }
     private var activeNotificationCenterHotkey: HotkeySpec? {
         settings.notificationCenterHotkey
     }
@@ -2113,17 +2135,48 @@ final class AppState {
     /// through. It still closes on that key-up, so an open panel is left to
     /// it, and a press would only open it again. With no assertion held
     /// (live mode) macOS does both itself.
-    private func openControlCenter() {
+    /// A combo recorded as well (#181) reaches nobody else: it opens Control
+    /// Center in every state, and closes it when it is open, as fn C does.
+    private func openControlCenter(fnC: Bool) {
+        let name = settings.controlCenterHotkey?.display ?? ""
         Task {
-            guard await engine.holdsAssertion else { return }
-            if Self.controlCenterIsOpen() {
-                PelmetLog.log("hotkey: fn C → Control Center is open, macOS closes it")
-                return
+            if fnC {
+                guard await engine.holdsAssertion else { return }
+                if Self.controlCenterIsOpen() {
+                    PelmetLog.log("hotkey: fn C → Control Center is open, macOS closes it")
+                    return
+                }
+                PelmetLog.log("hotkey: fn C → Control Center, refused while icons are hidden")
+            } else {
+                await Self.waitForShortcutKeysUp(name)
+                if Self.controlCenterIsOpen() {
+                    PelmetLog.log("hotkey: \(name) → Control Center is open, pressing it closed")
+                } else {
+                    PelmetLog.log("hotkey: \(name) → Control Center")
+                }
             }
             let display = CGEvent(source: nil).flatMap { ClockClickRelay.display(under: $0.location) }
-            PelmetLog.log("hotkey: fn C → Control Center, refused while icons are hidden")
             openItemMenu(ItemID(rawValue: "status:\(PelmetBundle.agentID)::com.apple.menuextra.controlcenter"), display: display)
         }
+    }
+
+    /// A shortcut's press waits for its keys to come up: a click while
+    /// ⌃⌥⌘⇧ are still down is a modified click, and Control Center ignored
+    /// it (measured 2026-12-14: clicks posted 51–90 ms after the key, keys
+    /// still down, did nothing; at 103–107 ms, keys up, they worked).
+    static func waitForShortcutKeysUp(_ name: String) async {
+        let held: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+        let start = ContinuousClock.now
+        while !CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty {
+            if ContinuousClock.now - start > .seconds(2) {
+                PelmetLog.log("hotkey: \(name) — keys still down after 2s, pressing anyway")
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        let waited = (ContinuousClock.now - start).components
+        let ms = Int(waited.seconds) * 1000 + Int(waited.attoseconds / 1_000_000_000_000_000)
+        if ms >= 10 { PelmetLog.log("hotkey: \(name) keys up after \(ms)ms") }
     }
 
     /// Control Center's panel is up: a window of its own taller than the
@@ -2613,7 +2666,11 @@ final class AppState {
     /// under a picture of the bar and back once the panel is up. A SharePlay
     /// session passes Apple's SharePlay icon ahead of the pill. False when
     /// no pill or panel showed, for the caller's fallback.
-    func openAudioVideoPill(near point: CGPoint, identifiers: [String] = AudioVideoPill.cameraIdentifiers) async -> Bool {
+    func openAudioVideoPill(
+        near point: CGPoint,
+        identifiers: [String] = AudioVideoPill.cameraIdentifiers,
+        wait: TimeInterval = AppTiming.audioVideoPillWait
+    ) async -> Bool {
         guard !clockBlinkInFlight else {
             PelmetLog.log("audiovideo: blink in flight — press ignored")
             return true
@@ -2631,10 +2688,10 @@ final class AppState {
         // safety faded before the re-acquire had hidden the bar again.
         let cover = await transitions.beginBarCover(
             label: "audiovideo",
-            safety: AppTiming.transitionCoverSafety + AppTiming.audioVideoPillWait + AppTiming.clockPressVerify
+            safety: AppTiming.transitionCoverSafety + wait + AppTiming.clockPressVerify
         )
         let blinked = await engine.beginClockBlink(label: "audiovideo")
-        let opened = await AudioVideoPill.open(near: point, identifiers: identifiers)
+        let opened = await AudioVideoPill.open(near: point, identifiers: identifiers, wait: wait)
         guard blinked else { cover?.dismiss(); return opened }
         try? await Task.sleep(for: AppTiming.clockBlinkReacquire)
         await engine.endClockBlink()
@@ -2938,6 +2995,10 @@ final class AppState {
         if activeNotificationCenterHotkey != registeredNotificationCenterHotkey {
             notificationCenterHotkeyConflict = !(hotkey?.register(activeNotificationCenterHotkey, slot: .notificationCenter) ?? true)
             registeredNotificationCenterHotkey = activeNotificationCenterHotkey
+        }
+        if settings.controlCenterHotkey != registeredControlCenterHotkey {
+            controlCenterHotkeyConflict = !(hotkey?.register(recordedControlCenterHotkey, slot: .controlCenter) ?? true)
+            registeredControlCenterHotkey = settings.controlCenterHotkey
         }
         if settings.searchHotkey != registeredSearchHotkey {
             searchHotkeyConflict = !(hotkey?.register(settings.searchHotkey, slot: .search) ?? true)

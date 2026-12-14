@@ -102,9 +102,9 @@ enum AudioVideoPill {
     /// assertion has put it back, and wait for its panel. `identifiers` in
     /// order of preference: the first one back on the bar is pressed. False
     /// when none came back or no panel showed.
-    static func open(near point: CGPoint, identifiers: [String] = cameraIdentifiers) async -> Bool {
+    static func open(near point: CGPoint, identifiers: [String] = cameraIdentifiers, wait: TimeInterval = AppTiming.audioVideoPillWait) async -> Bool {
         let display = ClockClickRelay.display(under: point)
-        let wait = AppTiming.audioVideoPillWait, verify = AppTiming.clockPressVerify
+        let verify = AppTiming.clockPressVerify
         guard let window = await Task.detached(priority: .userInitiated, operation: {
             await press(on: display, identifiers: identifiers, wait: wait, verify: verify)
         }).value
@@ -123,7 +123,7 @@ enum AudioVideoPill {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(200))
                 if Task.isCancelled { return }
-                if !panelWindows().contains(window) { break }
+                if !isOnScreen(window) { break }
             }
             guard panelWindow == window else { return }
             panelWindow = nil
@@ -151,7 +151,8 @@ enum AudioVideoPill {
             return nil
         }
         PelmetLog.log("audiovideo: \(name(found)) back at \(back)ms (\(walks) walks, first \(firstWalk)ms)")
-        let before = panelWindows()
+        let owners = panelOwners(for: found)
+        let before = panelWindows(owners)
         for attempt in 1...2 {
             // Found again for each attempt: the first look lands a few tens
             // of ms after the assertion went, with the bar still re-laying
@@ -169,7 +170,7 @@ enum AudioVideoPill {
             let until = pressed.addingTimeInterval(verify)
             repeat {
                 try? await Task.sleep(for: .milliseconds(30))
-                if let window = panelWindows().subtracting(before).first {
+                if let window = panelWindows(owners).subtracting(before).first {
                     PelmetLog.log("audiovideo: press \(attempt) → panel in \(Int(-pressed.timeIntervalSinceNow * 1000))ms")
                     return window
                 }
@@ -235,8 +236,23 @@ enum AudioVideoPill {
     /// the pill is MenuBarAgent's, so its card may be too. A press that
     /// opened a panel nobody here watches reads as "no panel" and sends the
     /// click to the Privacy fallback instead.
-    nonisolated private static func panelWindows() -> Set<Int> {
-        let pids = Set(([controlCenterID, PelmetBundle.agentID]).flatMap {
+    /// Whoever owns it: a Live Activity's panel may not be Control Center's.
+    nonisolated private static func isOnScreen(_ window: Int) -> Bool {
+        let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window)) as? [[String: Any]] ?? []
+        return info.first?[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
+
+    /// A Live Activity pill (`live-activity-pill-<bundle>`, 27.3) may draw
+    /// its panel from the app it stands for, as well as the usual two.
+    nonisolated static let liveActivityPillPrefix = "live-activity-pill-"
+    nonisolated private static func panelOwners(for identifier: String) -> [String] {
+        let owners = [controlCenterID, PelmetBundle.agentID]
+        guard identifier.hasPrefix(liveActivityPillPrefix) else { return owners }
+        return owners + [String(identifier.dropFirst(liveActivityPillPrefix.count))]
+    }
+
+    nonisolated private static func panelWindows(_ owners: [String] = [controlCenterID, PelmetBundle.agentID]) -> Set<Int> {
+        let pids = Set(owners.flatMap {
             NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier)
         })
         guard !pids.isEmpty,

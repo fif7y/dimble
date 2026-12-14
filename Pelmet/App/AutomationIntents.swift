@@ -1,6 +1,7 @@
 // AutomationIntents.swift
 // Dimble's Shortcuts actions (#169): read the layout, move an icon, add or
-// remove a separator, show or hide the icons, open Search. They run inside the app (Shortcuts
+// remove a separator, show or hide the icons, open Search, save and restore
+// the settings. They run inside the app (Shortcuts
 // launches it if it isn't running) and go through `Automation`.
 
 import AppIntents
@@ -282,6 +283,45 @@ struct SetMenuBarLayoutIntent: AppIntent {
             throw AutomationError.notALayout
         }
         return .result(value: try await Automation.setLayout(text, appState: appState))
+    }
+}
+
+nonisolated struct GetDimbleSettingsIntent: AppIntent {
+    static var title: LocalizedStringResource { "Get Dimble Settings" }
+    static var description: IntentDescription {
+        IntentDescription("Every Dimble setting except the menu bar layout, as JSON. Get Menu Bar Layout gives the layout.")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let appState = try await Automation.ready()
+        PelmetLog.log("action: get settings")
+        return .result(value: Automation.exportSettings(appState))
+    }
+}
+
+struct SetDimbleSettingsIntent: AppIntent {
+    static var title: LocalizedStringResource { "Set Dimble Settings" }
+    static var description: IntentDescription {
+        IntentDescription("Puts back settings from Get Dimble Settings, given as text or as a file. Settings it leaves out stay as they are, and so does the menu bar layout. Gives back the ones it couldn't use.")
+    }
+
+    @Parameter(title: "Settings", inputOptions: String.IntentInputOptions(multiline: true)) var settings: String?
+    @Parameter(title: "File", supportedContentTypes: [.json, .plainText]) var file: IntentFile?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Set Dimble settings to \(\.$settings)") { \.$file }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<[String]> {
+        let appState = try await Automation.ready()
+        let typed = settings.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        PelmetLog.log("action: set settings\(typed == nil && file != nil ? " from a file" : "")")
+        guard let text = typed ?? file.flatMap({ String(data: $0.data, encoding: .utf8) }) else {
+            throw AutomationError.notSettings
+        }
+        return .result(value: try Automation.importSettings(text, appState: appState))
     }
 }
 

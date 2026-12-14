@@ -343,9 +343,44 @@ enum Automation {
     }
 }
 
+// MARK: - Settings file (#169)
+
+extension Automation {
+    /// Every setting but the layout (Get Menu Bar Layout's), as JSON.
+    static func exportSettings(_ appState: AppState) -> String {
+        SettingsTransfer.export(appState.settings)
+    }
+
+    /// The file's settings over yours, applied like a change made in
+    /// Settings. The layout stays as it is. Returns the file's keys it left
+    /// alone (unknown, the layout's, or a value this Dimble can't read).
+    @discardableResult
+    static func importSettings(_ text: String, appState: AppState) throws -> [String] {
+        let imported: SettingsTransfer.Imported
+        do {
+            imported = try SettingsTransfer.merge(text, into: appState.settings)
+        } catch SettingsTransfer.Failure.isALayout {
+            throw AutomationError.isALayout
+        } catch SettingsTransfer.Failure.newerFormat {
+            throw AutomationError.newerSettings
+        } catch {
+            throw AutomationError.notSettings
+        }
+        let overridesBefore = appState.settings.displayOverrides
+        appState.settings = imported.store
+        appState.settingsChanged()
+        // As the Displays row does: the bar on this display follows at once.
+        if appState.settings.displayOverrides != overridesBefore { appState.displayBehaviorEdited() }
+        let left = imported.leftAlone.isEmpty ? "" : ", left alone: \(imported.leftAlone.joined(separator: ", "))"
+        PelmetLog.log("settings: imported \(imported.taken.count) setting(s)\(left)")
+        return imported.leftAlone
+    }
+}
+
 enum AutomationError: Error, CustomLocalizedStringResourceConvertible, CustomStringConvertible {
     case notReady, cantMove, notInSection, nextToItself, noSeparator
     case notALayout, newerLayout, editsWaiting, busy, notAllMoved
+    case notSettings, isALayout, newerSettings
     case noSuchIcon(String)
     case ambiguous(String)
 
@@ -360,6 +395,9 @@ enum AutomationError: Error, CustomLocalizedStringResourceConvertible, CustomStr
         case .noSeparator: "There's no separator there."
         case .notALayout: "That isn't a menu bar layout. Use what Get Menu Bar Layout gives back, as text or a file."
         case .newerLayout: "That layout is from a newer Dimble. Update Dimble to use it."
+        case .notSettings: "That isn't a Dimble settings file. Use what Get Dimble Settings gives back, as text or a file."
+        case .isALayout: "That's a menu bar layout. Set Menu Bar Layout takes it."
+        case .newerSettings: "Those settings are from a newer Dimble. Update Dimble to use them."
         case .editsWaiting: "Settings › Menu Bar has changes waiting. Press Apply there first."
         case .busy: "Dimble is moving icons. Try again in a moment."
         case .notAllMoved: "Not every icon could be moved. Press Apply in Settings › Menu Bar to try again."
@@ -378,6 +416,9 @@ enum AutomationError: Error, CustomLocalizedStringResourceConvertible, CustomStr
         case .noSeparator: "no separator there"
         case .notALayout: "not a layout"
         case .newerLayout: "a newer layout format"
+        case .notSettings: "not a settings file"
+        case .isALayout: "a layout, not settings"
+        case .newerSettings: "a newer settings format"
         case .editsWaiting: "the editor has edits waiting"
         case .busy: "an Apply is running"
         case .notAllMoved: "not every icon could be moved"
