@@ -87,6 +87,9 @@ final class PanelPresenter: RevealPresenter {
     /// The click this open centred on, spent at the first `place`: later
     /// clicks and making a hover panel deliberate never recentre it.
     private var clickAnchor: NSPoint?
+    /// What `clickAnchor` is when it isn't a click, for the log: the
+    /// pointer under a hidden bar, or a link's x (#202).
+    private var anchorNote: String?
     /// What the click centred on became: a right edge for the rest of this
     /// open, so the panel is anchored exactly as a chevron-anchored one is.
     /// A column drag reads `window.frame.maxX`, so a centring that moved
@@ -291,6 +294,23 @@ final class PanelPresenter: RevealPresenter {
         }
         if RevealRouting.centersPanelOnClick(reason, enabled: appState?.settings.panel.centersOnClick == true, isOpen: wasOpen) {
             clickAnchor = NSEvent.mouseLocation
+        }
+        // No « on the bar to hang from (#202): a link's x says where, or,
+        // while the bar is hidden (auto-hide, an app full screen), the
+        // pointer does, as a click on the empty bar would. The display's
+        // right edge was ~1,700pt from a replacement bar on a 5,760pt one.
+        if !wasOpen, clickAnchor == nil {
+            if let x = appState?.takeLinkAnchorX() {
+                if let screen = AppState.screen(atX: x) {
+                    clickAnchor = NSPoint(x: x, y: screen.frame.midY)
+                    anchorNote = "the link's x"
+                } else {
+                    PelmetLog.log("panel: the link's x=\(Int(x)) is off every display, the chevron keeps the anchor")
+                }
+            } else if barHidden {
+                clickAnchor = NSEvent.mouseLocation
+                anchorNote = "the pointer, the bar is hidden"
+            }
         }
         isOpen = true
         generation += 1
@@ -547,6 +567,7 @@ final class PanelPresenter: RevealPresenter {
         isOpen = false
         pointerOnPanel = false
         clickAnchor = nil
+        anchorNote = nil
         clickRight = nil
         askedThisOpen = []
         askedAgainLogged = false
@@ -800,6 +821,8 @@ final class PanelPresenter: RevealPresenter {
         // first asked for, and kept as a right edge from then on.
         if let anchor = clickAnchor {
             clickAnchor = nil
+            let note = anchorNote ?? "the click"
+            anchorNote = nil
             if NSMouseInRect(anchor, target.frame, false) {
                 let edge = PlacementGeometry.centeredPanelX(
                     pointerX: anchor.x, width: width,
@@ -807,9 +830,9 @@ final class PanelPresenter: RevealPresenter {
                     margin: margin
                 ) + width
                 clickRight = edge
-                PelmetLog.log("panel: centred on the click at x=\(Int(anchor.x)), right edge \(Int(edge))")
+                PelmetLog.log("panel: centred on \(note) at x=\(Int(anchor.x)), right edge \(Int(edge))")
             } else {
-                PelmetLog.log("panel: the click at x=\(Int(anchor.x)) is off this display, the chevron keeps the anchor")
+                PelmetLog.log("panel: \(note) at x=\(Int(anchor.x)) is off this display, the chevron keeps the anchor")
             }
         }
         // A display unplugged under an open panel leaves an edge off it.
@@ -877,6 +900,18 @@ final class PanelPresenter: RevealPresenter {
         let mid = NSPoint(x: frame.midX, y: frame.midY)
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mid, $0.frame, false) }) else { return nil }
         return Self.barBand(of: screen).intersects(frame) ? (frame, screen) : nil
+    }
+
+    /// Dimble's icon is on, but the display the panel opens on has its bar
+    /// out of sight (auto-hide, an app full screen), or the « isn't on any
+    /// bar: nothing to hang from (#202). Full screen keeps the «'s window
+    /// and the bar's where they were (2026-12-13), so it asks live mode's
+    /// test. With the icon off, the panel keeps the display's right edge.
+    private var barHidden: Bool {
+        guard appState?.settings.showStatusItem == true else { return false }
+        let screen = openScreen.flatMap { id in NSScreen.screens.first { $0.directDisplayID == id } } ?? NSScreen.underPointer
+        if let screen, LiveMirror.barOutOfSight(on: screen) { return true }
+        return appState?.chevronWindowFrame != nil && drawnChevron() == nil
     }
 
     /// The menu bar across `screen`.

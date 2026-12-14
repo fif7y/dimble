@@ -2740,6 +2740,31 @@ final class LiveMirror {
         return nil
     }
 
+    /// macOS isn't drawing `screen`'s bar: an app has it full screen, or it
+    /// hides itself. MenuBarAgent's band says it on 27.3: up only while the
+    /// bar is out of sight. The bar's own window stays listed at the top of
+    /// a full-screen Space (2026-11-23, Chrome: the cover stayed), so it
+    /// only counts when it's gone. `windows`: the on-screen list, read here
+    /// when nil.
+    static func barOutOfSight(on screen: NSScreen, windows: [[String: Any]]? = nil) -> Bool {
+        guard let id = screen.directDisplayID else { return false }
+        let top = CGDisplayBounds(id)
+        if ItemMover.hiddenBarCovers(CGPoint(x: top.midX, y: top.minY + 12)) { return true }
+        let windows = windows ?? ConcealGhostOverlay.onScreenWindows()
+        // An app window over the whole display, the bar's rows too: an app
+        // going full screen draws one from the first frame of the Space
+        // slide (topwin2, 2026-11-23), before the band or AX say it. On the
+        // desktop no window sits over the bar.
+        if let windows, windows.contains(where: { w in
+            guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowOwnerPID as String] as? pid_t) != getpid(),
+                  (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
+                  let d = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: d)
+            else { return false }
+            return f.minX <= top.minX + 1 && f.minY <= top.minY + 1 && f.maxX >= top.maxX - 1 && f.maxY >= top.maxY - 1
+        }) { return true }
+        return GlassPanel.drawnBarHeight(of: screen, fresh: true, in: windows) == nil
+    }
+
     /// Reads which displays' bars macOS isn't drawing (`barlessDisplays`),
     /// again when the last read is older than `maxAge`. Mission Control
     /// takes the bar away for a moment: a read then keeps the last one.
@@ -2751,26 +2776,9 @@ final class LiveMirror {
         let windows = ConcealGhostOverlay.onScreenWindows()
         // Without separate Spaces only the main display has a bar.
         let screens = NSScreen.screensHaveSeparateSpaces ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
-        // MenuBarAgent's band says it on 27.3: up only while the bar is out
-        // of sight. The bar's own window stays listed at the top of a
-        // full-screen Space (2026-11-23, Chrome: the cover stayed), so it
-        // only counts when it's gone.
         var missing = Set(screens.compactMap { screen -> CGDirectDisplayID? in
-            guard let id = screen.directDisplayID else { return nil }
-            let top = CGDisplayBounds(id)
-            if ItemMover.hiddenBarCovers(CGPoint(x: top.midX, y: top.minY + 12)) { return id }
-            // An app window over the whole display, the bar's rows too: an
-            // app going full screen draws one from the first frame of the
-            // Space slide (topwin2, 2026-11-23), before the band or AX say
-            // it. On the desktop no window sits over the bar.
-            if let windows, windows.contains(where: { w in
-                guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowOwnerPID as String] as? pid_t) != getpid(),
-                      (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.01,
-                      let d = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: d)
-                else { return false }
-                return f.minX <= top.minX + 1 && f.minY <= top.minY + 1 && f.maxX >= top.maxX - 1 && f.maxY >= top.maxY - 1
-            }) { return id }
-            return GlassPanel.drawnBarHeight(of: screen, fresh: true, in: windows) == nil ? id : nil
+            guard let id = screen.directDisplayID, Self.barOutOfSight(on: screen, windows: windows) else { return nil }
+            return id
         })
         if let hint = fullScreenHint, now.timeIntervalSince(hint.at) < 4 { missing.insert(hint.display) }
         if !missing.isEmpty, missionControlUp || Self.missionControlIsUp() { return barlessDisplays }

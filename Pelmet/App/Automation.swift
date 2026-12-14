@@ -20,7 +20,7 @@ enum Automation {
             PelmetLog.log("link: ignored \(url.scheme.map { String($0.prefix(20)) } ?? "?"):\(String((url.host ?? url.path).prefix(40)))")
             return
         }
-        PelmetLog.log("link: \(link.name) from \(sender.name)\(NSApp.isActive ? ", Dimble brought forward" : "")")
+        PelmetLog.log("link: \(link.name)\(link.anchorX.map { " x=\(Int($0))" } ?? "") from \(sender.name)\(NSApp.isActive ? ", Dimble brought forward" : "")")
         // The key first: it's the one a page, a mail or a chat can't know.
         if link.clicksIcon, let refusal = link.refusalForKey(LinkKey.current) ?? sender.refusalToClick {
             PelmetLog.log("link: \(link.name) refused — \(refusal)")
@@ -39,10 +39,16 @@ enum Automation {
                 case .search(let text):
                     try await focusBack()
                     appState.commandBar.open(source: "link", query: text)
-                case .show: appState.reveal([.hidden], reason: .hotkey)
-                case .showAll: appState.reveal([.hidden, .alwaysHidden], reason: .hotkey)
+                case .show(let x):
+                    appState.anchorNextReveal(atX: x)
+                    appState.reveal([.hidden], reason: .hotkey)
+                case .showAll(let x):
+                    appState.anchorNextReveal(atX: x)
+                    appState.reveal([.hidden, .alwaysHidden], reason: .hotkey)
                 case .hide: appState.hideIcons()
-                case .toggle: appState.toggle(reason: .hotkey)
+                case .toggle(let x):
+                    appState.anchorNextReveal(atX: x)
+                    appState.toggle(reason: .hotkey)
                 case .move(let icon, let section, let place):
                     try await settled(appState)
                     try await move(resolve(icon, appState), to: section, place: place, appState: appState)

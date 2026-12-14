@@ -118,6 +118,11 @@ final class AppState {
     /// it conceals: the pointer moving to another display doesn't re-route
     /// it. nil at rest.
     @ObservationIgnored private(set) var revealDecision: RevealDecision?
+    /// A link's x (#202, `AutomationLink.anchorX`): it picks the display
+    /// the link's reveal is decided on and where its panel centres. Set
+    /// right before that reveal, spent by it (the panel takes it, a bar
+    /// reveal or a conceal drops it), and never used when older than 2s.
+    @ObservationIgnored private var linkAnchor: (x: CGFloat, at: CFTimeInterval)?
     /// Per revealed section, its items left to right as the last reveal
     /// settle read them off the bar. Memory only: the panel's tile order
     /// (`PanelModel.build(drawnOrder:)`), since the bar's order is read and
@@ -1172,9 +1177,12 @@ final class AppState {
             engineStarted = true
             // Extras change size inside the same agent reflow as assertion
             // swaps — the only way their motion matches everything else's.
+            _ = MenuBarIconsBroadcast.shared
             await engine.setReflowCompanion { [weak self] revealed in
                 guard let self else { return }
                 PelmetLog.log("companion: fired revealed=\(revealed.map(\.rawValue).sorted())")
+                // A reveal the panel shows puts icons out only to film them.
+                MenuBarIconsBroadcast.shared.barReveals(!revealed.isEmpty && self.revealPresenter === self.barPresenter)
                 self.extras?.apply(
                     model: self.settings.sectionModel,
                     revealed: revealed,
@@ -1351,6 +1359,9 @@ final class AppState {
     func reveal(_ sections: Set<PelmetCore.Section>, reason: RevealReason) {
         if liveMirror.intercepts(reveal: reason, sections: sections, how: .reveal) { return }
         if anchoredShowAllAsksNothing(sections, reason) { return }
+        // A conceal this makes on the way is not the link's: its x stays for
+        // the reveal that follows.
+        let anchor = linkAnchor
         // Empty-space double-clicks bypass toggleAll, so replace the policy
         // bar at this shared entry point.
         if !transitions.anchored, pointerDisplayBehavior == .alwaysShowAll, revealPresenter === barPresenter,
@@ -1368,6 +1379,7 @@ final class AppState {
         if panelShowsReveal, case .revealed = rehide.state, RevealRouting.needsBar(reason) {
             dispatch(rehide.handle(.concealRequested))
         }
+        linkAnchor = anchor
         dispatch(rehide.handle(.revealRequested(sections, reason)))
         if panelShowsReveal, reason != .hover { panelPresenter.makeDeliberate() }
     }
@@ -1901,7 +1913,10 @@ final class AppState {
     }
 
     /// Live mode put Hidden out or back under its covers, with no reveal.
-    func chevronFaceChanged() { statusItem?.updateSymbol(revealed: isRevealedOrRevealing) }
+    func chevronFaceChanged() {
+        statusItem?.updateSymbol(revealed: isRevealedOrRevealing)
+        MenuBarIconsBroadcast.shared.liveModeShows(liveMirror.hiddenIsOut)
+    }
 
     /// Bounded poll until the engine reports swap-quiet for `interval` — the
     /// agent animates each swap, so quiet means the bar has stopped moving.
@@ -4526,6 +4541,8 @@ final class AppState {
                 }
                 revealPresenter = presenter
                 presenter.reveal(sections, reason: reason, trace: trace)
+                // A bar reveal has no use for a link's x; a panel took it.
+                linkAnchor = nil
             case .narrow(let sections):
                 // Asked only while the bar holds a settled reveal
                 // (`restoreDisplayPolicyAfterPass`): the rest goes back in
@@ -4534,6 +4551,7 @@ final class AppState {
                 if case .transitioning(target: .reveal(_, let r), _) = rehide.state { reason = r }
                 transitions.performNarrow(sections, trace: PerfTrace(kind: "narrow", reason: reason))
             case .conceal:
+                linkAnchor = nil
                 let trace = PerfTrace(kind: "conceal", reason: nil)
                 // Icons Show in Menu Bar had out go back with whatever else
                 // goes, or alone when no section was presented.
@@ -4579,12 +4597,37 @@ final class AppState {
     /// the active display's, then the primary (the first screen, never
     /// NSScreen.main: that is the key window's).
     func decidingScreen(atBar: Bool) -> NSScreen? {
+        if let x = linkAnchorX, let screen = Self.screen(atX: x) { return screen }
         let screens = NSScreen.screens
         guard screens.count > 1 else { return screens.first }
         let active = lastMouseDownDisplay.flatMap { id in screens.first { $0.directDisplayID == id } }
         return RevealRouting.decidingDisplay(
             atBar: atBar, pointer: NSScreen.underPointer, active: active, primary: screens.first
         ) { GlassPanel.drawnBarHeight(of: $0, fresh: true) != nil }
+    }
+
+    /// The link that is about to reveal gave this x (nil: none).
+    func anchorNextReveal(atX x: Double?) {
+        linkAnchor = x.map { (CGFloat($0), CACurrentMediaTime()) }
+    }
+
+    private var linkAnchorX: CGFloat? {
+        guard let linkAnchor, CACurrentMediaTime() - linkAnchor.at < 2 else { return nil }
+        return linkAnchor.x
+    }
+
+    /// The panel the link opened takes its x, once.
+    func takeLinkAnchorX() -> CGFloat? {
+        defer { linkAnchor = nil }
+        return linkAnchorX
+    }
+
+    /// The display across `x` (global points): the pointer's when displays
+    /// stacked one above the other both are.
+    static func screen(atX x: CGFloat) -> NSScreen? {
+        let across = NSScreen.screens.filter { x >= $0.frame.minX && x < $0.frame.maxX }
+        if let pointer = NSScreen.underPointer, across.contains(pointer) { return pointer }
+        return across.first
     }
 
     /// "Show hidden icons in" on the Panel tab: every display without a

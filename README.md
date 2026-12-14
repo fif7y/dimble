@@ -158,6 +158,7 @@ script.
 | --- | --- |
 | `dimble://show` | Shows the Hidden icons (`show-all` adds Always Hidden) |
 | `dimble://hide` | Puts them back (`toggle` does one or the other) |
+| `dimble://toggle?x=3740` | Opens the panel or row under that x, in points from the left of the main display (`show` and `show-all` take it too) |
 | `dimble://search?q=Tailscale` | Opens Search with the text typed in |
 | `dimble://move?icon=Tailscale&to=hidden` | Moves an icon to `visible`, `hidden` or `always-hidden` |
 | `dimble://move?icon=Tailscale&after=Bluetooth` | Moves it next to another icon (`before` works too) |

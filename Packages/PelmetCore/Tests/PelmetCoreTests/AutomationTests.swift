@@ -8,10 +8,10 @@ struct AutomationLinkTests {
     }
 
     @Test func readsEachAction() {
-        #expect(link("dimble://show") == .show)
-        #expect(link("dimble://show-all") == .showAll)
+        #expect(link("dimble://show") == .show())
+        #expect(link("dimble://show-all") == .showAll())
         #expect(link("dimble://hide") == .hide)
-        #expect(link("dimble://toggle") == .toggle)
+        #expect(link("dimble://toggle") == .toggle())
         #expect(link("dimble://search") == .search(nil))
     }
 
@@ -29,9 +29,28 @@ struct AutomationLinkTests {
     }
 
     @Test func spellingsThatMeanTheSame() {
-        #expect(link("dimble:show") == .show)
-        #expect(link("DIMBLE://Show") == .show)
-        #expect(link("dimble://show/") == .show)
+        #expect(link("dimble:show") == .show())
+        #expect(link("DIMBLE://Show") == .show())
+        #expect(link("dimble://show/") == .show())
+    }
+
+    // Another bar's button opens the row under itself (#202).
+    @Test func anXPlacesThePanel() {
+        #expect(link("dimble://toggle?x=3740") == .toggle(x: 3740))
+        #expect(link("dimble://show?x=-224.5") == .show(x: -224.5))
+        #expect(link("dimble://show-all?X=10") == .showAll(x: 10))
+        #expect(link("dimble://toggle?x=3740")?.anchorX == 3740)
+        #expect(link("dimble://toggle")?.anchorX == nil)
+        // Only the links that open the panel take one.
+        #expect(link("dimble://hide?x=3740") == .hide)
+        #expect(AutomationLink.hide.anchorX == nil)
+    }
+
+    @Test func anXDimbleCantReadIsRefused() {
+        #expect(link("dimble://toggle?x=right") == nil)
+        #expect(link("dimble://toggle?x=nan") == nil)
+        #expect(link("dimble://toggle?x=inf") == nil)
+        #expect(link("dimble://toggle?x=") == .toggle())
     }
 
     @Test func unknownLinksDoNothing() {
@@ -87,7 +106,7 @@ struct AutomationLinkTests {
         #expect(AutomationLink.open(icon: "Tailscale", key: "x").refusalForKey("") == "wrong key")
         // Links that click nothing need no key.
         #expect(AutomationLink.showIcon(icon: "Tailscale").refusalForKey(stored) == nil)
-        #expect(AutomationLink.show.refusalForKey(stored) == nil)
+        #expect(AutomationLink.show().refusalForKey(stored) == nil)
     }
 
     @Test func newKeysAreTwelveReadableCharacters() {
@@ -103,7 +122,7 @@ struct AutomationLinkTests {
     @Test func onlyOpenClicks() {
         #expect(AutomationLink.open(icon: "Tailscale", key: nil).clicksIcon)
         #expect(!AutomationLink.showIcon(icon: "Tailscale").clicksIcon)
-        #expect(!AutomationLink.show.clicksIcon)
+        #expect(!AutomationLink.show().clicksIcon)
         #expect(!AutomationLink.move(icon: "Tailscale", to: .hidden, place: nil).clicksIcon)
     }
 

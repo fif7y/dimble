@@ -20,14 +20,15 @@ public enum AutomationLink: Equatable, Sendable {
 
     /// Search, with this text typed in (nil or empty: an empty field).
     case search(String?)
-    /// The Hidden icons out.
-    case show
+    /// The Hidden icons out. `x`: where a panel or row opens (#202), see
+    /// `anchorX`.
+    case show(x: Double? = nil)
     /// Hidden and Always Hidden out.
-    case showAll
+    case showAll(x: Double? = nil)
     /// Everything back.
     case hide
     /// What the Hidden shortcut does: out, or back if they're out.
-    case toggle
+    case toggle(x: Double? = nil)
     /// An icon to a section, or next to another icon (then `to` is that
     /// icon's section unless given).
     case move(icon: String, to: Section?, place: Place?)
@@ -47,6 +48,18 @@ public enum AutomationLink: Equatable, Sendable {
         if case .open = self { true } else { false }
     }
 
+    /// Where the panel or row opens, centred on this x in global screen
+    /// points (the main display's left edge is 0), which also picks the
+    /// display (#202): another bar's button (a replacement menu bar) can
+    /// open it under itself, as a click on the empty bar does (#135). A bar
+    /// reveal has nowhere else to go and ignores it.
+    public var anchorX: Double? {
+        switch self {
+        case .show(let x), .showAll(let x), .toggle(let x): x
+        default: nil
+        }
+    }
+
     public static let scheme = "dimble"
     /// A launcher's query, not a document: longer text is cut.
     public static let maxQueryLength = 200
@@ -60,6 +73,7 @@ public enum AutomationLink: Equatable, Sendable {
     }
 
     /// `dimble://search?q=Tailscale`, `dimble://show`, `dimble:hide`,
+    /// `dimble://toggle?x=3740`,
     /// `dimble://move?icon=Tailscale&to=hidden`,
     /// `dimble://add-separator?after=HomeBar`. Nil for another scheme, an
     /// action Dimble doesn't know, or one missing what it needs.
@@ -79,15 +93,18 @@ public enum AutomationLink: Equatable, Sendable {
         }
         let place: Place? = value("after").map(Place.after) ?? value("before").map(Place.before)
         let to = value("to").flatMap(Self.section(named:))
+        // An x Dimble can't read is a typo, not "where it always opens".
+        let x = value("x").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil }
+        guard value("x") == nil || x != nil else { return nil }
         switch action {
         case "search":
             let text = parts.queryItems?.first { $0.name == "q" }?.value?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             self = .search(text.map(Self.cut))
-        case "show": self = .show
-        case "show-all": self = .showAll
+        case "show": self = .show(x: x)
+        case "show-all": self = .showAll(x: x)
         case "hide": self = .hide
-        case "toggle": self = .toggle
+        case "toggle": self = .toggle(x: x)
         case "move":
             // A `to` Dimble can't read is a typo, not "stay where it is".
             guard let icon = value("icon"), to != nil || place != nil,
