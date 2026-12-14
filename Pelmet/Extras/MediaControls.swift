@@ -1744,9 +1744,29 @@ final class ExtrasManager {
         return onBar ? statusItem.value.button.map(Self.barPoint(of:)) : CGEvent(source: nil)?.location
     }
 
+    /// 27.3, where Now Playing is a Live Activity pill: its card closes
+    /// with the pill when the re-hide takes the assertion back.
+    nonisolated private static let nowPlayingIsAPill = ProcessInfo.processInfo
+        .isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0))
+
     private func openNowPlaying(near point: CGPoint?) {
         guard let appState, let point else { return }
         Task { @MainActor in
+            // The blink below would open the card for a second and a half:
+            // live mode holds the bar while it is open instead.
+            // (Without Screen Recording live mode can't run: the blink at
+            // least shows the card for a moment.)
+            if Self.nowPlayingIsAPill, ScreenRecordingAccess.isGranted {
+                switch await appState.liveMirror.openCard(identifier: Self.nowPlayingPillIdentifier, wait: AppTiming.nowPlayingPillWait) {
+                case .opened, .leftToTheClick: break
+                case .failed(let why):
+                    PelmetLog.log("media: Now Playing — \(why)")
+                    NSSound.beep()
+                }
+                return
+            }
+            // Before 27.3 the card is Control Center's, and it stays open
+            // after the re-hide, as Camera & mic's did.
             let identifiers = [Self.nowPlayingPillIdentifier, Self.nowPlayingIdentifier]
             if !(await appState.openAudioVideoPill(near: point, identifiers: identifiers, wait: AppTiming.nowPlayingPillWait)) {
                 PelmetLog.log("media: Now Playing — no icon came back, nothing is playing")

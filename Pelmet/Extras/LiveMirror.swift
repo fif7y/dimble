@@ -526,6 +526,18 @@ nonisolated struct GapPlan: Equatable, Sendable {
 final class LiveMirror {
     /// The "Show Live Activities" setting.
     private var enabled: Bool { appState?.settings.showLiveActivities ?? false }
+    /// Live mode is wanted for its own reasons (the setting and a running
+    /// activity) or for a card one of Dimble's items opened (`openCard`).
+    private var desired: Bool { (wanted && enabled) || card != nil }
+    /// A card opened from one of Dimble's items, held open (`openCard`).
+    private struct CardHold { let identifier: String; let started = Date() }
+    private var card: CardHold?
+    /// Why the last card hold ended, for the exit that follows it.
+    private var cardEnded: String?
+    private var cardWatch: Task<Void, Never>?
+    /// From a click's `openCard` until its hold is set: a second click in
+    /// between (a double-click) is left to the first.
+    private var cardOpening = false
 
     private static let pollInterval = Duration.milliseconds(250)
     /// The AX fallback read, in ticks: the observer is the way in, this is the net.
@@ -984,12 +996,12 @@ final class LiveMirror {
     /// A conceal landed (the re-hide after a reveal): live mode that waits to
     /// come back looks now, not at the loop's next quarter second.
     func kick() {
-        guard enabled, wanted, loop != nil, !isActive, !entering, !exiting, !handingOver, !kicking else { return }
+        guard desired, loop != nil, !isActive, !entering, !exiting, !handingOver, !kicking else { return }
         kicking = true
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.kicking = false }
-            guard self.wanted, !self.isActive, !self.entering else { return }
+            guard self.desired, !self.isActive, !self.entering else { return }
             if await self.cannotEnter() == nil {
                 self.lastBlockedWhy = ""
                 await self.enter()
@@ -1112,7 +1124,7 @@ final class LiveMirror {
         if loop == nil, running { startLoop() }
         // The last activity ended: the mirror leaves now, not at the loop's
         // next tick (`exit` ignores a second call).
-        if !running, isActive, !entering, !exiting, !handingOver {
+        if !running, card == nil, isActive, !entering, !exiting, !handingOver {
             Task { @MainActor [weak self] in await self?.exit(why) }
         }
     }
@@ -1546,10 +1558,10 @@ final class LiveMirror {
         loop = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                let desired = self.wanted && self.enabled
+                let desired = self.desired
                 if self.entering || self.exiting || self.handingOver {
                     // a step is running
-                } else if !self.wanted || !self.enabled, !self.isActive {
+                } else if !desired, !self.isActive {
                     // Nothing to mirror and nothing held: no loop, no keeper,
                     // no observers until an activity starts again.
                     self.stopLoop()
@@ -1563,7 +1575,9 @@ final class LiveMirror {
                         await self.enter()
                     }
                 } else if !desired, self.isActive {
-                    await self.exit(self.enabled ? "activity ended" : "setting turned off")
+                    let why = self.cardEnded.map { "the card hold ended (\($0))" } ?? (self.enabled ? "activity ended" : "setting turned off")
+                    self.cardEnded = nil
+                    await self.exit(why)
                 } else if self.isActive, let gone = self.barGoneWhy(maxAge: 1) {
                     await self.exit(gone)
                 } else if self.isActive {
@@ -1571,7 +1585,7 @@ final class LiveMirror {
                     // Every pill off for the whole grace, not one tick: right
                     // after a start the only pill up can be one turned off
                     // while the new activity's pill is still on its way.
-                    let allOff = self.isActive && !self.entering && !self.exiting && !self.handingOver
+                    let allOff = self.isActive && self.card == nil && !self.entering && !self.exiting && !self.handingOver
                         && self.hiddenOut == nil && self.pendingReveal == nil && self.everyPillOff()
                     if self.allOffClock.due(allOff: allOff, now: Date(), grace: Self.noPillGrace) {
                         self.standDownForPillsOff()
@@ -1605,6 +1619,7 @@ final class LiveMirror {
         wallpaperWatch?.cancel(); wallpaperWatch = nil
         clockLoop?.cancel(); clockLoop = nil
         kept = [:]; remembered = [:]; keptPictures = [:]
+        cardEnded = nil
         resetRunState()
     }
 
@@ -1628,7 +1643,7 @@ final class LiveMirror {
 
     private func cannotEnter() async -> String? {
         guard let appState else { return "no app state" }
-        if Date() < retryNotBefore { return holdOffWhy }
+        if card == nil, Date() < retryNotBefore { return holdOffWhy }
         if !ScreenRecordingAccess.isGranted { return "no Screen Recording" }
         // Nothing to film when every display shows all its icons (`enter`
         // would only call the start off, again and again).
@@ -2700,6 +2715,8 @@ final class LiveMirror {
     /// took the bar meanwhile) the next quiet bar tries again.
     private func abort(_ why: String, dropAssertion: Bool = false, holdOff: Bool = false) async {
         PelmetLog.log("livemirror: enter aborted — \(why)")
+        // A reason that will be there next time too: the card can't be held.
+        if holdOff, card != nil { endCard("live mode couldn't start (\(why))") }
         changes &+= 1
         if holdOff {
             abortStrikes += 1
@@ -3214,7 +3231,7 @@ final class LiveMirror {
         defer { strayLook.cancel() }
         func real(_ side: Side) -> Bool { side.mirrors.contains { !$0.provisional } }
         func waiting(_ side: Side) -> Bool { side.mirrors.contains { $0.provisional } }
-        while Date() < by, wanted {
+        while Date() < by, desired {
             if let now = appState.chevronWindowFrame, abs(now.minX - seen.minX) > 0.5 {
                 seen = now; movedAt = Date()
             }
@@ -4698,7 +4715,7 @@ final class LiveMirror {
                 // macOS's own pill is a privacy indicator: no switch turns it
                 // off, and it stays out of the list Settings offers.
                 guard !mirror.copy.system else { mirror.hidden = false; continue }
-                mirror.hidden = off.contains(mirror.copy.name)
+                mirror.hidden = off.contains(mirror.copy.name) && card?.identifier != mirror.copy.identifier
                 if !names.contains(mirror.copy.name) { names.append(mirror.copy.name) }
             }
         }
@@ -5301,7 +5318,7 @@ final class LiveMirror {
         }
         await appState.waitUntilQuiesced(interval: 0.15, deadline: 1, poll: .milliseconds(30))
         PelmetLog.log("livemirror: retake — bar bare at \(ms())ms")
-        guard wanted else { return }
+        guard desired else { return }
         if let issue = prepIssue() { await abort("\(issue) (retake)"); return }
         guard let chevron = appState.chevronWindowFrame,
               let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -5438,7 +5455,7 @@ final class LiveMirror {
         // pill turned off counts here: when every pill is off, the loop's
         // stand-down (`PillsOffStandDown`) is what lets live mode go.
         let anyPill = sides.contains { $0.mirrors.contains { ($0.hidden || !$0.dropped) && $0.misses < 3 && !$0.provisional } }
-        if anyPill {
+        if anyPill || card != nil {
             noPillSince = nil
             emptyStrikes = 0
             noPillStrikesAwake = 0
@@ -5484,6 +5501,8 @@ final class LiveMirror {
         hiddenOut = nil
         let started = Date()
         PelmetLog.log("livemirror: exit — \(reason)")
+        // The card goes with live mode: a hold left behind would start it again.
+        if card != nil { endCard("live mode left (\(reason))"); cardEnded = nil }
         // The mirrors leave first, the way the bar's own items do (the reveal
         // animation's exit); the cover stays up until the bar beneath is back.
         mirrorsLeaving = true
@@ -5535,5 +5554,113 @@ final class LiveMirror {
         isActive = false
         lastChevron = nil
         PelmetLog.log("livemirror: exit done in \(Int(-started.timeIntervalSinceNow * 1000))ms")
+    }
+}
+
+// MARK: - Card hold (#184)
+
+extension LiveMirror {
+    enum CardResult { case opened, leftToTheClick, failed(String) }
+
+    /// Opens the card of the pill `identifier` names (Media controls' Now
+    /// Playing) and keeps it open. On 27.3 the pill is off the bar under any
+    /// assertion and its card closes with it, 0.7–1.5 s after the re-hide
+    /// (measured 2026-12-14), so live mode holds the bar for as long as the
+    /// card is open, whatever the Live Activities setting: it starts if it
+    /// isn't running, the pill shows on its cover even if Settings turned it
+    /// off, and it is pressed once it is on the bar. Live mode leaves once
+    /// the card has closed, unless an activity wants it. A click while a
+    /// card is held is outside the card, which closes it on its own.
+    func openCard(identifier: String, wait: TimeInterval) async -> CardResult {
+        guard card == nil, !cardOpening else {
+            PelmetLog.log("livemirror: card hold — a click while it holds, the click closes the card")
+            return .leftToTheClick
+        }
+        guard let appState else { return .failed("no app state") }
+        cardOpening = true
+        defer { cardOpening = false }
+        // Opened from its copy on the cover: the click closes it, as there.
+        if isActive, let hit = cardMirror(identifier), cardOpen(await cardProbe(), name: hit.mirror.copy.name) {
+            PelmetLog.log("livemirror: card hold — \"\(hit.mirror.copy.name)\" card already open, the click closes it")
+            return .leftToTheClick
+        }
+        card = CardHold(identifier: identifier)
+        PelmetLog.log("livemirror: card hold — \(isActive ? "live mode is up" : "live mode starts") for \(identifier)")
+        if isActive {
+            applyHiddenActivities()
+            for side in sides { layoutMirrors(side) }
+        } else if appState.isRevealed {
+            // Live mode only takes a hidden bar.
+            appState.concealNow()
+        }
+        if loop == nil { startLoop() }
+        kick()
+        let deadline = Date().addingTimeInterval(wait)
+        var found: (side: Side, mirror: PillMirror)?
+        while Date() < deadline, card != nil {
+            if isActive, !entering, !exiting, !handingOver, let hit = cardMirror(identifier) { found = hit; break }
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        guard let found else {
+            let why: String
+            if !isActive { why = await cannotEnter() ?? (lastBlockedWhy.isEmpty ? "live mode didn't start in \(wait)s" : lastBlockedWhy) }
+            else { why = "no \(identifier) pill on the bar" }
+            endCard(why)
+            return .failed(why)
+        }
+        let name = found.mirror.copy.name
+        let result = await pressPill("card hold", side: found.side, name: found.mirror.key)
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(100))
+            if cardOpen(await cardProbe(), name: name) {
+                PelmetLog.log("livemirror: card hold — \"\(name)\" card open \(Int(-(card?.started.timeIntervalSinceNow ?? 0) * 1000))ms after the click")
+                watchCard(name: name)
+                return .opened
+            }
+        }
+        endCard("the press (\(result)) opened no card within 1.2s")
+        return .failed("no card")
+    }
+
+    private func cardMirror(_ identifier: String) -> (side: Side, mirror: PillMirror)? {
+        for side in sides {
+            if let mirror = side.mirrors.first(where: { $0.copy.identifier == identifier && !$0.provisional && $0.misses < 3 }) {
+                return (side, mirror)
+            }
+        }
+        return nil
+    }
+
+    /// The card is open and is this pill's, or one whose owner AX doesn't name.
+    private func cardOpen(_ probe: (open: Bool, owners: [String], detail: String), name: String) -> Bool {
+        probe.open && (probe.owners.contains(name) || probe.owners.allSatisfy(\.isEmpty))
+    }
+
+    /// Two reads a quarter second apart with the card gone end the hold.
+    private func watchCard(name: String) {
+        cardWatch?.cancel()
+        cardWatch = Task { @MainActor [weak self] in
+            var closedReads = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.card != nil, !Task.isCancelled else { return }
+                guard self.isActive || self.entering else { self.endCard("live mode left"); return }
+                closedReads = self.cardOpen(await self.cardProbe(), name: name) ? 0 : closedReads + 1
+                if closedReads >= 2 { self.endCard("the card closed"); return }
+            }
+        }
+    }
+
+    private func endCard(_ why: String) {
+        guard let held = card else { return }
+        card = nil
+        cardWatch?.cancel(); cardWatch = nil
+        // Named on the exit it leads to; live mode kept for an activity has none.
+        cardEnded = (wanted && enabled) ? nil : why
+        PelmetLog.log("livemirror: card hold ends — \(why), after \(Int(-held.started.timeIntervalSinceNow * 1000))ms")
+        if isActive {
+            applyHiddenActivities()
+            for side in sides { layoutMirrors(side) }
+        }
     }
 }
