@@ -477,7 +477,9 @@ final class PelmetStatusItem {
         if !appState.accessibilityGranted {
             // Lead with the fix: nothing else in this menu works without it.
             let grant = NSMenuItem(
-                title: String(localized: "Accessibility access is off. Turn it on…"),
+                title: AccessibilityAccess.inOverrideList
+                    ? String(localized: "Dimble's access is off. Turn it on…")
+                    : String(localized: "Accessibility access is off. Turn it on…"),
                 action: #selector(AppMenuTarget.grantAccessibility), keyEquivalent: ""
             )
             grant.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?

@@ -205,8 +205,12 @@ private struct AccessStep: View {
             Spacer().frame(height: 16)
 
             Text(recovery
-                 ? LocalizedStringKey("macOS dropped Dimble's accessibility permission, which happens after some updates and reinstalls. Grant it again and everything picks up where it left off.")
-                 : "Accessibility is how Dimble sees the icons and moves them, nothing leaves your Mac. Screen Recording is optional: it lets Dimble's animation styles play over the way macOS shows and hides icons. Nothing is recorded or kept.")
+                 ? (AccessibilityAccess.inOverrideList
+                    ? LocalizedStringKey("macOS dropped Dimble's System & App Protection Override permission, which happens after some updates and reinstalls. Grant it again and everything picks up where it left off.")
+                    : "macOS dropped Dimble's accessibility permission, which happens after some updates and reinstalls. Grant it again and everything picks up where it left off.")
+                 : (AccessibilityAccess.inOverrideList
+                    ? "System & App Protection Override is how Dimble sees the icons and moves them, nothing leaves your Mac. Screen Recording is optional: it lets Dimble's animation styles play over the way macOS shows and hides icons. Nothing is recorded or kept."
+                    : "Accessibility is how Dimble sees the icons and moves them, nothing leaves your Mac. Screen Recording is optional: it lets Dimble's animation styles play over the way macOS shows and hides icons. Nothing is recorded or kept."))
                 .font(.system(size: 13))
                 .foregroundStyle(Ink.textDim)
                 .frame(maxWidth: 420, alignment: .leading)
@@ -225,7 +229,10 @@ private struct AccessStep: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Ink.text)
                 } else {
-                    Button("Grant Accessibility Access") {
+                    // 27.3 shows no dialog of its own: the press only opens
+                    // System Settings, so the button says that.
+                    Button(AccessibilityAccess.inOverrideList
+                           ? LocalizedStringKey("Open System Settings") : "Grant Accessibility Access") {
                         requestAccessibility()
                     }
                     .buttonStyle(AmberButtonStyle())
@@ -233,6 +240,17 @@ private struct AccessStep: View {
             }
             .opacity(appeared ? 1 : 0)
             .offset(y: appeared ? 0 : 18)
+
+            if AccessibilityAccess.inOverrideList, !appState.accessibilityGranted {
+                Text("Click +, choose Dimble, then Override System Protections.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Ink.textDim)
+                    .frame(maxWidth: 420, alignment: .leading)
+                    .padding(.leading, 20)
+                    .padding(.top, 8)
+                    .opacity(appeared ? 1 : 0)
+                    .offset(y: appeared ? 0 : 18)
+            }
 
             // Optional second row (issue #6): offered here with context
             // rather than as a surprise system dialog at the first hide.

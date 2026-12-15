@@ -8,6 +8,7 @@
 
 import AppKit
 import ApplicationServices
+import PelmetCore
 import PelmetEngine
 
 @MainActor
@@ -50,6 +51,14 @@ enum AccessibilityAccess {
     /// Direct TCC read, never the in-process cache.
     static var isGranted: Bool { AXIsProcessTrustedWithOptions(nil) }
 
+    /// True from macOS 27.3, where the grant sits in System & App Protection
+    /// Override and Dimble has to be added there by hand (issue #208).
+    /// `-pelmet.debug.accessPane accessibility` at launch plays 27.2's side.
+    static let inOverrideList: Bool = {
+        let forced = UserDefaults.standard.string(forKey: "pelmet.debug.accessPane").flatMap(AccessPane.init)
+        return (forced ?? .on(ProcessInfo.processInfo.operatingSystemVersion)) == .protectionOverride
+    }()
+
     /// Ask for the grant. The first press per launch is the plain path:
     /// register through the prompt API (which is what makes tccd add the
     /// row, toggled off) and open the Accessibility pane behind it. Only a
@@ -64,6 +73,8 @@ enum AccessibilityAccess {
     /// on the machine — harmless for one install, a trap for a dev running
     /// a second differently-signed copy (which also poisons the row on its
     /// own, 2026-09-06). Guarded to only ever run while NOT granted.
+    /// From 27.3 the prompt API shows no dialog and adds no row: it puts
+    /// Dimble in the pane's + menu, under Recently Requested.
     @MainActor private static var requestCount = 0
 
     @MainActor static func request() {

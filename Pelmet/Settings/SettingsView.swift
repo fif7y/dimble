@@ -1153,7 +1153,9 @@ private struct GeneralPane: View {
         if accessibility && recording {
             // One line answers to both ids (the command bar jumps by either).
             VStack(alignment: .leading, spacing: 0) {
-                grantedLine("Accessibility and Screen Recording are on.")
+                grantedLine(AccessibilityAccess.inOverrideList
+                            ? "System & App Protection Override and Screen Recording are on."
+                            : "Accessibility and Screen Recording are on.")
                     .settingAnchor("accessibility")
             }
             .settingAnchor("screenRecording")
@@ -1162,8 +1164,10 @@ private struct GeneralPane: View {
                 // The one that stops Pelmet working: the dot and the accent
                 // button. Screen Recording only polishes the motion.
                 SettingRow(
-                    title: "Accessibility",
-                    caption: "Dimble can't see or move your icons until it's on."
+                    title: AccessibilityAccess.inOverrideList ? "System & App Protection Override" : "Accessibility",
+                    caption: AccessibilityAccess.inOverrideList
+                        ? "Dimble can't see or move your icons until it's on. Click +, choose Dimble, then Override System Protections."
+                        : "Dimble can't see or move your icons until it's on."
                 ) {
                     AccentChipButton(text: "Grant access", symbol: "hand.raised.fill") {
                         AccessibilityAccess.request()
@@ -1185,7 +1189,8 @@ private struct GeneralPane: View {
                 .settingAnchor("screenRecording")
             }
             if accessibility {
-                grantedLine("Accessibility is on.")
+                grantedLine(AccessibilityAccess.inOverrideList
+                            ? "System & App Protection Override is on." : "Accessibility is on.")
                     .settingAnchor("accessibility")
             }
             if recording {

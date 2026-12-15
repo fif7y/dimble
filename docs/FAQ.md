@@ -42,12 +42,31 @@ paint. The two-finger swipe from the right edge of the trackpad always works too
 It's how Dimble sees the menu bar's items and their positions, and how clicking
 a hidden item works without revealing everything. Required.
 
+<a name="macos-27-3-access"></a>
+**On macOS 27.3, Dimble opens "System & App Protection Override". Is that right?**
+Yes. That's 27.3's name for the list Dimble has always needed (Device Control
+and Data Access up to 27.2). The one now called Accessibility only takes apps
+like screen readers and voice control. Dimble doesn't show up on its own, so
+add it there:
+
+1. In Dimble, press Open System Settings (Grant access if you're in Settings >
+   General), so macOS knows it asked.
+2. In System & App Protection Override, click **+** and choose Dimble under
+   Recently Requested. If it isn't there, use Choose App… and pick Dimble in
+   Applications.
+3. Pick **Override System Protections**, not Choose Apps, then go through
+   macOS's warnings. Dimble reads the icons of every app in the menu bar, so it
+   can't work with a short list of apps.
+
+If you turned Dimble on before updating to 27.3, it stays on.
+
 **Dimble isn't in the Accessibility list. Do I add it by hand?**
-It should appear on its own, toggled off, when Dimble opens the pane. If the
-row is missing, first check Dimble is running from Applications, not from the
-disk image or Downloads: macOS runs those copies from a temporary path, and a
-grant recorded there dies with it. Move it, relaunch, and press Grant access
-again. Adding the row with the + button works too.
+On macOS 27.3 and later, yes, the steps are above. Before 27.3 it should appear
+on its own, toggled off, when Dimble opens the pane. If the row is missing,
+first check Dimble is running from Applications, not from the disk image or
+Downloads: macOS runs those copies from a temporary path, and a grant recorded
+there dies with it. Move it, relaunch, and press Grant access again. Adding the
+row with the + button works too.
 
 **Why does Dimble ask for Screen Recording? Do I need it?**
 Only for the animation styles. macOS shows and hides menu bar icons with an
