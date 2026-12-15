@@ -7489,6 +7489,16 @@
         }
       }
     },
+    "Center on menu bar click": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centreren bij klik in menubalk"
+          }
+        }
+      }
+    },
     "Change ${setting}": {
       "localizations": {
         "de": {
@@ -20285,6 +20295,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "展开入口"
+          }
+        }
+      }
+    },
+    "Opens where you click in empty menu bar space. The chevron keeps its anchor, and a panel that is already open does not move.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent waar je op een lege plek in de menubalk klikt. De chevron blijft op zijn plek, en een paneel dat al open is, verschuift niet."
           }
         }
       }
