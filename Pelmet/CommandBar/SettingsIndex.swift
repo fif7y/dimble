@@ -49,8 +49,12 @@ enum SettingsIndex {
                     ["context menu", "empty spot", "bar menu"]),
             general("language", String(localized: "Display language"),
                     ["language", "translation", "locale"]),
-            general("accessibility", String(localized: "Accessibility"),
-                    ["permission", "access", "grant", "allow"]),
+            // 27.3's name for it, still found by the old one.
+            AccessibilityAccess.inOverrideList
+                ? general("accessibility", String(localized: "System & App Protection Override"),
+                          ["permission", "access", "grant", "allow", "accessibility", String(localized: "Accessibility")])
+                : general("accessibility", String(localized: "Accessibility"),
+                          ["permission", "access", "grant", "allow"]),
             general("screenRecording", String(localized: "Screen Recording"),
                     ["permission", "capture", "grant", "allow", "cover"]),
 

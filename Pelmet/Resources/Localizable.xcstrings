@@ -8513,6 +8513,70 @@
         }
       }
     },
+    "Click +, choose Dimble, then Override System Protections.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klick auf +, wähle Dimble und dann „Schutzfunktionen des Systems umgehen“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic en +, elige Dimble y luego «Anular protecciones del sistema»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur +, choisissez Dimble, puis « Ignorer les protections système »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai clic su +, scegli Dimble, poi «Ignora protezioni di sistema»."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+をクリックしてDimbleを選び、「システム保護を上書き」をクリックします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+를 클릭하고 Dimble를 선택한 다음 ‘시스템 보호 기능 오버라이드’를 클릭하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik op +, kies Dimble en dan ‘Opheffing systeembeveiligingen’."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique em +, escolha Dimble e depois “Ignorar Proteções do Sistema”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите +, выберите Dimble, затем «Обойти защиту системы»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按 +，选择 Dimble，然后选择“覆盖系统保护”。"
+          }
+        }
+      }
+    },
     "Click here to update Dimble to %@.": {
       "localizations": {
         "de": {
@@ -9921,6 +9985,70 @@
         }
       }
     },
+    "Dimble can't see or move your icons until it's on. Click +, choose Dimble, then Override System Protections.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble kann deine Symbole erst sehen und bewegen, wenn der Zugriff aktiv ist. Klick auf +, wähle Dimble und dann „Schutzfunktionen des Systems umgehen“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble no puede ver ni mover tus iconos hasta que esté activada. Haz clic en +, elige Dimble y luego «Anular protecciones del sistema»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble ne peut ni voir ni déplacer vos icônes tant que l’accès n’est pas activé. Cliquez sur +, choisissez Dimble, puis « Ignorer les protections système »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble non può vedere né spostare le tue icone finché non è attiva. Fai clic su +, scegli Dimble, poi «Ignora protezioni di sistema»."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにするまで、Dimbleはアイコンを認識も移動もできません。+をクリックしてDimbleを選び、「システム保護を上書き」をクリックします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜기 전에는 Dimble가 아이콘을 인식하거나 옮길 수 없습니다. +를 클릭하고 Dimble를 선택한 다음 ‘시스템 보호 기능 오버라이드’를 클릭하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble kan je symbolen pas zien of verplaatsen als het aan staat. Klik op +, kies Dimble en dan ‘Opheffing systeembeveiligingen’."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Dimble não consegue ver nem mover seus ícones até que o acesso esteja ativado. Clique em +, escolha Dimble e depois “Ignorar Proteções do Sistema”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока доступ не включён, Dimble не видит значки и не может их перемещать. Нажмите +, выберите Dimble, затем «Обойти защиту системы»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启之前，Dimble 无法识别或移动你的图标。点按 +，选择 Dimble，然后选择“覆盖系统保护”。"
+          }
+        }
+      }
+    },
     "Dimble is free. It stays that way.": {
       "localizations": {
         "de": {
@@ -10365,6 +10493,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 始终触手可及"
+          }
+        }
+      }
+    },
+    "Dimble's access is off. Turn it on…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimbles Zugriff ist aus. Einschalten …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El acceso de Dimble está desactivado. Activarlo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accès de Dimble est désactivé. L’activer…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accesso di Dimble è disattivato. Attivalo…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimbleのアクセスがオフです。オンにする…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble의 접근이 꺼져 있습니다. 켜기…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimbles toegang staat uit. Zet die aan…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O acesso do Dimble está desativado. Ativar…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ Dimble выключен. Включить…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble 的访问权限已关闭。开启…"
           }
         }
       }
@@ -20033,6 +20225,70 @@
         }
       }
     },
+    "Open System Settings": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systemeinstellungen öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes del Sistema"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir Réglages Système"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Impostazioni di Sistema"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム設定を開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Systeeminstellingen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes do Sistema"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Системные настройки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开系统设置"
+          }
+        }
+      }
+    },
     "Open Time Machine Settings…": {
       "localizations": {
         "de": {
@@ -29185,6 +29441,262 @@
         }
       }
     },
+    "System & App Protection Override": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umgehen von Schutzfunktionen für System und Apps"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anulación de las protecciones del sistema y las apps"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer les protections du système et des apps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignora protezioni di sistema e app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムとアプリの保護の上書き"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 및 앱 보호 기능 오버라이드"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opheffing systeem- en appbeveiliging"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar Proteção do Sistema e dos Apps"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обход защиты системы и приложений"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统与App保护覆盖"
+          }
+        }
+      }
+    },
+    "System & App Protection Override and Screen Recording are on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Umgehen von Schutzfunktionen für System und Apps“ und Bildschirmaufnahme sind aktiv."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Anulación de las protecciones del sistema y las apps» y grabación de pantalla están activadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Ignorer les protections du système et des apps » et l’enregistrement de l’écran sont activés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Ignora protezioni di sistema e app» e registrazione schermo sono attive."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「システムとアプリの保護の上書き」と画面収録はオンです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘시스템 및 앱 보호 기능 오버라이드’와 화면 기록이 켜져 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘Opheffing systeem- en appbeveiliging’ en schermopname staan aan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Ignorar Proteção do Sistema e dos Apps” e gravação de tela estão ativados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Обход защиты системы и приложений» и запись экрана включены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“系统与App保护覆盖”和录屏已开启。"
+          }
+        }
+      }
+    },
+    "System & App Protection Override is how Dimble sees the icons and moves them, nothing leaves your Mac. Screen Recording is optional: it lets Dimble's animation styles play over the way macOS shows and hides icons. Nothing is recorded or kept.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über „Umgehen von Schutzfunktionen für System und Apps“ sieht Dimble die Symbole und bewegt sie, nichts verlässt deinen Mac. Bildschirmaufnahme ist optional: Sie lässt Dimbles Animationsstile über dem Ein- und Ausblenden von macOS laufen. Es wird nichts aufgezeichnet oder gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Anulación de las protecciones del sistema y las apps» es cómo Dimble ve los iconos y los mueve, nada sale de tu Mac. La grabación de pantalla es opcional: permite que los estilos de animación de Dimble se reproduzcan sobre la forma en que macOS muestra y oculta los iconos. No se graba ni se guarda nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Ignorer les protections du système et des apps » est ce qui permet à Dimble de voir les icônes et de les déplacer, rien ne quitte votre Mac. L’enregistrement de l’écran est facultatif : il permet aux styles d’animation de Dimble de se jouer par-dessus la façon dont macOS affiche et masque les icônes. Rien n’est enregistré ni conservé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Ignora protezioni di sistema e app» è il modo in cui Dimble vede le icone e le sposta, nulla lascia il tuo Mac. La registrazione schermo è facoltativa: consente agli stili di animazione di Dimble di sovrapporsi al modo in cui macOS mostra e nasconde le icone. Non viene registrato né conservato nulla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「システムとアプリの保護の上書き」は、Dimbleがアイコンを認識して移動するための仕組みで、データがMacの外に出ることはありません。画面収録は任意です。Dimbleのアニメーションスタイルを、macOS標準のアイコン表示・非表示の上で再生できるようにします。何も記録・保存されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘시스템 및 앱 보호 기능 오버라이드’는 Dimble가 아이콘을 인식하고 옮기는 방식이며 어떤 것도 Mac 밖으로 나가지 않습니다. 화면 기록은 선택 사항입니다. Dimble의 애니메이션 스타일이 macOS가 아이콘을 표시하고 숨기는 방식 위에서 재생되게 합니다. 아무것도 기록하거나 저장하지 않습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Via ‘Opheffing systeem- en appbeveiliging’ ziet Dimble de symbolen en verplaatst het ze; er verlaat niets je Mac. Schermopname is optioneel: daarmee kunnen de animatiestijlen van Dimble over de manier waarop macOS symbolen toont en verbergt heen spelen. Er wordt niets opgenomen of bewaard."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Ignorar Proteção do Sistema e dos Apps” é como o Dimble vê os ícones e os move, nada sai do seu Mac. A gravação de tela é opcional: permite que os estilos de animação do Dimble rodem sobre a forma como o macOS mostra e esconde os ícones. Nada é gravado nem guardado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Обход защиты системы и приложений» — так Dimble видит значки и перемещает их, ничего не покидает ваш Mac. Запись экрана необязательна: она позволяет стилям анимации Dimble проигрываться поверх того, как macOS показывает и скрывает значки. Ничего не записывается и не хранится."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“系统与App保护覆盖”是 Dimble 识别并移动图标的方式，数据不会离开你的 Mac。录屏是可选的：它让 Dimble 的动画样式覆盖在 macOS 显示和隐藏图标的方式之上。不会录制或保存任何内容。"
+          }
+        }
+      }
+    },
+    "System & App Protection Override is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Umgehen von Schutzfunktionen für System und Apps“ ist aktiv."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Anulación de las protecciones del sistema y las apps» está activada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Ignorer les protections du système et des apps » est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Ignora protezioni di sistema e app» è attiva."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「システムとアプリの保護の上書き」はオンです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘시스템 및 앱 보호 기능 오버라이드’가 켜져 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘Opheffing systeem- en appbeveiliging’ staat aan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Ignorar Proteção do Sistema e dos Apps” está ativado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Обход защиты системы и приложений»: включено."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“系统与App保护覆盖”已开启。"
+          }
+        }
+      }
+    },
     "System extras": {
       "localizations": {
         "de": {
@@ -35645,6 +36157,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS 不允许 Dimble 移动该图标。"
+          }
+        }
+      }
+    },
+    "macOS dropped Dimble's System & App Protection Override permission, which happens after some updates and reinstalls. Grant it again and everything picks up where it left off.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hat Dimbles Berechtigung „Umgehen von Schutzfunktionen für System und Apps“ verworfen, was nach manchen Updates und Neuinstallationen passiert. Erteile sie erneut, und alles macht dort weiter, wo es aufgehört hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS retiró el permiso «Anulación de las protecciones del sistema y las apps» de Dimble, algo que ocurre tras algunas actualizaciones y reinstalaciones. Concédelo de nuevo y todo continúa donde se quedó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS a retiré l’autorisation « Ignorer les protections du système et des apps » de Dimble, ce qui arrive après certaines mises à jour et réinstallations. Accordez-la à nouveau et tout reprend là où ça s’était arrêté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS ha rimosso l’autorizzazione «Ignora protezioni di sistema e app» di Dimble, cosa che succede dopo alcuni aggiornamenti e reinstallazioni. Concedila di nuovo e tutto riprende da dove si era fermato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOSがDimbleの「システムとアプリの保護の上書き」の権限を解除しました。一部のアップデートや再インストールの後に起こることがあります。もう一度許可すれば、すべて元どおりに再開します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 Dimble의 ‘시스템 및 앱 보호 기능 오버라이드’ 권한을 해제했습니다. 일부 업데이트나 재설치 후에 일어나는 일입니다. 다시 허용하면 모든 것이 이전 상태에서 이어집니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS heeft de toestemming ‘Opheffing systeem- en appbeveiliging’ van Dimble ingetrokken; dat gebeurt na sommige updates en herinstallaties. Verleen die opnieuw en alles gaat verder waar het gebleven was."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS retirou a permissão “Ignorar Proteção do Sistema e dos Apps” do Dimble, o que acontece após algumas atualizações e reinstalações. Conceda-a de novo e tudo continua de onde parou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS сбросила разрешение Dimble «Обход защиты системы и приложений» — так бывает после некоторых обновлений и переустановок. Предоставьте его снова, и всё продолжится с того же места."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 移除了 Dimble 的“系统与App保护覆盖”权限，这在某些更新和重新安装后会发生。重新授予后，一切会从上次的状态继续。"
           }
         }
       }

@@ -251,7 +251,9 @@ On first launch Dimble asks for one permission:
 
 - **Accessibility** (required). How Dimble sees the menu bar's items and
   positions, and how clicking a hidden item works without revealing
-  everything.
+  everything. macOS 27.3 calls it System & App Protection Override, and you
+  add Dimble there with the + button
+  ([steps](docs/FAQ.md#macos-27-3-access)).
 
 Screen Recording is optional, offered next to Accessibility in onboarding
 and skippable. The animation styles use it: macOS shows and hides icons
