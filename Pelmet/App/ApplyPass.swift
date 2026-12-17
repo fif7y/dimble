@@ -22,6 +22,10 @@ struct ApplyReport: Equatable {
     /// A grouping pass that gave up before its first drag because the user
     /// was typing or pointing again: nothing moved.
     var abandoned = false
+    /// A drag or its retry was left out because the user held a mouse button.
+    var buttonHeld = false
+    /// Those never dragged at all: in `failed` too, their apps untouched.
+    var heldBack: [ItemID] = []
     /// The pass brought the hidden icons out for its plan, whatever came of
     /// it: an abandoned one still spends its try (`StrayBudget.record`).
     var revealedBar = false
@@ -378,15 +382,14 @@ enum ApplyPass {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     }
 
-    /// False when the drag is put off: a mouse button is held and the pass
-    /// is not one the user asked for (`PointerBorrow`, #159).
-    private static func waitForIdlePointer(upTo wait: TimeInterval = AppTiming.applyIdleMaxWait, askedByUser: Bool, unattended: Bool) async -> Bool {
+    /// False when the drag is put off: a mouse button is held, through the
+    /// whole wait on a pass the user asked for (`PointerBorrow`, #159).
+    private static func waitForIdlePointer(upTo wait: TimeInterval = AppTiming.applyIdleMaxWait, askedByUser: Bool) async -> Bool {
         let deadline = Date.now.addingTimeInterval(wait)
         while true {
             let verdict = PointerBorrow.verdict(
                 quietFor: secondsSincePointerActivity(), gap: AppTiming.applyIdleGap,
-                buttonDown: NSEvent.pressedMouseButtons != 0, waitedOut: Date.now >= deadline, askedByUser: askedByUser,
-                unattended: unattended
+                buttonDown: NSEvent.pressedMouseButtons != 0, waitedOut: Date.now >= deadline, askedByUser: askedByUser
             )
             switch verdict {
             case .now: return true
@@ -794,9 +797,12 @@ enum ApplyPass {
             if case .ownItem = scope { askedByUser = false }
             guard await waitForIdlePointer(
                 upTo: appState.transitions.quietApplyInFlight ? AppTiming.quietApplyIdleMaxWait : AppTiming.applyIdleMaxWait,
-                askedByUser: askedByUser, unattended: unattended
+                askedByUser: askedByUser
             ) else {
                 PelmetLog.log("apply: a mouse button is held — the drag is put off")
+                // Someone at Settings gets Retry, with their edits kept. A
+                // link's or an own item's pass has its own next try.
+                if askedByUser, !unattended { report.failed = plan.moves.map(\.item) + trappedForPass }
                 report.abandoned = true
                 return report
             }
@@ -958,12 +964,20 @@ enum ApplyPass {
             PelmetLog.log("apply: drag \(move.item.rawValue) x=\(frame.midX) → \(targetX) (after \(move.after?.rawValue ?? "-"), before \(move.before?.rawValue ?? "-"))")
             let ownItem = move.item.bundleID.map(PelmetBundle.ownIDs.contains) ?? false
             noteDrag(from: frame.midX, to: targetX, in: snap, frames: frames)
-            await ItemMover.cmdDrag(from: CGPoint(x: frame.midX, y: 12), to: CGPoint(x: targetX, y: 12), ownItem: ownItem)
+            // A held button: not a bounce, the icon was never touched.
+            guard await ItemMover.cmdDrag(from: CGPoint(x: frame.midX, y: 12), to: CGPoint(x: targetX, y: 12), ownItem: ownItem) else {
+                PelmetLog.log("apply: \(move.item.rawValue) not dragged — a mouse button is held")
+                report.buttonHeld = true
+                report.heldBack.append(move.item)
+                report.failed.append(move.item)
+                continue
+            }
             snap = await quiesced(engine, watching: move.item, appState: appState)
             appState.updateSnapshot(snap)
             frames = primaryFrames(snap, appState: appState)
             var landed = inSlot(frames)
-            var behindMenus = false
+            // No retry was made, for a reason that isn't the icon's.
+            var noRetry = false
             // One retry, re-aimed at the bounds as they sit after the reflow,
             // as a jump: an eased drag bounces whenever WindowServer refuses
             // the agent's window drag (ItemMover.cmdDrag), a jump lands.
@@ -971,13 +985,14 @@ enum ApplyPass {
                 // The first drag can have brought an app with longer menus up.
                 if let end = await menusOver(x) {
                     PelmetLog.log("apply: \(move.item.rawValue) x=\(x) is behind the front app's menus (to \(Int(end))) — no retry")
-                    behindMenus = true
+                    noRetry = true
                 }
             }
-            if !landed, !behindMenus, let x = frames[move.item]?.midX, let retryX = aim(frames), abs(retryX - x) > 4 {
+            if !landed, !noRetry, let x = frames[move.item]?.midX, let retryX = aim(frames), abs(retryX - x) > 4 {
                 PelmetLog.log("apply: retry \(move.item.rawValue) x=\(x) → \(retryX) (jump)")
                 noteDrag(from: x, to: retryX, in: snap, frames: frames)
-                await ItemMover.cmdDrag(from: CGPoint(x: x, y: 12), to: CGPoint(x: retryX, y: 12), ownItem: ownItem, jump: true)
+                noRetry = await !ItemMover.cmdDrag(from: CGPoint(x: x, y: 12), to: CGPoint(x: retryX, y: 12), ownItem: ownItem, jump: true)
+                if noRetry { report.buttonHeld = true }
                 snap = await quiesced(engine, watching: move.item, appState: appState)
                 appState.updateSnapshot(snap)
                 frames = primaryFrames(snap, appState: appState)
@@ -990,7 +1005,7 @@ enum ApplyPass {
                 report.applied.append(move.item)
                 continue
             }
-            let bounced = !behindMenus && abs(finalX - frame.midX) < 0.5
+            let bounced = !noRetry && abs(finalX - frame.midX) < 0.5
             misses = bounced && OverflowToggle.listedToggle() != nil ? misses + 1 : 0
             // Both drags landed back at the start: the item swallowed them
             // (OpenClip, 2026-09-20 18:54, two passes). Same bounce budget as

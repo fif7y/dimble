@@ -3675,7 +3675,7 @@ final class AppState {
         PelmetLog.log("apply: own \(id.rawValue) applied=\(report.applied.count) failed=\(report.failed.count) skipped=\(report.skipped.count)")
         // Put off for a held mouse button (#159): again shortly, until the
         // button is up or the item has left the bar.
-        guard !report.abandoned else { return placeOwnItemSoon(id, after: AppTiming.ownItemRetryDelay) }
+        guard !report.abandoned, !report.buttonHeld else { return placeOwnItemSoon(id, after: AppTiming.ownItemRetryDelay) }
         if !report.applied.isEmpty { await engine.writeOrderHint() }
         // Not laid out yet: a brand-new item reaches the bar's AX tree on
         // the agent's beat, and a shortcut added on a concealed bar was not
@@ -4262,13 +4262,18 @@ final class AppState {
         // transition with Apply lit (review, 2026-10-13).
         defer { applying = false; pruneSettledOrderEdits() }
         let front = NSWorkspace.shared.frontmostApplication
-        let report = await ApplyPass.run(appState: self, scope: scope)
+        var report = await ApplyPass.run(appState: self, scope: scope)
+        // A button went down after the pass's own look and stayed down:
+        // nothing dragged, so given up like a pass the user was busy for.
+        if report.buttonHeld, report.applied.isEmpty, report.failed.allSatisfy(report.heldBack.contains) {
+            report.abandoned = true
+        }
         if !report.applied.isEmpty { await engine.writeOrderHint() }
         satisfyDrawnEdits(for: report.applied)
         if let front, !report.abandoned, front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             // The processes behind the icons the pass dragged, and Pelmet:
             // the only apps the pass can have brought forward.
-            let moved = Set((report.applied + report.failed).map(\.sectionKey))
+            let moved = Set((report.applied + report.failed.filter { !report.heldBack.contains($0) }).map(\.sectionKey))
             var dragged = Set((snapshot?.items ?? []).filter { moved.contains($0.id.sectionKey) && $0.pid > 0 }.map(\.pid))
             dragged.insert(ProcessInfo.processInfo.processIdentifier)
             await restoreFocus(to: front, from: dragged)

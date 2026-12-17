@@ -14,24 +14,27 @@ import Testing
         #expect(verdict(quiet: 0, down: true, asked: false) == .putOff)
     }
 
-    /// Apply waits for the button like it waits for the pointer, then goes
-    /// on shielded as before.
-    @Test func aHeldButtonIsNotAQuietPointerForApply() {
+    /// Apply waits for the button like it waits for the pointer, and never
+    /// drags into it: a press posted on top of a held one left every window
+    /// on the Mac refusing to be dragged until a logout (2026-12-16, one
+    /// round by hand). It used to go on shielded once the wait ran out.
+    @Test func noPassEverDragsIntoAHeldButton() {
         #expect(verdict(quiet: 3, down: true, asked: true) == .wait)
-        #expect(verdict(quiet: 3, down: true, waitedOut: true, asked: true) == .shielded)
+        for asked in [true, false] {
+            for quiet in [0, 0.2, 3, 30] {
+                #expect(verdict(quiet: quiet, down: true, waitedOut: true, asked: asked) == .putOff)
+            }
+        }
     }
 
-    /// A link's or an action's Apply (#169): nobody is at Settings, so a
-    /// button still held when the wait runs out puts the pass off.
-    @Test func aHeldButtonPutsOffAnUnattendedPassAfterTheWait() {
-        func verdict(quiet: Double, down: Bool, waitedOut: Bool) -> PointerBorrow {
-            PointerBorrow.verdict(quietFor: quiet, gap: 1.5, buttonDown: down, waitedOut: waitedOut, askedByUser: true, unattended: true)
+    /// A click needs no quiet pointer, only a free button.
+    @Test func aClickWaitsForTheButtonAlone() {
+        func verdict(down: Bool, waitedOut: Bool) -> PointerBorrow {
+            PointerBorrow.verdict(quietFor: 0, gap: 0, buttonDown: down, waitedOut: waitedOut, askedByUser: true)
         }
-        #expect(verdict(quiet: 3, down: true, waitedOut: false) == .wait)
-        #expect(verdict(quiet: 8, down: true, waitedOut: true) == .putOff)
-        #expect(verdict(quiet: 0, down: true, waitedOut: true) == .putOff)
-        #expect(verdict(quiet: 2, down: false, waitedOut: false) == .now)
-        #expect(verdict(quiet: 0.2, down: false, waitedOut: true) == .shielded)
+        #expect(verdict(down: false, waitedOut: false) == .now)
+        #expect(verdict(down: true, waitedOut: false) == .wait)
+        #expect(verdict(down: true, waitedOut: true) == .putOff)
     }
 
     /// #159, again: a screen recording's Stop Recording pill was dragged

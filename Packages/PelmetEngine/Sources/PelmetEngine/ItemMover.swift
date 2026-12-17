@@ -17,6 +17,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import PelmetCore
 import Synchronization
 
 public enum ItemMover {
@@ -34,22 +35,22 @@ public enum ItemMover {
     /// before the pointer is borrowed (EngineTiming.ownItemDragIdleMaxWait).
     /// `jump`: the first drag event lands on the target, for a WindowServer
     /// that refuses the agent's window drag (see the path below).
-    public static func cmdDrag(from: CGPoint, to: CGPoint, ownItem: Bool = false, jump: Bool = false) async {
-        guard let source = CGEventSource(stateID: .hidSystemState) else { return }
+    /// False when nothing was posted: the user held a button throughout.
+    public static func cmdDrag(from: CGPoint, to: CGPoint, ownItem: Bool = false, jump: Bool = false) async -> Bool {
+        guard let source = CGEventSource(stateID: .hidSystemState) else { return false }
         // Tag every event from this source so the shield's tap can tell our
         // synthetic stream from real HID input.
         source.userData = SyntheticInput.tag
-        let originalPosition = CGEvent(source: nil)?.location
 
         // Don't grab the pointer out of the user's hand mid-motion — bounded
         // wait for a quiet gap (the shield still protects if it never comes).
-        await waitForPointerQuiet(
+        guard let shield = await borrowPointer(
+            quietFor: EngineTiming.dragIdleQuietGap,
             maxWait: ownItem ? EngineTiming.ownItemDragIdleMaxWait : EngineTiming.dragIdleMaxWait
-        )
-
-        let shield = DragShield()
-        shield.activate()
+        ) else { return false }
         defer { shield.deactivate() }
+        // Read after the wait: the hand can have moved on during it.
+        let originalPosition = CGEvent(source: nil)?.location
 
         // ⌘ rides the grab and the drag only. Set on the mouse-up too, it
         // stayed down in the HID state after every Apply (flags read
@@ -133,6 +134,7 @@ public enum ItemMover {
         if flags.contains(.maskCommand) {
             PelmetLog.log("mover: ⌘ still down after the drag (flags 0x\(String(flags.rawValue, radix: 16)))")
         }
+        return true
     }
 
     /// What `shieldedClick` did.
@@ -141,6 +143,8 @@ public enum ItemMover {
         public let point: CGPoint
         /// The wait for a full-screen app's hidden bar in ms, nil when the bar was already down.
         public let waited: Int?
+        /// False when nothing was posted: the user held a button throughout.
+        public var posted = true
     }
 
     /// One plain click at a bar point under the same shield as a drag —
@@ -158,12 +162,10 @@ public enum ItemMover {
     public static func shieldedClick(
         at point: CGPoint, or alternatives: [CGPoint] = [], button: CGMouseButton = .left, owner: pid_t? = nil
     ) async -> Click {
-        guard let source = CGEventSource(stateID: .hidSystemState) else { return Click(point: point, waited: nil) }
+        guard let source = CGEventSource(stateID: .hidSystemState) else { return Click(point: point, waited: nil, posted: false) }
         var point = point
         func ownerUnder(_ at: CGPoint) -> Bool { owner.map { pidAt(at) == $0 } ?? true }
         source.userData = SyntheticInput.tag
-        let originalPosition = CGEvent(source: nil)?.location
-        let shield = DragShield()
         // A click keeps mouse/cursor association ON, unlike a drag. The
         // shield turns it off so a drag's pointer cannot fly across the
         // screen, but with it off the pointer is decoupled from the point
@@ -174,9 +176,14 @@ public enum ItemMover {
         // and Apple's sound item were 8 of 8 either way, which is why this
         // only ever hit some apps (probed 2026-11-13). The cursor still
         // hides, so none of this shows.
-        shield.keepAssociation = true
-        shield.activate()
+        // It needs no quiet pointer, only a free button.
+        guard let shield = await borrowPointer(
+            quietFor: 0, maxWait: EngineTiming.dragIdleMaxWait, keepAssociation: true
+        ) else { return Click(point: point, waited: nil, posted: false) }
         defer { shield.deactivate() }
+        // Read after the wait: it pulled the pointer 235 pt back to where
+        // the hand was when the click was asked for (2026-12-16).
+        let originalPosition = CGEvent(source: nil)?.location
         let (downType, upType): (CGEventType, CGEventType) =
             button == .right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
         func post(_ type: CGEventType) {
@@ -282,13 +289,42 @@ public enum ItemMover {
         }.min() ?? .infinity
     }
 
-    private static func waitForPointerQuiet(maxWait: TimeInterval) async {
+    /// A mouse button physically down, as the HID layer sees it.
+    private static var buttonHeld: Bool {
+        [CGMouseButton.left, .right, .center].contains { CGEventSource.buttonState(.hidSystemState, button: $0) }
+    }
+
+    /// The shield, up, once the pointer is quiet for `gap` and no button is
+    /// held. Nil when one still is after `maxWait`: a press posted on top of
+    /// a held one wedges WindowServer, and no window an app drags itself
+    /// moves again until a logout (2026-12-16, one round by hand).
+    private static func borrowPointer(
+        quietFor gap: TimeInterval, maxWait: TimeInterval, keepAssociation: Bool = false
+    ) async -> DragShield? {
         let deadline = Date.now.addingTimeInterval(maxWait)
-        while Date.now < deadline {
-            if secondsSincePointerActivity() >= EngineTiming.dragIdleQuietGap { return }
-            try? await Task.sleep(for: EngineTiming.dragIdlePoll)
+        while true {
+            switch PointerBorrow.verdict(
+                quietFor: secondsSincePointerActivity(), gap: gap, buttonDown: buttonHeld,
+                waitedOut: Date.now >= deadline, askedByUser: true
+            ) {
+            case .wait:
+                try? await Task.sleep(for: EngineTiming.dragIdlePoll)
+                continue
+            case .putOff:
+                PelmetLog.log("mover: a mouse button is held — nothing posted")
+                return nil
+            case .shielded:
+                PelmetLog.log("mover: pointer never went quiet — dragging shielded anyway")
+            case .now:
+                break
+            }
+            let shield = DragShield()
+            shield.keepAssociation = keepAssociation
+            shield.activate()
+            // One can go down between the look above and the tap going live.
+            if !buttonHeld { return shield }
+            shield.deactivate()
         }
-        PelmetLog.log("mover: pointer never went quiet — dragging shielded anyway")
     }
 }
 

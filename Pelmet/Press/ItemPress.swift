@@ -381,7 +381,7 @@ final class ItemPress {
                 clickedElsewhere ? ", on display \($0)'s bar" : ", on the main bar (display \($0)'s had no copy to click)"
             } ?? ""
             let fullScreen = barCameDown.map { ", after the hidden bar came down (\($0)ms)" } ?? ""
-            PelmetLog.log("press: \(key.rawValue) clicked at \(ms())ms\(toggle == nil ? "" : " (« expanded)")\(bar)\(fullScreen)")
+            PelmetLog.log("press: \(key.rawValue) \(clicked.posted ? "clicked" : "not clicked, a mouse button is held,") at \(ms())ms\(toggle == nil ? "" : " (« expanded)")\(bar)\(fullScreen)")
             // The reveal and the click are behind the cover; from here the
             // real icon shows, highlighted, with its menu dropping from it.
             if AppTiming.pressCoverLiftsAfterClick, toggle == nil, let lifting = cover {
