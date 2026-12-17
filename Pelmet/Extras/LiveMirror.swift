@@ -2437,6 +2437,15 @@ final class LiveMirror {
         guard let appState, !underAnchor, !side.showsAll else { return }
         let alone = await appState.engine.itemsShownAlone()
         guard !alone.isEmpty else { return }
+        // At rest first: read while a button of Dimble's own was still
+        // leaving, the run stood up to a button's width left, and kept that
+        // gap beside the « until the next retake (2026-12-16). A reveal asked
+        // meanwhile doesn't wait, the start is called off for it.
+        let by = Date().addingTimeInterval(2)
+        while Date() < by, !standDown, pendingReveal == nil {
+            if Date() > StatusItemFader.layoutRestsAt, await appState.engine.quiesced(for: AppTiming.liveAloneRest) { break }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
         _ = await appState.engine.freshSnapshot()
         let copies = await appState.engine.barCopies()
         let bounds = side.bounds

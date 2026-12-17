@@ -235,6 +235,10 @@ enum AppTiming {
     /// (`EngineTiming.adoptionWindowDeadline`, 2.5s) to end and its icons to
     /// go, read by a walk that can take 5.5s on a busy agent.
     static let concealedBarWait: TimeInterval = 10
+    /// Live mode reads where the icons out on their own stand this long after
+    /// the bar last changed: the engine's own rest (`EngineTiming.restWalkDelay`).
+    /// Dimble's own buttons can leave later (`StatusItemFader.layoutRestsAt`).
+    static let liveAloneRest: TimeInterval = 0.5
     /// A quit waits this long for a capture stream to start and stop (90ms,
     /// 600ms at worst waiting for its frame). Below terminationStopDeadline.
     static let quitCaptureDeadline: TimeInterval = 1.5

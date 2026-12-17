@@ -28,6 +28,11 @@ enum StatusItemFader {
     private static let collapseDelay: TimeInterval = 0.26
     /// When the collapsed item leaves layout (after that reflow settles).
     private static let layoutDropDelay: TimeInterval = 0.7
+    /// When the last item hidden here is out of the layout and the bar has
+    /// closed up over it (frames read final within 120ms). Until then every
+    /// icon left of it reads too far left: by its width before the collapse,
+    /// by its spacing (16pt) before the layout drop (2026-12-16).
+    private(set) static var layoutRestsAt = Date.distantPast
     /// Ease-out for entrances.
     private static let showCurve: (Float, Float, Float, Float) = (0.16, 1, 0.3, 1)
     /// Ease-IN for exits (hold, then accelerate away) — the show curve dumped
@@ -63,6 +68,7 @@ enum StatusItemFader {
         } else {
             showFadingGhost(for: item)
             item.button?.alphaValue = 0
+            layoutRestsAt = Date().addingTimeInterval(layoutDropDelay + 0.15)
             DispatchQueue.main.asyncAfter(deadline: .now() + collapseDelay) { [weak item] in
                 guard stillCurrent() else { return }
                 item?.length = 0
