@@ -110,19 +110,31 @@ enum OverflowToggle {
     /// windows still did (2026-11-20). So both are read, the windows only
     /// when they sit on that display.
     nonisolated static func toggleFrames(onDisplay bounds: CGRect) -> [CGRect] {
+        readToggles(onDisplay: bounds).frames
+    }
+
+    /// `answered`: false when the agent left a bar's read without an answer
+    /// (it can for seconds after the hide lifts), so no « in `frames` is no
+    /// word on the bar.
+    nonisolated static func readToggles(onDisplay bounds: CGRect) -> (frames: [CGRect], answered: Bool) {
         guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: PelmetBundle.agentID).first
-        else { return [] }
+        else { return ([], false) }
         let app = AXUIElementCreateApplication(agent.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.25)
         let onDisplay = { (f: CGRect) in bounds.contains(CGPoint(x: f.midX, y: f.midY)) }
         var frames = listed(in: app, all: true).map(\.frame).filter { $0.width > 0 && onDisplay($0) }
         var windowsV: CFTypeRef?
-        axCopyAttribute(app, kAXChildrenAttribute as CFString, &windowsV)
+        var answered = axCopyAttribute(app, kAXChildrenAttribute as CFString, &windowsV) == .success
         for window in (windowsV as? [AXUIElement]) ?? [] {
             AXUIElementSetMessagingTimeout(window, 0.25)
-            guard let wf = currentFrame(of: window), onDisplay(wf) else { continue }
+            guard let wf = currentFrame(of: window) else {
+                var posV: CFTypeRef?
+                if axCopyAttribute(window, kAXPositionAttribute as CFString, &posV) == .cannotComplete { answered = false }
+                continue
+            }
+            guard onDisplay(wf) else { continue }
             var kidsV: CFTypeRef?
-            axCopyAttribute(window, kAXChildrenAttribute as CFString, &kidsV)
+            if axCopyAttribute(window, kAXChildrenAttribute as CFString, &kidsV) == .cannotComplete { answered = false }
             for kid in (kidsV as? [AXUIElement]) ?? [] {
                 AXUIElementSetMessagingTimeout(kid, 0.25)
                 guard state(of: kid) != nil, let f = currentFrame(of: kid), f.width > 0, onDisplay(f),
@@ -130,7 +142,7 @@ enum OverflowToggle {
                 frames.append(f)
             }
         }
-        return frames
+        return (frames, answered)
     }
 
     /// The agent lists the « with its extras. The sweep below stops 200pt

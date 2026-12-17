@@ -287,6 +287,18 @@ struct SettingsStoreTests {
         #expect(settings.barExtraItems(screenRecording: true).isEmpty)
     }
 
+    @Test func theIconRightOfDimblesOwnStartsAbsentAndRoundTrips() throws {
+        #expect(SettingsStore().iconRightOfButton == nil)
+        var settings = SettingsStore()
+        settings.iconRightOfButton = .bundleKey("com.apple.campo")
+        let back = try JSONDecoder().decode(SettingsStore.self, from: JSONEncoder().encode(settings))
+        #expect(back.iconRightOfButton == .bundleKey("com.apple.campo"))
+        let broken = try JSONDecoder().decode(SettingsStore.self, from: Data(#"{"iconRightOfButton":7,"statusIconAtRightEnd":true}"#.utf8))
+        #expect(broken.iconRightOfButton == nil && broken.statusIconAtRightEnd)
+        // Part of the layout, so a settings file never carries it.
+        #expect(!SettingsTransfer.export(settings).contains("iconRightOfButton"))
+    }
+
     // Nothing is turned off until the user says so, and the list survives a
     // save. A blob from before the field, or one with it unreadable, leaves
     // every pill drawn rather than hiding one nobody chose.

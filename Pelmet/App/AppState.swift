@@ -1912,6 +1912,10 @@ final class AppState {
     /// with where the icon is drawn.
     var rightEndButtonWindowFrame: NSRect? { rightEndButton?.windowFrame }
 
+    /// The icon the right-end button sits left of (#210), nil for the end or
+    /// without a button.
+    var iconRightOfButton: ItemID? { rightEndButton == nil ? nil : settings.iconRightOfButton }
+
     /// Where Dimble's icon at the right end is drawn (#168), in screen
     /// coordinates, nil without one: where the walk last saw it on the main
     /// display. Its own window is only the fallback: hung from it, the row
@@ -2902,6 +2906,7 @@ final class AppState {
         let stored = Dictionary(uniqueKeysWithValues: drawn.keys.map {
             ($0, barBasedOrder(in: $0, model: settings.sectionModel))
         })
+        let line = settings.iconRightOfButton, visibleBefore = settings.sectionModel.order[.visible] ?? []
         for section in PelmetCore.Section.allCases {
             var before: ItemID?
             for key in (drawn[section] ?? []).reversed() {
@@ -2917,6 +2922,11 @@ final class AppState {
             settings.orderEdits.order[section] = order
             settings.sectionModel.order[section] = order
         }
+        // Read from the two whole orders: the moves in between carried the
+        // line along with whatever sat at the end (review, 2026-12-16).
+        settings.iconRightOfButton = RightEndButton.next(
+            laid: settings.sectionModel.order[.visible] ?? [], over: visibleBefore, was: line
+        )
         drawingChanged()
         PelmetLog.log("automation: layout drawn, \(drawn.values.map(\.count).reduce(0, +)) icons, \(made.count) new separator(s), \(plan.missing.count) not here")
         return applyOrderEdits(wholeOrder: true, unattended: true)
@@ -3469,6 +3479,10 @@ final class AppState {
         }
         order.insert(key, at: index)
         model.order[section] = order
+        settings.iconRightOfButton = RightEndButton.next(
+            drawn: key, from: settings.sectionModel.order[.visible] ?? [], to: model.order[.visible] ?? [],
+            was: settings.iconRightOfButton
+        )
         settings.sectionModel = model
         // The drop is a drawing, the bar moves at Apply. A between-section
         // drop changes membership now and the destination's drawn order is
@@ -5342,6 +5356,40 @@ final class AppState {
                               window: chevronWindowFrame, toggle: toggle)
     }
 
+    enum NotchRoom { case enough, none(toggle: CGRect, display: CGDirectDisplayID), unread }
+
+    /// Whether macOS has the chevron stacked on its « on a notched display's
+    /// bar, for live mode: its covers hold the bar `checkChevronTrap` waits
+    /// for. The chevron's window is on the active display only, so the bar of
+    /// a notched one that isn't is read from a walk.
+    func notchRoom() async -> NotchRoom {
+        guard settings.showStatusItem else { return .enough }
+        guard let window = chevronWindowFrame else { return .unread }
+        var unread = false
+        for screen in NSScreen.screens where screen.auxiliaryTopRightArea != nil {
+            guard let display = screen.directDisplayID else { continue }
+            let bounds = CGDisplayBounds(display)
+            var chevron: CGRect? = window
+            if !screen.frame.contains(NSPoint(x: window.midX, y: window.midY)) {
+                // One bar for all displays: this one draws none.
+                guard NSScreen.screensHaveSeparateSpaces else { continue }
+                _ = await engine.freshSnapshot()
+                let copies = await engine.barCopies().first { $0.key.isPelmetChevron }?.value ?? []
+                chevron = copies.first { bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+            }
+            guard let chevron else {
+                unread = true
+                continue
+            }
+            let read = await Task.detached { OverflowToggle.readToggles(onDisplay: bounds) }.value
+            if let toggle = read.frames.first(where: { ChevronTrap.isParked(window: chevron, on: $0) }) {
+                return .none(toggle: toggle, display: display)
+            }
+            if !read.answered { unread = true }
+        }
+        return unread ? .unread : .enough
+    }
+
     private func setChevronTrapped(_ trapped: Bool, toggle: CGRect?) {
         chevronTrapToggle = trapped ? toggle : nil
         // Still behind: a yield that couldn't run when the trap began (the
@@ -5971,6 +6019,22 @@ final class AppState {
         }
     }
 
+    /// A ⌘-drag to the other side of Dimble's icon at the right end (#210).
+    /// That icon is in no stored order, so the drop can change none, and the
+    /// next pass undid it. With the button off the bar, the line moves on
+    /// with the icon it sat before, as when the editor draws that one
+    /// elsewhere: kept, it would put the button there once it's back.
+    private func noteRightOfButton(dropped: ItemID, bar items: [ObservedItem], visible: [ItemID]) {
+        let was = settings.iconRightOfButton
+        let next = rightEndButton == nil
+            ? RightEndButton.next(drawn: dropped, from: settings.sectionModel.order[.visible] ?? [], to: visible, was: was)
+            : RightEndButton.next(dropped: dropped, bar: BarAdoption.barOrder(items.map { (id: $0.id, frame: $0.frame) }), visible: visible, was: was)
+        guard next != was else { return }
+        settings.iconRightOfButton = next
+        settings.save()
+        PelmetLog.log("adopt: Dimble's icon now sits before \(next?.rawValue ?? "the end") (was \(was?.rawValue ?? "the end"))")
+    }
+
     /// `bar`: the walk read on the bar the drop landed on (`dropBar`).
     /// `offMain`: that bar is another display's, whose x says nothing
     /// against the main bar's: the chevron and positions baselines are
@@ -6016,6 +6080,9 @@ final class AppState {
             draggedID: draggedID
         ) else { return }
         for line in result.log { PelmetLog.log(line) }
+        if let draggedID {
+            noteRightOfButton(dropped: draggedID.sectionKey, bar: items, visible: result.model.order[.visible] ?? [])
+        }
         // Visible-section live order vs model order — the fold-in's inputs.
         let liveVisible = items
             .filter { settings.sectionModel.section(of: $0.id) == .visible && $0.frame != nil }

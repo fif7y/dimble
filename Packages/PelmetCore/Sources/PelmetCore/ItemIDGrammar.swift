@@ -123,6 +123,13 @@ public extension ItemID {
     /// which a plan's unlisted Visible members do on their own (`MovePlan`).
     var isPelmetButton: Bool { pelmetItem == .button }
 
+    /// An icon of the main app (the helpers host only concealed ones) whose
+    /// title the walk couldn't read.
+    var isUnnamedPelmetItem: Bool {
+        guard case .status(let bundle, "Item-0") = parsed else { return false }
+        return bundle == PelmetBundle.mainID || bundle == PelmetBundle.fallbackID
+    }
+
     /// A user-added separator. Section-managed like an extra; it moves
     /// through Apply like every own item.
     public var isPelmetSeparator: Bool { pelmetItem == .separator }

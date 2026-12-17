@@ -30,6 +30,14 @@ public enum ChevronTrap {
 
     static let slack: CGFloat = 4
 
+    /// The chevron's window stacked on the «, by the frames alone: live mode
+    /// holds its own covers over the bar, and a « for the hidden icons it
+    /// lets back stands right beside a chevron that fits, so only a real
+    /// overlap counts (parked 1310–1340 against a « at 1311–1329, #211).
+    public static func isParked(window: CGRect, on toggle: CGRect) -> Bool {
+        min(window.maxX, toggle.maxX) - max(window.minX, toggle.minX) > slack
+    }
+
     // MARK: Making room with Pelmet's own extras
 
     /// What a notched bar keeps clear right of the notch before the « takes

@@ -349,7 +349,8 @@ enum ApplyPass {
             roster: facts.roster,
             chevron: facts.chevron,
             pinned: facts.pinned,
-            ownItems: own
+            ownItems: own,
+            rightOfButton: appState.iconRightOfButton
         )
         // The stored order lists every icon, so the plan skips every one it
         // has no frame for. Only a drawn one is something Apply didn't do:
@@ -501,7 +502,8 @@ enum ApplyPass {
             roster: facts.roster,
             chevron: facts.chevron,
             pinned: facts.pinned,
-            ownItems: Set(facts.bar).subtracting(allowed).union(unlisted(in: facts, appState: appState))
+            ownItems: Set(facts.bar).subtracting(allowed).union(unlisted(in: facts, appState: appState)),
+            rightOfButton: appState.iconRightOfButton
         )
         plan.skipped = plan.skipped.filter { allowed.contains($0.0) }
         return plan
@@ -688,7 +690,8 @@ enum ApplyPass {
                 edits.order[section] = model.order[section] ?? appState.currentOrder(in: section)
             }
             // Dimble's icon at the right end is in no order (#168). Drawn here
-            // after the listed icons and before Control Center and the clock,
+            // after the listed icons and before Control Center and the clock
+            // (the plan puts it left of one dropped to its right, #210),
             // a button the walk hasn't listed yet reads "not on screen" and
             // is tried again, never "already in its slot".
             if key.isPelmetButton, var visible = edits.order[.visible] {

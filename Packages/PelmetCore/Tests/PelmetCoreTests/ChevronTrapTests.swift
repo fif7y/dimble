@@ -39,6 +39,20 @@ import Testing
         #expect(!ChevronTrap.isTrapped(iconShown: false, occlusionVisible: false, window: parkedLeft, toggle: toggleLeft))
     }
 
+    @Test func theChevronStackedOnTheToggleIsParked() {
+        // #211, a 2056pt built-in, two pills up: the « at 1311–1329.
+        #expect(ChevronTrap.isParked(window: CGRect(x: 1310, y: 0, width: 30, height: 39), on: CGRect(x: 1311, y: 1, width: 18, height: 30)))
+        // Gab's 1800pt built-in, ballast (2026-10-19).
+        #expect(ChevronTrap.isParked(window: CGRect(x: 1014, y: 0, width: 42, height: 39), on: CGRect(x: 1039, y: 1, width: 18, height: 30)))
+    }
+
+    @Test func aChevronRightBesideTheToggleIsNot() {
+        // One pill up, same Mac: the « holds the hidden icons at 1195–1213
+        // and the chevron stands next to it, drawn.
+        #expect(!ChevronTrap.isParked(window: CGRect(x: 1213, y: 0, width: 30, height: 39), on: CGRect(x: 1195, y: 1, width: 18, height: 30)))
+        #expect(!ChevronTrap.isParked(window: CGRect(x: 1210, y: 0, width: 30, height: 39), on: CGRect(x: 1195, y: 1, width: 18, height: 30)))
+    }
+
     @Test func roomIsMeasuredFromTheNotchClearance() {
         // Notch's right edge at 1010; the chevron drew at 1037 (540).
         #expect(ChevronTrap.room(leftEdge: 1037, notchMaxX: 1010) == 0)

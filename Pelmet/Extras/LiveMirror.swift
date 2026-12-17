@@ -795,6 +795,15 @@ final class LiveMirror {
     /// off in Settings (`PillsOffStandDown`); `wanted` stays false until it
     /// ends.
     private var pillsOff: PillsOffStandDown?
+    /// Set while live mode stays away because the bar of `display` ran out
+    /// of room for it (`NoRoomHold`), and how many times in a row it did.
+    private var noRoom: (hold: NoRoomHold, display: CGDirectDisplayID)?
+    private var noRoomStrikes = 0
+    /// The « moved: whether Dimble's icon went behind macOS's « is still to
+    /// be read (`leaveIfNoRoom`), and not before when: an agent that doesn't
+    /// answer is asked less and less often.
+    private var roomUnread = false
+    private var roomReadAt = Date.distantPast, roomReadWait: TimeInterval = 1
     /// How long every pill has been off: the stand-down waits `noPillGrace`
     /// of it, so a new activity's late pill lands first.
     private var allOffClock = PillsOffStandDown.Clock()
@@ -1296,9 +1305,17 @@ final class LiveMirror {
         return true
     }
 
-    private func pointerOnMirror() -> Bool {
-        let point = NSEvent.mouseLocation
-        return sides.contains { side in
+    private func pointerOnMirror() -> Bool { isOnMirror(NSEvent.mouseLocation) }
+
+    /// A hover at `point` (screen coordinates) reveals nothing: it is on a
+    /// pill, on its way to a click (`intercepts`). The panel opens from there
+    /// too, the bar staying as it is.
+    func refusesHover(at point: NSPoint) -> Bool {
+        isActive && isOnMirror(point) && !opensPanel(.hover)
+    }
+
+    private func isOnMirror(_ point: NSPoint) -> Bool {
+        sides.contains { side in
             side.mirrors.contains { !$0.dropped && !$0.container.isHidden && ($0.global?.insetBy(dx: -6, dy: -6).contains(point) ?? false) }
         }
     }
@@ -1514,6 +1531,7 @@ final class LiveMirror {
                     guard let self else { return }
                     self.backdropGeneration += 1
                     self.keptPictures = [:]
+                    self.noRoom = nil
                     guard self.isActive, !self.exiting else { return }
                     // A start or a retake in flight built its sides and covers
                     // for the old displays: it finishes, then leaves
@@ -1620,6 +1638,8 @@ final class LiveMirror {
         clockLoop?.cancel(); clockLoop = nil
         kept = [:]; remembered = [:]; keptPictures = [:]
         cardEnded = nil
+        noRoom = nil
+        noRoomStrikes = 0
         resetRunState()
     }
 
@@ -1644,6 +1664,18 @@ final class LiveMirror {
     private func cannotEnter() async -> String? {
         guard let appState else { return "no app state" }
         if card == nil, Date() < retryNotBefore { return holdOffWhy }
+        if card == nil, let display = noRoom?.display {
+            // The chevron's window follows the active display: only its place
+            // on the bar that ran out of room says anything about it.
+            let chevron = appState.chevronWindowFrame.flatMap { frame in
+                NSScreen.screens.first { $0.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) }?.directDisplayID == display ? frame : nil
+            }
+            guard let why = noRoom?.hold.ends(count: activityCount, chevronX: barIsOut ? nil : chevron?.minX, at: Date()) else {
+                return "no room for the pills beside Dimble's icon — waiting for an activity to end or an icon to leave"
+            }
+            PelmetLog.log("livemirror: \(why) — the bar is tried again")
+            noRoom = nil
+        }
         if !ScreenRecordingAccess.isGranted { return "no Screen Recording" }
         // Nothing to film when every display shows all its icons (`enter`
         // would only call the start off, again and again).
@@ -3260,6 +3292,8 @@ final class LiveMirror {
         // A full-screen app took a bar while the pills came back: a cover
         // built now would sit over it.
         if let gone = barGoneWhy(maxAge: 0) { await abort("\(gone) (settled)"); return }
+        unreadRoom()
+        if await leaveIfNoRoom() { return }
         // 4. The cover shrinks to the « where it is now; the pill is drawn.
         if let now = appState.chevronWindowFrame { lastChevron = now }
         if let chevron = lastChevron {
@@ -4751,6 +4785,65 @@ final class LiveMirror {
     /// The pills live mode has here, settled ones only.
     private var pillsUp: [PillMirror] { sides.flatMap(\.mirrors).filter { !$0.provisional && $0.misses < 3 } }
 
+    private func unreadRoom() {
+        roomUnread = true
+        roomReadAt = .distantPast
+        roomReadWait = 1
+    }
+
+    /// Live mode may leave for want of room: not while Hidden or the card is
+    /// out, nor with a reveal waiting for the start to settle (`exit` would
+    /// drop it). The room is read again after.
+    private var mayLeaveForRoom: Bool {
+        isActive && !exiting && !handingOver && card == nil && hiddenOut == nil && pendingReveal == nil
+    }
+
+    /// Live mode lets the hidden icons and every pill back onto the bar. On
+    /// a notched Mac two pills can be one too many: macOS then puts Dimble's
+    /// own icon behind its «, where the cover doesn't reach, and the « and a
+    /// cut-off pill stood in the bar for up to two minutes (#211). The bar
+    /// goes back to its hidden icons instead, with no pill, until there is
+    /// room (`NoRoomHold`).
+    ///
+    /// True when the caller stops: live mode left, or a retake or a reveal
+    /// took the bar while it was read.
+    private func leaveIfNoRoom() async -> Bool {
+        guard let appState, mayLeaveForRoom else { return false }
+        let run = changes
+        roomUnread = false
+        var room = await appState.notchRoom()
+        if changes == run, case .none = room {
+            // A reflow parks it there for a moment (`checkChevronTrap`).
+            try? await Task.sleep(for: .milliseconds(500))
+            if changes == run { room = await appState.notchRoom() }
+        }
+        guard changes == run else {
+            roomUnread = true
+            return true
+        }
+        switch room {
+        case .unread:
+            roomUnread = true
+            roomReadAt = Date().addingTimeInterval(roomReadWait)
+            roomReadWait = min(30, roomReadWait * 2)
+            return false
+        case .enough:
+            noRoom = nil
+            noRoomStrikes = 0
+            return false
+        case .none(let toggle, let display):
+            guard mayLeaveForRoom else {
+                roomUnread = true
+                return false
+            }
+            noRoomStrikes += 1
+            noRoom = (NoRoomHold(count: activityCount, strike: noRoomStrikes, now: Date()), display)
+            PelmetLog.log("livemirror: no room — Dimble's icon is behind macOS's « at \(Int(toggle.minX))..\(Int(toggle.maxX)) on display \(display), \(activityCount) activities, \(pillsUp.count) pill(s) up")
+            await exit("no room for the pills beside Dimble's icon")
+            return true
+        }
+    }
+
     /// Live mode leaves and stays down for the activities running now: a
     /// cover with no pill on it holds the bar for nothing.
     private func standDownForPillsOff() {
@@ -5382,11 +5475,12 @@ final class LiveMirror {
         tickCount += 1
         // The « moved (extras came or went, the capture indicator lit or
         // went out): the cover's end follows it.
+        var short = false
         if let chevron = appState.chevronWindowFrame, let last = lastChevron,
            abs(chevron.minX - last.minX) > 0.5 || abs(chevron.minY - last.minY) > 0.5 {
             PelmetLog.log("livemirror: re-measure — chevron \(Int(last.minX)) → \(Int(chevron.minX))")
             lastChevron = chevron
-            var short = false
+            unreadRoom()
             for side in sides {
                 if side.showsAll || isOut(side) { await measureRunEdge(side) }
                 // A picture that ends short of the « (an extra right of it,
@@ -5398,8 +5492,10 @@ final class LiveMirror {
                 }
                 if side.showsAll { noteRun(side) }
             }
-            if short { Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the « moved past the picture") } }
         }
+        // Before a retake: one taken for a chevron behind the « ends there too.
+        if roomUnread, Date() >= roomReadAt, await leaveIfNoRoom() { return }
+        if short { Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the « moved past the picture") } }
         if wallpaperWatch == nil { watchWallpaperIndex() }
         if Date().timeIntervalSince(surfaceCheckedAt) >= 2, surfaceChanged() {
             Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the wallpaper or appearance changed") }

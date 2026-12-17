@@ -491,4 +491,150 @@ import Testing
         )
         #expect(plan.moves == [Move(item: v2, after: v1, before: button)])
     }
+
+    // The log on #210: Spotlight ⌘-dragged right of Dimble's icon, the
+    // stored order unchanged by it (Spotlight is last either way), and every
+    // pass dragged it back left of the icon.
+
+    let spotlight = ItemID.bundleKey("com.apple.campo")
+
+    func plan(_ bar: [ItemID], visible: [ItemID], next: ItemID?, own: Set<ItemID> = []) -> MovePlan.Plan {
+        MovePlan.compute(
+            bar: bar, edits: OrderEdits(order: [.visible: visible]), roster: rightEndRoster,
+            chevron: chevron, pinned: [cc, clock], ownItems: own, rightOfButton: next
+        )
+    }
+
+    @Test func anIconDroppedRightOfTheButtonStaysThere() {
+        let bar = [a, chevron, v1, button, spotlight, cc, clock]
+        // Nobody said so: the button is last, as before.
+        #expect(plan(bar, visible: [v1, spotlight, cc, clock], next: nil).moves == [Move(item: spotlight, after: v1, before: button)])
+        #expect(plan(bar, visible: [v1, spotlight, cc, clock], next: spotlight).moves.isEmpty)
+        // The keeper's plan, every own icon an anchor: no drift either.
+        #expect(plan(bar, visible: [v1, spotlight, cc, clock], next: spotlight, own: [button]).moves.isEmpty)
+    }
+
+    @Test func aButtonReadWithoutItsNameKeepsItsPlaceToo() {
+        // The same log, 10:51:38: the walk read the button as `Item-0`, and
+        // Spotlight was planned back left of it.
+        let unnamed = ItemID(rawValue: "status:app.fif7y.Pelmet::Item-0")
+        let bar = [a, chevron, v1, unnamed, spotlight, cc, clock]
+        #expect(plan(bar, visible: [v1, spotlight, cc, clock], next: spotlight).moves.isEmpty)
+        #expect(plan(bar, visible: [v1, spotlight, cc, clock], next: spotlight, own: [unnamed]).moves.isEmpty)
+    }
+
+    @Test func aChevronReadWithoutItsNameIsNotTheButton() {
+        // #211's log, 20:25:15: there the nameless one was the chevron.
+        let unnamed = ItemID(rawValue: "status:app.fif7y.Pelmet::Item-0")
+        let plan = MovePlan.compute(
+            bar: [a, unnamed, v1, spotlight, cc, clock], edits: OrderEdits(order: [.visible: [v1, spotlight, cc, clock]]),
+            roster: rightEndRoster, chevron: nil, pinned: [cc, clock], rightOfButton: spotlight
+        )
+        #expect(!plan.moves.contains { $0.item == unnamed && $0.before == spotlight })
+    }
+
+    @Test func theButtonReturnsLeftOfTheIconItWasNextTo() {
+        // Switched off and on again, it is born at the bar's far left.
+        let plan = plan([button, a, chevron, v1, spotlight, cc, clock], visible: [v1, spotlight, cc, clock], next: spotlight)
+        #expect(plan.moves == [Move(item: button, after: v1, before: spotlight)])
+    }
+
+    @Test func anIconDrawnAfterTheOnesRightOfTheButtonJoinsThem() {
+        let plan = plan([a, chevron, v2, v1, button, spotlight, cc, clock], visible: [v1, spotlight, v2, cc, clock], next: spotlight)
+        #expect(plan.moves == [Move(item: v2, after: spotlight, before: cc)])
+    }
+
+    @Test func withItsNeighbourGoneTheButtonKeepsTheRestOnItsRight() {
+        // Spotlight left the bar (switched off in Control Center); v2, drawn
+        // after it, is still right of the button.
+        #expect(plan([a, chevron, v1, button, v2, cc, clock], visible: [v1, spotlight, v2, cc, clock], next: spotlight).moves.isEmpty)
+        // Nothing left right of it: last, as before.
+        #expect(plan([a, chevron, v1, v2, button, cc, clock], visible: [v1, v2, spotlight, cc, clock], next: spotlight).moves.isEmpty)
+        // No longer in Visible at all: last.
+        #expect(plan([a, chevron, v1, v2, button, cc, clock], visible: [v1, v2, cc, clock], next: spotlight).moves.isEmpty)
+    }
+}
+
+/// Which icon Dimble's own sits left of, after a ⌘-drag on the bar (#210).
+@Suite struct RightOfButtonTests {
+    let button = ItemID(rawValue: "status:app.fif7y.Pelmet::Pelmet.Button")
+    let iStat = ItemID.bundleKey("com.bjango.istatmenus.status"), spotlight = ItemID.bundleKey("com.apple.campo")
+    let weather = ItemID.bundleKey("com.weather"), other = ItemID.bundleKey("com.other")
+    let cc = ItemID.status(bundle: "com.apple.MenuBarAgent", title: "com.apple.menuextra.controlcenter")
+    let clock = ItemID.status(bundle: "com.apple.MenuBarAgent", title: "com.apple.menuextra.clock")
+
+    /// `bar` left to right, the way the walk reads it after the drop.
+    func next(dropped: ItemID, bar: [ItemID], order: [ItemID], was: ItemID? = nil) -> ItemID? {
+        RightEndButton.next(dropped: dropped, bar: bar, visible: order, was: was)
+    }
+
+    @Test func aDropRightOfTheButtonIsRemembered() {
+        #expect(next(dropped: spotlight, bar: [weather, iStat, button, spotlight, cc, clock], order: [weather, iStat, spotlight, cc, clock]) == spotlight)
+    }
+
+    @Test func aDropBackOnTheLeftForgetsIt() {
+        #expect(next(dropped: spotlight, bar: [weather, spotlight, iStat, button, cc, clock], order: [weather, spotlight, iStat, cc, clock], was: spotlight) == nil)
+        // Another icon still right of the button takes its place.
+        #expect(next(dropped: spotlight, bar: [spotlight, iStat, button, other, cc, clock], order: [spotlight, iStat, other, cc, clock], was: spotlight) == other)
+    }
+
+    @Test func withTheRememberedIconOffTheBarTheNextOneIsTheLine() {
+        // Spotlight remembered but off the bar, `other` right of the button.
+        // Dragged left, it stays left: the line can't stay before Spotlight,
+        // which `other` is still listed after.
+        #expect(next(dropped: other, bar: [weather, other, button, cc], order: [weather, spotlight, other, cc], was: spotlight) == nil)
+        // Listed before Spotlight by the drop, it is left of the line already.
+        #expect(next(dropped: other, bar: [other, weather, button, cc], order: [other, weather, spotlight, cc], was: spotlight) == spotlight)
+        // A second icon dropped further right moves no line…
+        #expect(next(dropped: weather, bar: [button, other, weather, cc], order: [spotlight, other, weather, cc], was: spotlight) == spotlight)
+        // …and neither does `other` let go where it stood.
+        #expect(next(dropped: other, bar: [weather, button, other, cc], order: [weather, spotlight, other, cc], was: spotlight) == spotlight)
+    }
+
+    @Test func theRememberedIconDroppedOutOfVisibleIsForgotten() {
+        #expect(next(dropped: spotlight, bar: [spotlight, weather, button, cc], order: [weather, cc], was: spotlight) == nil)
+    }
+
+    @Test func draggingTheButtonItselfCountsToo() {
+        #expect(next(dropped: button, bar: [weather, iStat, button, spotlight, cc, clock], order: [weather, iStat, spotlight, cc, clock]) == spotlight)
+        #expect(next(dropped: button, bar: [weather, iStat, spotlight, button, cc, clock], order: [weather, iStat, spotlight, cc, clock], was: spotlight) == nil)
+    }
+
+    @Test func aDropBetweenTheButtonAndItsNeighbourMovesTheLine() {
+        #expect(next(dropped: other, bar: [iStat, button, other, spotlight, cc], order: [iStat, other, spotlight, cc], was: spotlight) == other)
+        // Further right, the line stays where it was.
+        #expect(next(dropped: other, bar: [iStat, button, spotlight, other, cc], order: [iStat, spotlight, other, cc], was: spotlight) == spotlight)
+    }
+
+    @Test func aDropElsewhereLeavesDriftAlone() {
+        // `other` drifted right of the button by itself: a drag of another
+        // icon doesn't adopt it.
+        #expect(next(dropped: iStat, bar: [iStat, weather, button, other, cc], order: [iStat, weather, other, cc]) == nil)
+        // No button on that bar (another display's, or behind the «).
+        #expect(next(dropped: spotlight, bar: [iStat, spotlight, cc], order: [iStat, spotlight, cc], was: other) == other)
+    }
+
+    @Test func aWholeLayoutKeepsTheLineAfterTheSameIcons() {
+        func next(_ old: [ItemID], _ new: [ItemID]) -> ItemID? { RightEndButton.next(laid: new, over: old, was: spotlight) }
+        // The same layout set again, `other` not running: nothing moves.
+        #expect(next([weather, spotlight, iStat, other, cc], [weather, spotlight, iStat, other, cc]) == spotlight)
+        // One of those on its left now ends the bar: the button goes after it.
+        #expect(next([weather, spotlight, iStat, cc], [spotlight, iStat, weather, cc]) == nil)
+        // The two on its right swapped: it stays left of both.
+        #expect(next([weather, spotlight, iStat, cc], [weather, iStat, spotlight, cc]) == iStat)
+        // None of those on its left is in the layout: the end.
+        #expect(next([weather, spotlight, cc], [spotlight, cc]) == nil)
+        // It had none there: still left of them all.
+        #expect(next([spotlight, iStat, cc], [iStat, spotlight, cc]) == iStat)
+    }
+
+    @Test func theEditorMovesTheLineOnWithTheIconItSatBefore() {
+        // Drawn away, the icon after it takes the line; alone, nobody does.
+        #expect(RightEndButton.next(drawn: spotlight, from: [iStat, spotlight, other, cc], to: [spotlight, iStat, other, cc], was: spotlight) == other)
+        #expect(RightEndButton.next(drawn: spotlight, from: [iStat, spotlight, cc], to: [spotlight, iStat, cc], was: spotlight) == nil)
+        #expect(RightEndButton.next(drawn: spotlight, from: [iStat, spotlight, cc], to: [iStat, cc], was: spotlight) == nil)
+        // Another icon, or a drop back where it was, changes nothing.
+        #expect(RightEndButton.next(drawn: iStat, from: [iStat, spotlight, cc], to: [spotlight, iStat, cc], was: spotlight) == spotlight)
+        #expect(RightEndButton.next(drawn: spotlight, from: [iStat, spotlight, cc], to: [iStat, spotlight, cc], was: spotlight) == spotlight)
+    }
 }

@@ -487,8 +487,11 @@ final class MenuBarBandMonitor {
             }
         }
         // The hover zone has its own edge: entering the band on the left and
-        // sliding right still counts, leaving the zone drops the dwell.
-        let inZone = inBand && screen.map { isHoverZone(location, of: $0) } == true
+        // sliding right still counts, leaving the zone drops the dwell. A
+        // pill whose hover opens nothing is out of it: as part of the zone it
+        // spent the one dwell an entry gets, and sliding off it along the bar
+        // did nothing until the pointer left the bar and came back (#213).
+        let inZone = inBand && screen.map { isHoverZone(location, of: $0) } == true && !appState.liveMirror.refusesHover(at: location)
         if inZone, !pointerInHoverZone {
             pointerInHoverZone = true
             PelmetLog.log("band: hover zone entered at x=\(Int(location.x)) (mid \(Int(screen?.frame.midX ?? -1)))")

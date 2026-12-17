@@ -17,7 +17,7 @@ public enum SettingsTransfer {
     /// Menu Bar Layout's job) and what belongs to this Mac alone. Launch at
     /// login is a login item macOS keeps, not just the flag.
     public static let leftOut: Set<String> = [
-        "sectionModel", "orderEdits", "separators",
+        "sectionModel", "orderEdits", "separators", "iconRightOfButton",
         "onboardingCompleted", "launchAtLogin", "seededLiveActivityDefaults",
     ]
 

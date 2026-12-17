@@ -215,13 +215,16 @@ public enum MovePlan {
     /// drawn order, the others as they sit. So an icon on the wrong side of
     /// the chevron is a move even with no edit (folded in from the Tidy
     /// checkbox, Gab 2026-09-20: Apply means "make the bar match the editor").
+    /// `rightOfButton`: the icon Dimble's own sits left of at the right end
+    /// (`RightEndButton`), nil for after every Visible one.
     public static func compute(
         bar: [ItemID],
         edits: OrderEdits,
         roster: Roster,
         chevron: ItemID?,
         pinned: Set<ItemID> = [],
-        ownItems: Set<ItemID> = []
+        ownItems: Set<ItemID> = [],
+        rightOfButton: ItemID? = nil
     ) -> Plan {
         var skipped: [(ItemID, Skip)] = []
         let live = Set(bar)
@@ -272,7 +275,12 @@ public enum MovePlan {
         // own item the order kept after the clock, and Apply aimed the drag
         // past the clock: "1 not moved" on every pass (2026-09-25).
         let trailingPinned = Set(bar.reversed().prefix { pinned.contains($0) })
-        let visible = desired(.visible)
+        let listed = desired(.visible)
+        let visible = RightEndButton.placed(
+            in: listed, before: rightOfButton,
+            stored: (edits.order[.visible] ?? listed).filter { !MenuBarPolicy.isPinnedSystemItem($0) },
+            chevronNamed: chevron?.isPelmetChevron == true
+        )
         run += visible.filter { !trailingPinned.contains($0) } + visible.filter(trailingPinned.contains)
         let runs = [run]
 
