@@ -2574,6 +2574,20 @@ final class AppState {
     /// mode's own reading, so it's empty while live mode isn't running.
     private(set) var liveActivityNames: [String] = []
 
+    private static let nowPlayingNameKey = "pelmet.nowPlayingPillName.v1"
+    /// What macOS calls the Now Playing pill, in its own language: the name
+    /// its switch goes by (`hiddenLiveActivities`). Kept from the last time
+    /// it showed, so Settings lists the row when nothing plays (#184). Nil
+    /// until it has shown once, so for good before 27.3.
+    private(set) var nowPlayingPillName = UserDefaults.standard.string(forKey: nowPlayingNameKey)
+
+    func nowPlayingPillNamed(_ name: String) {
+        guard name != nowPlayingPillName else { return }
+        nowPlayingPillName = name
+        UserDefaults.standard.set(name, forKey: Self.nowPlayingNameKey)
+        PelmetLog.log("liveactivity: macOS calls the Now Playing pill \"\(name)\" — its row stays in Settings")
+    }
+
     /// Live mode is mirroring macOS's own camera and mic pill right now.
     private(set) var liveMirrorsSystemPill = false
 

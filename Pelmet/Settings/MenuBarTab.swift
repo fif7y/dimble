@@ -2039,15 +2039,19 @@ extension ExtraKind {
 struct LiveActivitiesCard: View {
     @Environment(AppState.self) private var appState
 
-    /// Running now, plus any turned off — so the list prunes itself as
-    /// activities end and every row is still one to act on. The running ones
-    /// keep the bar's order; a turned-off one that isn't running follows.
     private var names: [String] {
-        var list = appState.liveActivityNames
-        for name in appState.settings.hiddenLiveActivities.sorted() where !list.contains(name) {
-            list.append(name)
+        LiveActivityRows.names(
+            running: appState.liveActivityNames,
+            turnedOff: appState.settings.hiddenLiveActivities,
+            nowPlaying: appState.nowPlayingPillName
+        )
+    }
+
+    private var listCaption: LocalizedStringKey {
+        if let nowPlaying = appState.nowPlayingPillName {
+            return "Running now, plus \(nowPlaying) and any you've turned off."
         }
-        return list
+        return names.isEmpty ? "Nothing running right now." : "Running now, plus any you've turned off."
     }
 
     /// On means live mode draws this pill. Off leaves the real one concealed
@@ -2103,9 +2107,7 @@ struct LiveActivitiesCard: View {
                 // disappears reads as a feature that was never built.
                 if drawing {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(names.isEmpty
-                             ? "Nothing running right now."
-                             : "Running now, plus any you've turned off.")
+                        Text(listCaption)
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                         ForEach(names, id: \.self) { name in

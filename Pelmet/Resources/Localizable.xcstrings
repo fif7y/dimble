@@ -26433,6 +26433,70 @@
         }
       }
     },
+    "Running now, plus %@ and any you've turned off.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was gerade läuft, plus %@ und alles, was du ausgeschaltet hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En curso, más %@ y las que has desactivado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cours, plus %@ et celles que vous avez désactivées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In corso, più %@ e quelle che hai disattivato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中のもの、%@とオフにしたものも含みます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 실행 중인 항목, %@ 및 끈 항목입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat nu actief is, plus %@ en alles wat je hebt uitgezet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em execução, mais %@ e as que você desativou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идут сейчас, плюс «%@» и выключенные вами."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在运行的，以及“%@”和你已关闭的。"
+          }
+        }
+      }
+    },
     "Running now, plus any you've turned off.": {
       "localizations": {
         "de": {

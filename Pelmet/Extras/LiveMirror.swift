@@ -4751,6 +4751,10 @@ final class LiveMirror {
                 guard !mirror.copy.system else { mirror.hidden = false; continue }
                 mirror.hidden = off.contains(mirror.copy.name) && card?.identifier != mirror.copy.identifier
                 if !names.contains(mirror.copy.name) { names.append(mirror.copy.name) }
+                // A pill with no description goes by its identifier (`collect`).
+                if mirror.copy.identifier == ExtrasManager.nowPlayingPillIdentifier, mirror.copy.name != mirror.copy.identifier {
+                    appState?.nowPlayingPillNamed(mirror.copy.name)
+                }
             }
         }
         appState?.liveActivityNamesChanged(names)
