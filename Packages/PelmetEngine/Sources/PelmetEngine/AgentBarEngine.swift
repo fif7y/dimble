@@ -144,6 +144,8 @@ public actor AgentBarEngine: MenuBarEngine {
     /// When the last assertion swap was issued — teardown detection ignores
     /// the settle window right after a swap (items take a beat to drop out).
     private var lastSwapAt = Date.distantPast
+    /// The first refusal of this launch is looked into (`RefusalCheck`).
+    private var refusalChecked = false
     /// When one of Pelmet's own items last joined the bar (`ownItemShown`),
     /// and whether the walk at rest it is owed is still to come.
     private var ownShowAt = Date.distantPast
@@ -764,7 +766,7 @@ public actor AgentBarEngine: MenuBarEngine {
         let activationBox = ActivationBox()
         let activateStarted = Date()
         let handle = AssessmentMode.activate(allowing: allowedSystem, bundleIDs: Array(allowedBundles)) { error in
-            activationBox.resolve(error == nil)
+            activationBox.resolve(ActivationOutcome(error: error))
         }
         // Companion items change size NOW so the agent coalesces their reflow
         // with the assertion swap it's about to animate.
@@ -788,7 +790,8 @@ public actor AgentBarEngine: MenuBarEngine {
         lastSwapAt = Date()
         // Resumed by the completion the moment it lands (measured 2026-09-21:
         // the old 50ms poll made every swap read 50–55ms) or by the deadline.
-        let activated = await activationBox.wait(deadline: .seconds(EngineTiming.activationDeadline))
+        let outcome = await activationBox.wait(deadline: .seconds(EngineTiming.activationDeadline))
+        let activated = outcome == .granted
         timing.activateMS = Self.ms(since: activateStarted)
         timing.activated = activated
         // Swap order matters: activate the new state, then drop the old
@@ -799,12 +802,16 @@ public actor AgentBarEngine: MenuBarEngine {
         guard epoch == convergeEpoch else { return }
 
         if !activated {
-            PelmetLog.log("converge: assertion activation FAILED (dud completion)")
+            PelmetLog.log("converge: assertion activation FAILED — \(outcome.text) [macOS \(ProcessInfo.processInfo.operatingSystemVersionString)]")
             // The handle exists but activation never confirmed — the real hide
             // state is unknown. Drop the allowlist bookkeeping so the next
             // converge fails the no-op guard and re-swaps instead of wedging.
             activeAllowlist = nil
             eventContinuation.yield(.convergeFailed("assertion activation failed"))
+            if case .refused = outcome, !refusalChecked {
+                refusalChecked = true
+                Task { await RefusalCheck.run(bundles: Array(allowedBundles)) }
+            }
         } else {
             PelmetLog.log("converge: assertion active")
         }
@@ -956,22 +963,22 @@ public actor AgentBarEngine: MenuBarEngine {
     /// never, possibly twice). The first `resolve` wins; `wait` resumes on
     /// it at once, or with `false` at the deadline — a dud completion that
     /// lands after the deadline is ignored, as before.
-    private final class ActivationBox: @unchecked Sendable {
+    final class ActivationBox: @unchecked Sendable {
         private let lock = NSLock()
-        private var value: Bool?
-        private var waiter: CheckedContinuation<Bool, Never>?
+        private var value: ActivationOutcome?
+        private var waiter: CheckedContinuation<ActivationOutcome, Never>?
 
-        func resolve(_ success: Bool) {
+        func resolve(_ outcome: ActivationOutcome) {
             lock.lock()
             guard value == nil else { lock.unlock(); return }
-            value = success
+            value = outcome
             let waiter = self.waiter
             self.waiter = nil
             lock.unlock()
-            waiter?.resume(returning: success)
+            waiter?.resume(returning: outcome)
         }
 
-        func wait(deadline: Duration) async -> Bool {
+        func wait(deadline: Duration) async -> ActivationOutcome {
             await withCheckedContinuation { continuation in
                 lock.lock()
                 if let value {
@@ -983,7 +990,7 @@ public actor AgentBarEngine: MenuBarEngine {
                 lock.unlock()
                 Task {
                     try? await Task.sleep(for: deadline)
-                    self.resolve(false)
+                    self.resolve(.noAnswer)
                 }
             }
         }

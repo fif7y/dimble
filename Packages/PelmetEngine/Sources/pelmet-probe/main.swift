@@ -45,8 +45,8 @@ case "conceal":
     print("Activating assertion — allowed system items: all, allowed bundles: \(allowed.isEmpty ? "none" : allowed.joined(separator: ", "))")
     let done = DispatchSemaphore(value: 0)
     let assertion = AssessmentMode.activate(bundleIDs: allowed) { error in
-        if let error {
-            print("activation completion: ERROR \(error)")
+        if case .refused(let reason) = ActivationOutcome(error: error) {
+            print("activation completion: ERROR \(reason)")
         } else {
             print("activation completion: OK — third-party items should now be hidden")
         }
