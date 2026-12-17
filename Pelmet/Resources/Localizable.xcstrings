@@ -7745,6 +7745,70 @@
         }
       }
     },
+    "Center on menu bar click": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Klick in die Menüleiste zentrieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centrar en el clic en la barra de menús"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centrer sur le clic dans la barre des menus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centra sul clic nella barra dei menu"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メニューバーのクリック位置を中心に表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대를 클릭한 위치에 맞추기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centreren bij klik in menubalk"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centralizar no clique na barra de menus"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Центрировать по щелчку в строке меню"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以菜单栏点击位置居中"
+          }
+        }
+      }
+    },
     "Change ${setting}": {
       "localizations": {
         "de": {
@@ -22397,6 +22461,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "展开入口"
+          }
+        }
+      }
+    },
+    "Opens where you click in empty menu bar space. The chevron keeps its anchor, and a panel that is already open does not move.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet sich dort, wo du auf eine freie Stelle der Menüleiste klickst. Über den Pfeil öffnet es sich weiter an seinem Platz, und ein schon geöffnetes Panel bewegt sich nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se abre donde haces clic en un área vacía de la barra de menús. Desde el chevrón se abre en su sitio de siempre, y un panel ya abierto no se mueve."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’ouvre là où vous cliquez dans une zone vide de la barre des menus. Depuis le chevron, il s’ouvre toujours à sa place, et un panneau déjà ouvert ne bouge pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si apre dove fai clic in un’area vuota della barra dei menu. Dalla freccia si apre sempre al suo posto, e un pannello già aperto non si sposta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メニューバーの空いた場所をクリックした位置に開きます。シェブロンからは今までどおりの位置に開き、すでに開いているパネルは動きません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대의 빈 곳을 클릭하면 그 자리에 열립니다. 화살표로 열 때는 원래 자리에 열리고, 이미 열린 패널은 움직이지 않습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent waar je op een lege plek in de menubalk klikt. De chevron blijft op zijn plek, en een paneel dat al open is, verschuift niet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre onde você clica em uma área vazia da barra de menus. Pela seta, continua abrindo no lugar de sempre, e um painel já aberto não se move."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открывается там, где вы щёлкнули по пустой области строки меню. По стрелке открывается на прежнем месте, а уже открытая панель не сдвигается."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在菜单栏空白处点击时，会在点击的位置打开。点击箭头时仍在原来的位置打开，已打开的面板不会移动。"
           }
         }
       }
