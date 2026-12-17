@@ -11,7 +11,8 @@
 // band monitor acts on. Those moves run the same `pointerMoved` as before.
 //
 // A tap needs Accessibility (Pelmet's one hard requirement); should it
-// still fail, the monitor falls back to the NSEvent monitors.
+// still fail, or come up and hear nothing outside Dimble (`PointerHearing`),
+// the monitor falls back to the NSEvent monitors.
 
 import AppKit
 
@@ -27,6 +28,7 @@ nonisolated final class PointerMoveTap: @unchecked Sendable {
     private var displays: [Display] = []
     private var lastDisplay: Int?
     private var lastInBand = false
+    private var heard = CGEvent(source: nil)?.location ?? .zero
     private var tap: CFMachPort?
     private var tapSource: CFRunLoopSource?
     private var tapRunLoop: CFRunLoop?
@@ -45,6 +47,10 @@ nonisolated final class PointerMoveTap: @unchecked Sendable {
             lastDisplay = nil
         }
     }
+
+    /// Where it last heard the pointer, where the pointer was when it was
+    /// made until then. CG coordinates.
+    var lastHeard: CGPoint { lock.withLock { heard } }
 
     /// False when the tap could not be created.
     func start() -> Bool {
@@ -96,6 +102,7 @@ nonisolated final class PointerMoveTap: @unchecked Sendable {
         }
         let point = event.location
         let interesting: Bool = lock.withLock {
+            heard = point
             let display = displays.firstIndex { $0.bounds.contains(point) }
             let inBand = display.map { point.y < displays[$0].bandMaxY } ?? false
             let crossed = display != lastDisplay

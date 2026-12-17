@@ -14,6 +14,7 @@ final class MenuBarBandMonitor {
     /// The pointer feed: a CG tap that wakes the main thread only for moves
     /// the band cares about; the NSEvent monitors are its fallback.
     private var pointerTap: PointerMoveTap?
+    private var hearing = PointerHearing()
     /// Swallows the right-click Pelmet's bar menu answers, so macOS's own
     /// never draws (#140). Nil where Accessibility would not give a tap.
     private var rightClickTap: BarRightClickTap?
@@ -164,24 +165,13 @@ final class MenuBarBandMonitor {
             rebuildScreenGeometry()
         } else {
             PelmetLog.log("band: pointer tap unavailable — NSEvent monitors instead")
-            mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
-                self?.pointerMoved()
-            }
-            // Global monitors never see the app's OWN events. While Pelmet is
-            // the active app — after Settings or onboarding closes it stays
-            // active with no window until the user clicks elsewhere — every
-            // menubar mouseMoved is Pelmet's own, and hovers went blind
-            // (2026-09-08: "the first few hovers after closing Settings do
-            // nothing"). The tap sees its own process's events.
-            localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] event in
-                self?.pointerMoved()
-                return event
-            }
+            listenWithMonitors()
         }
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] event in
             if event.type == .leftMouseDown { self?.lastLeftDown = (event.locationInWindow, event.timestamp) }
+            self?.checkPointerTap(at: event)
             self?.clicked(event)
         }
         // Presses on Pelmet's own items come to Pelmet, not the global monitor.
@@ -199,6 +189,37 @@ final class MenuBarBandMonitor {
         }
     }
 
+    /// The slower way to hear the pointer: every move on the main thread.
+    private func listenWithMonitors() {
+        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
+            self?.pointerMoved()
+        }
+        // Global monitors never see the app's OWN events. While Pelmet is
+        // the active app — after Settings or onboarding closes it stays
+        // active with no window until the user clicks elsewhere — every
+        // menubar mouseMoved is Pelmet's own, and hovers went blind
+        // (2026-09-08: "the first few hovers after closing Settings do
+        // nothing"). The tap sees its own process's events.
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] event in
+            self?.pointerMoved()
+            return event
+        }
+    }
+
+    /// A click in another app, with the pointer somewhere the tap never heard
+    /// it go: macOS gives this tap Dimble's own moves only. The monitors hear
+    /// them all, with no access needed. Dimble's own presses put the pointer
+    /// there without a move, so they say nothing about the tap.
+    private func checkPointerTap(at click: NSEvent) {
+        guard let pointerTap, let pointer = CGEvent(source: nil)?.location,
+              click.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()),
+              hearing.isDeaf(heard: pointerTap.lastHeard, pointer: pointer) else { return }
+        PelmetLog.log("band: the pointer tap hears nothing outside Dimble — NSEvent monitors instead (listen=\(CGPreflightListenEventAccess()) post=\(CGPreflightPostEventAccess()))")
+        pointerTap.stop()
+        self.pointerTap = nil
+        listenWithMonitors()
+    }
+
     /// Accessibility arrived after `start`. A tap made before it comes up
     /// but sees only the pointer over Pelmet's own windows, so hover worked
     /// in Settings and nowhere else until the next launch (#116: an update
@@ -209,6 +230,7 @@ final class MenuBarBandMonitor {
         guard tap.start() else { return }
         pointerTap?.stop()
         pointerTap = tap
+        hearing = PointerHearing()
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         if let localMouseMonitor { NSEvent.removeMonitor(localMouseMonitor) }
         mouseMonitor = nil
