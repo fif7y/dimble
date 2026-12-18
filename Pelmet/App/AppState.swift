@@ -36,6 +36,9 @@ final class AppState {
     /// General tab is up (no watcher — nothing in the app depends on it).
     private(set) var screenRecordingGranted = ScreenRecordingAccess.isGranted
     private(set) var engineCanHide = true
+    /// macOS refused the hide assertion (27.4) and Dimble can't write the
+    /// Menu Bar Controls switches yet: the menu leads with the fix.
+    private(set) var switchAccessNeeded = false
     /// Settings window tab. Owned here (not view @State) so every window
     /// open can reset it to General — reopening straight onto the Menu Bar
     /// tab fired its full-reveal preview unprompted.
@@ -6326,6 +6329,28 @@ final class AppState {
         case .convergeFailed:
             // Surfaced in Settings as a banner; never silently retried in a loop.
             break
+        case .switchAccessNeeded:
+            switchAccessNeeded = true
         }
+    }
+
+    /// macOS 27.4: picking the switches' folder once in an open panel gives
+    /// Dimble lasting access to Menu Bar Controls (macOS's App Data
+    /// permission). The plain permission prompt never shows for it.
+    func requestSwitchAccess() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = MenuBarSwitches.preferencesFolder
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.message = String(localized: "On this version of macOS, Dimble can only hide an app's icons by switching the app off in System Settings › Menu Bar. Click Allow to let Dimble change those switches. Every app it switches off comes back when Dimble quits.")
+        panel.prompt = String(localized: "Allow")
+        NSApp.activate()
+        let chose = panel.runModal() == .OK
+        let granted = MenuBarSwitches.hasAccess
+        PelmetLog.log("switches: access panel \(chose ? "chose \(panel.urls.map(\.path))" : "cancelled") — access \(granted ? "granted" : "still missing")")
+        guard granted else { return }
+        switchAccessNeeded = false
+        Task { await engine.switchAccessChanged() }
     }
 }

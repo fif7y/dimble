@@ -45,6 +45,9 @@ enum EngineTiming {
         guard let previous, emptyFor >= emptyAXFlatRetryWindow else { return emptyAXSlowRetryDelay }
         return min(previous * 2, emptyAXSlowRetryMax)
     }
+    /// macOS 27.4's switch fallback: MenuBarAgent applies a Menu Bar
+    /// Controls switch 0.8–1.5s after the write (measured 2026-12-18, 27.3).
+    static let switchApplyLag: TimeInterval = 1.0
     /// Ignore teardown signals inside this window after a swap (AX drop-out lag).
     static let teardownSettleWindow: TimeInterval = 3
     /// Assertion activation completion: deadline for a dud completion

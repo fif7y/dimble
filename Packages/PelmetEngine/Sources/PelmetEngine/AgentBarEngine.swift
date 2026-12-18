@@ -146,6 +146,16 @@ public actor AgentBarEngine: MenuBarEngine {
     private var lastSwapAt = Date.distantPast
     /// The first refusal of this launch is looked into (`RefusalCheck`).
     private var refusalChecked = false
+    /// macOS 27.4 refuses the assertion outright (#212): from the first
+    /// refusal of the launch, hiding goes through the per-app switches in
+    /// Menu Bar Controls instead (`MenuBarSwitches`). Never on 27.3 or older.
+    private var switchFallback = false
+    /// The app was told once this launch that the switches need access.
+    private var switchAccessAsked = false
+    /// `stop()` put every app back: no converge switches one off after it.
+    private var stopped = false
+    /// The switch record was checked after a granted assertion.
+    private var switchesReconciled = false
     /// When one of Pelmet's own items last joined the bar (`ownItemShown`),
     /// and whether the walk at rest it is owed is still to come.
     private var ownShowAt = Date.distantPast
@@ -194,6 +204,11 @@ public actor AgentBarEngine: MenuBarEngine {
     public func start() async {
         guard !started else { return }
         started = true
+        // Switched off by a run on 27.4 that never put them back (a crash,
+        // an OS rolled back): only the fallback ever holds them off.
+        if !MenuBarSwitches.fallbackAllowed {
+            MenuBarSwitches.restoreAll("not macOS 27.4 or later")
+        }
         observeSession()
         _ = await refreshSnapshot()
     }
@@ -205,6 +220,9 @@ public actor AgentBarEngine: MenuBarEngine {
     public func stop() async {
         for (center, token) in sessionObservers { center.removeObserver(token) }
         sessionObservers = []
+        // The switches outlive Dimble: every app it switched off comes back.
+        stopped = true
+        MenuBarSwitches.restoreAll("quit")
         invalidateAssertion()
         // Ends any `for await` over `events` instead of hanging it forever.
         eventContinuation.finish()
@@ -672,6 +690,10 @@ public actor AgentBarEngine: MenuBarEngine {
 
     /// Nothing to hide and extras are allowed back: drop the assertion.
     private func dropAssertionPath(plan: ConvergePlan, snapshot: EngineSnapshot, epoch: Int) async {
+        if switchFallback {
+            await applySwitches(plan: plan, snapshot: snapshot, epoch: epoch)
+            return
+        }
         invalidateAssertion()
         notifyReflowCompanion()
         if lifted {
@@ -705,6 +727,10 @@ public actor AgentBarEngine: MenuBarEngine {
     /// guard, assertion activation (activate new THEN invalidate previous),
     /// snapshot stamping, and the off-critical-path verify kickoff.
     private func performSwap(plan: ConvergePlan, snapshot: EngineSnapshot, epoch: Int) async {
+        if switchFallback {
+            await applySwitches(plan: plan, snapshot: snapshot, epoch: epoch)
+            return
+        }
         let concealable = plan.concealable
         let allowedSystem = plan.allowedSystem
         let allowedBundles = plan.allowedBundles
@@ -812,8 +838,21 @@ public actor AgentBarEngine: MenuBarEngine {
                 refusalChecked = true
                 Task { await RefusalCheck.run(bundles: Array(allowedBundles)) }
             }
+            if case .refused = outcome, MenuBarSwitches.fallbackAllowed {
+                switchFallback = true
+                invalidateAssertion()
+                PelmetLog.log("switches: macOS refused the assertion — hiding through Menu Bar Controls from now on")
+                await applySwitches(plan: plan, snapshot: snapshot, epoch: epoch)
+                return
+            }
         } else {
             PelmetLog.log("converge: assertion active")
+            // Apps a refused launch switched off come back once macOS takes
+            // the assertion again (an update that lifts the refusal).
+            if !switchesReconciled {
+                switchesReconciled = true
+                MenuBarSwitches.restoreAll("macOS took the assertion")
+            }
         }
         // Stamp the concealed set NOW — observers must union it from the
         // moment the swap is issued — on the pre-swap items: the post-swap
@@ -839,6 +878,100 @@ public actor AgentBarEngine: MenuBarEngine {
         setAsideConcealed = plan.setAside
         Task { await self.walkAfterSwap(concealable: concealable, epoch: epoch) }
     }
+
+    /// The fallback's swap: the plan's concealable bundles go off the bar
+    /// through their Menu Bar Controls switches, the ones Dimble switched
+    /// off and no longer conceals come back. A reveal is the same call with
+    /// a smaller set. macOS's own items have no switch here and stay.
+    private func applySwitches(plan: ConvergePlan, snapshot: EngineSnapshot, epoch: Int) async {
+        guard !stopped else { return }
+        // A lift drops the assertion and every icon shows: here, every app
+        // Dimble switched off comes back.
+        let concealable = plan.dropAssertion ? Set<String>() : plan.concealable
+        // No no-op guard: the list is read every converge (sub-millisecond),
+        // so a switch flipped in System Settings is caught by the next one.
+        guard MenuBarSwitches.hasAccess, let list = MenuBarSwitches.read() else {
+            timing.outcome = .activationNil
+            if !switchAccessAsked {
+                switchAccessAsked = true
+                PelmetLog.log("switches: no access to Menu Bar Controls yet — nothing hides until the folder is allowed")
+                eventContinuation.yield(.switchAccessNeeded)
+            }
+            return
+        }
+        // Switches are per entry: an icon from a helper is switched by the
+        // app that lists it, and an entry switches every icon it lists. One
+        // with an icon on the bar outside Hidden (in Visible) stays on.
+        let owners = list.owners
+        func entry(_ bundle: String) -> String { owners[bundle] ?? bundle }
+        let keptOn = Set(snapshot.items.compactMap(\.id.bundleID).filter { !concealable.contains($0) }.map(entry))
+        let switchPlan = MenuBarSwitchPlan.compute(
+            concealable: Set(concealable.map(entry)).subtracting(keptOn),
+            switches: list.allowed,
+            switchedOff: MenuBarSwitches.switchedOff,
+            exempt: Self.identityExemptBundles
+        )
+        var changes: [String: Bool] = [:]
+        for id in switchPlan.turnOff { changes[id] = false }
+        for id in switchPlan.turnOn { changes[id] = true }
+        if !changes.isEmpty || companionSections != revealedSections { notifyReflowCompanion() }
+        // Recorded before the write: a crash between the two must not leave
+        // an app off with no record (it would read as the user's own). One
+        // the write didn't switch off drops out at the next plan (it's on).
+        let record = MenuBarSwitches.switchedOff
+        if !switchPlan.turnOff.isSubset(of: record) {
+            MenuBarSwitches.switchedOff = record.union(switchPlan.turnOff)
+        }
+        guard let changed = MenuBarSwitches.write(changes) else {
+            timing.outcome = .activationNil
+            PelmetLog.log("switches: write failed (off \(switchPlan.turnOff.sorted()), on \(switchPlan.turnOn.sorted()))")
+            eventContinuation.yield(.convergeFailed("menu bar switches not written"))
+            return
+        }
+        // Written, so the record follows even for a superseded converge:
+        // the newer one plans from it.
+        MenuBarSwitches.switchedOff = switchPlan.switchedOff
+        guard epoch == convergeEpoch else { return }
+        // Hidden for real: the concealable bundles whose entry is switched
+        // off now. A bundle with no switch stays on the bar and must not be
+        // stamped concealed.
+        let hidden = concealable.filter { switchPlan.switchedOff.contains(entry($0)) }
+        activeConcealable = hidden
+        let concealed = plan.concealed.filter { $0.bundleID.map(hidden.contains) ?? false }
+        setAsideConcealed = plan.setAside
+        guard !changed.isEmpty else {
+            // Nothing moves on the bar: bookkeeping only, as a no-op swap.
+            timing.outcome = .noop
+            if let last = lastSnapshot, last.concealed != concealed {
+                lastSnapshot = EngineSnapshot(
+                    items: snapshot.items, concealed: concealed, takenAt: snapshot.takenAt, shownAlone: shownAlone,
+                    itemsAtRest: snapshot.itemsAtRest
+                )
+            }
+            return
+        }
+        // MenuBarAgent applies a switch about a second after the write: the
+        // walk at rest and the covers' settle count from then, not now.
+        lastSwapAt = Date().addingTimeInterval(EngineTiming.switchApplyLag)
+        let keptNote = keptOn.intersection(Set(concealable.map(entry))).sorted()
+        PelmetLog.log("switches: off \(switchPlan.turnOff.sorted()), on \(switchPlan.turnOn.sorted()), held \(switchPlan.switchedOff.count)\(switchPlan.noSwitch.isEmpty ? "" : ", no switch \(switchPlan.noSwitch.sorted())")\(keptNote.isEmpty ? "" : ", kept on for a visible icon \(keptNote)")")
+        timing.outcome = .swapped
+        lastSnapshot = EngineSnapshot(
+            items: snapshot.items, concealed: concealed, takenAt: Date(), shownAlone: shownAlone, itemsAtRest: false
+        )
+        Task { await self.walkAfterSwap(concealable: hidden, epoch: epoch, what: "switch") }
+    }
+
+    /// The user allowed (or took back) the switch folder: the next converge
+    /// writes the switches from scratch.
+    public func switchAccessChanged() async {
+        switchAccessAsked = false
+        await converge()
+    }
+
+    /// Whether hiding runs through the Menu Bar Controls switches (macOS
+    /// refused the assertion on 27.4 or later this launch).
+    public var hidesWithSwitches: Bool { switchFallback }
 
     /// An item press found no icon for `key` with the native « expanded,
     /// which hides nothing then: its app removed it. Out of the carried
@@ -938,18 +1071,16 @@ public actor AgentBarEngine: MenuBarEngine {
     /// has superseded this one — that converge owns the state now.
     private func verifyConcealment(of concealable: Set<String>) async {
         let deadline = Date().addingTimeInterval(EngineTiming.verifyWindow)
+        var stillVisible: Set<String> = []
         while Date() < deadline {
             try? await Task.sleep(for: EngineTiming.verifyPoll)
             guard activeConcealable == concealable else { return }
             let check = await refreshSnapshot()
-            let stillVisible = check.items.contains { item in
-                guard let bundle = item.id.bundleID else { return false }
-                return concealable.contains(bundle)
-            }
-            if !stillVisible { return }
+            stillVisible = Set(check.items.compactMap(\.id.bundleID).filter(concealable.contains))
+            if stillVisible.isEmpty { return }
         }
         guard activeConcealable == concealable else { return }
-        PelmetLog.log("converge: STILL VISIBLE after verify window")
+        PelmetLog.log("converge: STILL VISIBLE after verify window \(stillVisible.sorted())")
         // The assertion claims these bundles are hidden but reality disagrees
         // (dud activation, or macOS tore the assertion down externally). Drop
         // the allowlist bookkeeping so the next converge re-swaps instead of

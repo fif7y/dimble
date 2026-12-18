@@ -487,6 +487,17 @@ final class PelmetStatusItem {
             grant.preferredImageVisibility = .visible
             items.insert(contentsOf: [grant, .separator()], at: 0)
         }
+        if appState.switchAccessNeeded, appState.accessibilityGranted {
+            // macOS 27.4: nothing hides until Menu Bar Controls is allowed.
+            let allow = NSMenuItem(
+                title: String(localized: "Dimble needs one more permission to hide icons…"),
+                action: #selector(AppMenuTarget.allowMenuBarSwitches), keyEquivalent: ""
+            )
+            allow.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(paletteColors: [.systemOrange]))
+            allow.preferredImageVisibility = .visible
+            items.insert(contentsOf: [allow, .separator()], at: 0)
+        }
         for menuItem in items where !menuItem.isSeparatorItem {
             menuItem.target = target
         }
@@ -569,6 +580,7 @@ final class AppMenuTarget: NSObject {
         appState?.panelPresenter.pick(option, onDisplay: NSScreen.underPointer?.directDisplayID)
     }
     @objc func grantAccessibility() { AccessibilityAccess.request() }
+    @objc func allowMenuBarSwitches() { appState?.requestSwitchAccess() }
     /// The About pane is the update hub (chip, notes, toggles) — land there
     /// rather than straight in Sparkle's window.
     @objc func installUpdate() { SparkleController.shared.openUpdateHub() }

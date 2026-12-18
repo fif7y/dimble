@@ -82,6 +82,9 @@ public enum EngineEvent: Equatable, Sendable {
     case availabilityChanged(Bool)
     /// A converge attempt failed after bounded retries; surface to the user.
     case convergeFailed(String)
+    /// macOS refused the assertion (27.4) and the Menu Bar Controls
+    /// switches can't be written yet: the user has to allow their folder.
+    case switchAccessNeeded
 }
 
 public struct EngineCapabilities: Sendable {

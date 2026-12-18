@@ -4481,6 +4481,70 @@
         }
       }
     },
+    "Allow": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlauben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sta toe"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许"
+          }
+        }
+      }
+    },
     "Allow Screen Recording": {
       "localizations": {
         "de": {
@@ -11197,6 +11261,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimble 需要录屏权限才能显示胶囊。"
+          }
+        }
+      }
+    },
+    "Dimble needs one more permission to hide icons…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble braucht noch eine Berechtigung, um Symbole auszublenden …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble necesita un permiso más para ocultar iconos…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble a besoin d’une autorisation de plus pour masquer les icônes…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble ha bisogno di un’altra autorizzazione per nascondere le icone…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンを隠すには、Dimbleにもう1つ許可が必要です…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘을 숨기려면 Dimble에 권한이 하나 더 필요합니다…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble heeft nog één toestemming nodig om symbolen te verbergen…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Dimble precisa de mais uma permissão para ocultar ícones…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы скрывать значки, Dimble нужно ещё одно разрешение…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble 还需要一项权限才能隐藏图标…"
           }
         }
       }
@@ -21181,6 +21309,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "在尖角符号上。"
+          }
+        }
+      }
+    },
+    "On this version of macOS, Dimble can only hide an app's icons by switching the app off in System Settings › Menu Bar. Click Allow to let Dimble change those switches. Every app it switches off comes back when Dimble quits.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser macOS-Version kann Dimble die Symbole einer App nur ausblenden, indem es die App unter Systemeinstellungen › Menüleiste ausschaltet. Klicke auf „Erlauben“, damit Dimble diese Schalter ändern darf. Jede App, die Dimble ausschaltet, kommt zurück, wenn Dimble beendet wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En esta versión de macOS, Dimble solo puede ocultar los iconos de una app desactivándola en Ajustes del Sistema › Barra de menús. Haz clic en Permitir para que Dimble pueda cambiar esos interruptores. Cada app que Dimble desactive vuelve cuando cierras Dimble."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur cette version de macOS, Dimble ne peut masquer les icônes d’une app qu’en désactivant l’app dans Réglages Système › Barre des menus. Cliquez sur Autoriser pour laisser Dimble modifier ces interrupteurs. Chaque app désactivée par Dimble revient quand vous quittez Dimble."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questa versione di macOS, Dimble può nascondere le icone di un’app solo disattivando l’app in Impostazioni di Sistema › Barra dei menu. Fai clic su Consenti per permettere a Dimble di cambiare quegli interruttori. Ogni app disattivata da Dimble torna quando chiudi Dimble."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンのmacOSでは、Dimbleはシステム設定 › メニューバーでアプリをオフにすることでしか、そのアプリのアイコンを隠せません。「許可」をクリックすると、Dimbleがそのスイッチを変更できるようになります。Dimbleがオフにしたアプリは、Dimbleを終了すると元に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 버전의 macOS에서는 시스템 설정 › 메뉴 막대에서 앱을 꺼야만 Dimble이 그 앱의 아이콘을 숨길 수 있습니다. 허용을 클릭하면 Dimble이 그 스위치를 바꿀 수 있습니다. Dimble이 끈 앱은 Dimble을 종료하면 모두 돌아옵니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deze versie van macOS kan Dimble de symbolen van een app alleen verbergen door de app uit te zetten in Systeeminstellingen › Menubalk. Klik op Sta toe zodat Dimble die schakelaars mag wijzigen. Elke app die Dimble uitzet, komt terug als je Dimble stopt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nesta versão do macOS, o Dimble só consegue ocultar os ícones de um app desativando o app em Ajustes do Sistema › Barra de Menus. Clique em Permitir para deixar o Dimble mudar esses botões. Cada app que o Dimble desativar volta quando você encerra o Dimble."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этой версии macOS Dimble может скрыть значки приложения, только выключив его в Системных настройках › Строка меню. Нажмите «Разрешить», чтобы Dimble мог менять эти переключатели. Каждое приложение, которое выключил Dimble, вернётся, когда вы закроете Dimble."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此版本的 macOS 上，Dimble 只能通过在“系统设置 › 菜单栏”中关闭某个 App 来隐藏它的图标。点按“允许”，让 Dimble 可以更改这些开关。Dimble 关闭的每个 App 都会在 Dimble 退出时恢复。"
           }
         }
       }
