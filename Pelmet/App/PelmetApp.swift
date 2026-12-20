@@ -13,6 +13,15 @@ struct PelmetApp: App {
         // Placeholder scene: the App protocol needs one, but Pelmet presents its
         // real windows (settings, onboarding) through its own controllers.
         Settings { EmptyView() }
+            .commands {
+                // ⌘, and the app menu's Settings… (shown while a Dimble
+                // window is in front) open the real window, not this
+                // placeholder: a blank 900×450 "Dimble Settings".
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") { appDelegate.appState.openSettings() }
+                        .keyboardShortcut(",")
+                }
+            }
     }
 }
 
