@@ -325,4 +325,15 @@ struct PicturePassBatchesTests {
         #expect(PicturePassBatches.leftovers(wanted: [only], items: items, primaryMaxX: maxX, chevrons: [f(745, 17)]) == [only])
         #expect(PicturePassBatches.leftovers(wanted: [only], items: items, primaryMaxX: maxX).isEmpty)
     }
+
+    /// An app with a tile per icon (#216) gets a picture per icon: keyed by
+    /// its app, the pass kept the leftmost frame and cut that icon alone.
+    @Test func eachOfAnAppsIconsIsCut() {
+        let main = ItemID.status(bundle: "btt", title: "Item-0"), layouts = ItemID.status(bundle: "btt", title: "Item-1")
+        let keys = PanelTileKeys(split: [ItemID.bundleKey("btt")])
+        let frames = [(key: keys.key(for: main), frame: CGRect(x: 100, y: 0, width: 30, height: 24)),
+                      (key: keys.key(for: layouts), frame: CGRect(x: 140, y: 0, width: 30, height: 24))]
+        let drawn = PicturePassBatches.drawn(wanted: [main, layouts], frames: frames)
+        #expect(Set(drawn.solid.keys) == [main, layouts])
+    }
 }

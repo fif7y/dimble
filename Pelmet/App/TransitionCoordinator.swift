@@ -2646,10 +2646,12 @@ extension TransitionCoordinator {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         // Live, Pelmet's own put-away items are not on the bar, and that says
         // nothing about them.
+        // By app: a tile of its own (#216) is one of its app's icons, and
+        // an app is listed or not as a whole.
         let awaiting = Set(wanting.filter {
             wanted($0) && $0.bundleID.map(running.contains) != false
                 && !(livePass && $0.bundleID.map(PelmetBundle.ownIDs.contains) == true)
-        })
+        }.map(\.sectionKey))
         // Live, the icons are already out and nothing slides in: one still
         // missing never comes, and waiting on it held the bar 0.6 s.
         let snap = await settledWalk(watching: { wanted($0) }, awaiting: livePass ? [] : awaiting)
@@ -2660,6 +2662,10 @@ extension TransitionCoordinator {
         // A walk cut short by a waiting press or reveal says nothing: no icon
         // counts as absent and the panel keeps its order.
         let items = snap?.items ?? []
+        // An app seen drawing several icons gets a picture per icon, as the
+        // panel gives it a tile per icon (#216); any other, one for the app.
+        // The walk just taken is in it (`updateSnapshot`).
+        let keys = PanelTileKeys(split: Set(appState.appIcons.icons.keys))
         let drawn = items.filter { wanted($0.id) && $0.frame != nil }
         let onPrimary = drawn.filter { MenuBarGeometry.isInPrimaryBand($0.frame!, primaryMaxX: primaryMaxX) }
         PelmetLog.log("pass: revealed at \(ms())ms (\(drawn.count) drawn, \(onPrimary.count) on the primary bar)")
@@ -2667,7 +2673,10 @@ extension TransitionCoordinator {
         // app runs with no icon in the bar (CleanShot with its own icon
         // switched off kept a tile, #26). One behind the « is still listed.
         let listedKeys = Set(items.map(\.id.sectionKey))
-        let absent = drawn.isEmpty ? [] : Set(awaiting.filter { !listedKeys.contains($0.sectionKey) })
+        let absentApps = drawn.isEmpty ? [] : Set(awaiting.filter { !listedKeys.contains($0.sectionKey) })
+        // Told in the panel's keys: an app with a tile per icon is absent
+        // by each of them, as its `failed` icons are.
+        let absent = Set(wanting.filter { absentApps.contains($0.sectionKey) })
         if !absent.isEmpty { PelmetLog.log("pass: no icon on the bar for \(absent.map(\.rawValue).sorted())") }
         // A walk read across a live mode change says nothing about absence.
         if !drawn.isEmpty, !liveChanged() { seen?(absent) }
@@ -2678,13 +2687,13 @@ extension TransitionCoordinator {
         // (#81, every tile a chevron on a full MacBook Air bar). The rounds
         // below give those the room to themselves.
         let primaryFrames = items.compactMap { item in
-            item.frame.flatMap { MenuBarGeometry.isInPrimaryBand($0, primaryMaxX: primaryMaxX) ? (key: item.id.sectionKey, frame: $0) : nil }
+            item.frame.flatMap { MenuBarGeometry.isInPrimaryBand($0, primaryMaxX: primaryMaxX) ? (key: keys.key(for: item.id), frame: $0) : nil }
         }
         let chevrons = drawn.isEmpty ? [] : await nativeChevrons(primaryMaxX: primaryMaxX)
         if !chevrons.isEmpty {
             PelmetLog.log("pass: the native « is on the bar at \(chevrons.map { "\(Int($0.minX))…\(Int($0.maxX))" }) (read at \(ms())ms)")
         }
-        let first = PicturePassBatches.drawn(wanted: Set(onPrimary.map(\.id.sectionKey)), frames: primaryFrames, chevrons: chevrons)
+        let first = PicturePassBatches.drawn(wanted: Set(onPrimary.map { keys.key(for: $0.id) }), frames: primaryFrames, chevrons: chevrons)
         if !first.phantoms.isEmpty {
             PelmetLog.log("pass: \(first.phantoms.count) behind the «, not cropped")
         }
@@ -2721,7 +2730,7 @@ extension TransitionCoordinator {
         if pictures != nil, !wanting.isEmpty {
             let asking = Set(wanting.filter(wanted))
             leftovers = PicturePassBatches.leftovers(
-                wanted: asking, items: items.map { (key: $0.id.sectionKey, frame: $0.frame) }, primaryMaxX: primaryMaxX,
+                wanted: asking, items: items.map { (key: keys.key(for: $0.id), frame: $0.frame) }, primaryMaxX: primaryMaxX,
                 chevrons: chevrons)
             // An icon that moved under the film gets a round too: the «
             // kicked in mid-film on a full reveal, all 15 moved and none was
@@ -2800,9 +2809,14 @@ extension TransitionCoordinator {
                 let back = itemsOut.subtracting(asked)
                 if !back.isEmpty { await engine.conceal(items: back) }
                 itemsOut = asked
+                // The engine reveals an app whole: an icon of an asked one's
+                // app comes out with it and is no straggler to wait out.
+                let askedApps = Set(asked.map(\.sectionKey))
                 guard let walk = await settledWalk(
-                    watching: { asked.contains($0.sectionKey) },
-                    leaving: { snap in snap.items.contains { wanted($0.id) && !asked.contains($0.id.sectionKey) && $0.frame != nil } },
+                    watching: { asked.contains(keys.key(for: $0)) },
+                    leaving: { snap in snap.items.contains {
+                        wanted($0.id) && !asked.contains(keys.key(for: $0.id)) && !askedApps.contains($0.id.sectionKey) && $0.frame != nil
+                    } },
                     label: "batch \(followUps)") else {
                     // Cut short for a waiter: this round's icons get the next
                     // pass, as a skipped round's do. One an earlier round
@@ -2811,7 +2825,7 @@ extension TransitionCoordinator {
                     break
                 }
                 let bar = walk.items.compactMap { item in
-                    item.frame.flatMap { MenuBarGeometry.isInPrimaryBand($0, primaryMaxX: primaryMaxX) ? (key: item.id.sectionKey, frame: $0) : nil }
+                    item.frame.flatMap { MenuBarGeometry.isInPrimaryBand($0, primaryMaxX: primaryMaxX) ? (key: keys.key(for: item.id), frame: $0) : nil }
                 }
                 // Read again each round: the « moves as the bar empties, and
                 // it is gone once nothing is behind it.
@@ -3029,7 +3043,7 @@ extension TransitionCoordinator {
         guard !passHasWaiter else { return nil }
         let still = items.filter { item in
             after.items.contains {
-                $0.id.sectionKey == item.key && $0.frame.map { abs($0.minX - item.frame.minX) <= 1 && abs($0.maxX - item.frame.maxX) <= 1 } == true
+                $0.id.goes(by: item.key) && $0.frame.map { abs($0.minX - item.frame.minX) <= 1 && abs($0.maxX - item.frame.maxX) <= 1 } == true
             }
         }
         let moved = items.filter { item in !still.contains { $0.key == item.key && $0.frame == item.frame } }
@@ -3161,7 +3175,7 @@ extension TransitionCoordinator {
         let primary = CGDisplayBounds(CGMainDisplayID())
         var out: [ItemID: CGRect] = [:]
         for (key, f) in items {
-            let app = copies.filter { $0.key.sectionKey == key }
+            let app = copies.filter { $0.key.goes(by: key) }
             guard let id = app.first(where: { _, frames in
                 frames.contains {
                     MenuBarGeometry.isInBand($0, ofDisplay: primary) && abs($0.minX - f.minX) <= 1 && abs($0.maxX - f.maxX) <= 1
@@ -3223,6 +3237,9 @@ extension TransitionCoordinator {
         var readDifferently: [ItemID] = []
         func keep(_ key: ItemID, _ picture: ItemPictures.Picture, _ column: ConcealGhostOverlay.BarSnapshot) {
             pictures[key] = picture
+            // One of an app's icons (#216) stands for the app too, as all of
+            // them did before, should the panel ask by the app.
+            if key != key.sectionKey, key.bundleID != nil { pictures[key.sectionKey] = picture }
             if picture.isHighlighted { PelmetLog.log("pass: \(key.rawValue) on a coloured capsule") }
             if dump {
                 dumpPass([column], name: key.rawValue)

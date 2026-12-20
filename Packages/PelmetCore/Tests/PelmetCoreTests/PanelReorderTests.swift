@@ -25,6 +25,16 @@ import Testing
 
     // MARK: - Placing
 
+    /// Dropped before its own app's other icon, a tile anchors on the next
+    /// app: the app's icons move together (#216 review).
+    @Test func anAppsOwnTileIsNoAnchor() {
+        let a = PanelTile.item(.status(bundle: "btt", title: "Item-0")), b = PanelTile.item(.status(bundle: "btt", title: "Item-1"))
+        let y = t(9)
+        #expect(PanelReorder.neighbour(of: b, in: [t(0), b, a, y]).item == .bundleKey("t9"))
+        #expect(PanelReorder.neighbour(of: b, in: [t(0), b, a, .rowBreak, y]) == PanelNeighbour(item: .bundleKey("t9"), afterBreak: true))
+        #expect(PanelReorder.neighbour(of: t(0), in: [t(0), b, a, y]).item == .status(bundle: "btt", title: "Item-1"))
+    }
+
     @Test func placingMovesATileAmongTheIcons() {
         let list = tiles(4)
         #expect(PanelReorder.placing(t(0), in: list, at: 2) == [t(1), t(2), t(0), t(3)])

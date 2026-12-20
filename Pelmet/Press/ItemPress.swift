@@ -50,9 +50,16 @@ final class ItemPress {
 
     /// One relay. `yielded` is set by the press that supersedes it.
     private final class Run {
+        /// The icon a tile of its own pressed (#216): of an app's icons,
+        /// the copy clicked is that one. Nil for the app's key.
+        let icon: ItemID?
         private(set) var yieldedAt: Date?
         var task: Task<Void, Never>?
         var yielded: Bool { yieldedAt != nil }
+
+        init(icon: ItemID?) {
+            self.icon = icon
+        }
 
         func yield() {
             if yieldedAt == nil { yieldedAt = Date() }
@@ -147,7 +154,7 @@ final class ItemPress {
             PelmetLog.log("press: \(id.sectionKey.rawValue) — the running relay yields")
             previous.yield()
         }
-        let run = Run()
+        let run = Run(icon: id == id.sectionKey ? nil : id)
         current = run
         // The press takes its place in line at once and waits for a picture
         // pass inside its run, so a later click yields it while it waits. The
@@ -210,7 +217,7 @@ final class ItemPress {
         // width change since (a growing meter, the camera pill) puts the
         // frames where the click would land on a neighbour.
         var snap = await appState.engine.freshSnapshot()
-        var onBar = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap))
+        var onBar = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap), icon: run.icon)
         // Where the click lands: `onBar`'s frame, or its copy on the
         // display the press was made from.
         var aim = await aimed(onBar, display: aimDisplay)?.aim
@@ -413,7 +420,7 @@ final class ItemPress {
             // bright one now, and a picture of the dimmed main bar is dim.
             if revealed, toggle == nil, atRest, !run.yielded, !clickedElsewhere,
                let frame = target?.frame, appState.settings.usesPanel {
-                await appState.panelPresenter.repicture(key, frame: frame)
+                await appState.panelPresenter.repicture(run.icon ?? key, frame: frame)
             }
             if let toggle { await OverflowToggle.collapseAfterPass(toggle) }
             Self.holdsOverflowOpen = false
@@ -531,10 +538,16 @@ final class ItemPress {
     /// (one way a menu only opened on the second click, #201). One `drawn`
     /// says the bar still draws is kept: macOS won't hide it (a bundle-less
     /// host, `AppState.drawnNow`), so it is clicked where it sits.
-    static func onBar(_ key: ItemID, in snap: EngineSnapshot, drawn: (ItemID) -> Bool = { _ in false }) -> ObservedItem? {
+    /// `icon`: of an app's icons, the one wanted (#216). The app's first
+    /// when the bar has none by that id.
+    static func onBar(
+        _ key: ItemID, in snap: EngineSnapshot, drawn: (ItemID) -> Bool = { _ in false }, icon: ItemID? = nil
+    ) -> ObservedItem? {
         guard !snap.concealed.contains(where: { $0.sectionKey == key }) || drawn(key) else { return nil }
         let maxX = NSScreen.screens.first?.frame.maxX ?? .greatestFiniteMagnitude
-        let copies = snap.items.filter { $0.id.sectionKey == key && $0.frame != nil }
+        let all = snap.items.filter { $0.id.sectionKey == key && $0.frame != nil }
+        let exact = icon.map { icon in all.filter { $0.id == icon } } ?? []
+        let copies = exact.isEmpty ? all : exact
         return copies.first { $0.frame.map { PlacementGeometry.isPrimary($0, screenMaxX: maxX) } ?? false }
             ?? copies.first
     }
@@ -599,7 +612,7 @@ final class ItemPress {
             let snap = await appState.engine.freshSnapshot()
             lastWalkEmpty = snap.items.isEmpty
             walks += 1
-            let item = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap))
+            let item = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap), icon: run.icon)
             if let item, let read = await aimed(item, display: display) {
                 // A bar read at rest that still names no copy there never
                 // will (an unnamed stand-in, a phantom): the main copy is

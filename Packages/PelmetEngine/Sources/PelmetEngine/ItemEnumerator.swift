@@ -19,6 +19,8 @@ public struct RawItem: Equatable, Sendable {
     public let hostIsBundleless: Bool
     /// See `ObservedItem.pid`.
     public let pid: pid_t
+    /// See `ObservedItem.isStandIn`.
+    public var isStandIn = false
 }
 
 /// Bundle attribution of an item's owning process.
@@ -333,7 +335,8 @@ public actor ItemEnumerator {
                 frame: frame,
                 appName: appName,
                 hostIsBundleless: host.bundleless,
-                pid: pid
+                pid: pid,
+                isStandIn: true
             )
         }
     }

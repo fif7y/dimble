@@ -21,13 +21,109 @@ public enum PanelTile: Hashable, Sendable {
     case fold
 
     /// The id the search ranker knows this tile by: the command bar's
-    /// candidates use the same strings. Nil for a break.
+    /// candidates use the same strings. Nil for a break. An app's tiles
+    /// (`PanelTileKeys`) share its id, as the command bar lists the app.
     public var searchID: String? {
         switch self {
-        case .item(let key): key.rawValue
+        case .item(let key): key.sectionKey.rawValue
         case .launcher(let bundle): "launcher:\(bundle)"
         case .rowBreak, .fold: nil
         }
+    }
+}
+
+/// The key a panel tile goes by (#216). Hiding is per app, so a tile stands
+/// for its app (`sectionKey`). An app that draws more than one icon
+/// (BetterTouchTool's own and its window layouts menu) gets a tile per icon,
+/// keyed by the icon's own id, so the tile's picture and its click are the
+/// same icon's. Its tiles still move together, as the app does.
+public struct PanelTileKeys: Sendable {
+    /// The apps that draw more than one icon, by section key.
+    public let split: Set<ItemID>
+
+    public init(_ ids: some Sequence<ItemID>) {
+        var icons: [ItemID: Set<ItemID>] = [:]
+        for id in ids where id.sectionKey != id { icons[id.sectionKey, default: []].insert(id) }
+        split = Set(icons.filter { $0.value.count > 1 }.keys)
+    }
+
+    public init(split: Set<ItemID>) {
+        self.split = split
+    }
+
+    public func key(for id: ItemID) -> ItemID {
+        split.contains(id.sectionKey) ? id : id.sectionKey
+    }
+}
+
+extension ItemID {
+    /// Whether a tile or a picture keyed `key` stands for this icon: by its
+    /// own id, or by its app's (`PanelTileKeys`).
+    public func goes(by key: ItemID) -> Bool {
+        self == key || sectionKey == key
+    }
+}
+
+/// The apps seen drawing more than one icon at once, with their icons left
+/// to right (#216). A hidden app's icons are concealed and leave the walk,
+/// and two concealed ids of one app read as one icon under a drifted title
+/// (`ItemIdentityResolver.concealedTwinLosers`), so the panel learns an
+/// app's icons from a bar that draws them and keeps them while it's hidden.
+public struct AppIcons: Equatable, Sendable {
+    /// App (section key) → its icons, left to right.
+    public private(set) var icons: [ItemID: [ItemID]] = [:]
+
+    public init(icons: [ItemID: [ItemID]] = [:]) {
+        self.icons = icons
+    }
+
+    /// A walk's drawn icons on one bar. An app drawing two or more icons is
+    /// recorded, left to right; one drawing a single icon has one, as an
+    /// app's icons hide and show together; one drawing none keeps what was
+    /// seen. MenuBarAgent's stand-ins count only for an app the walk saw no
+    /// button of: one can sit beside the buttons under an id of its own.
+    /// Icons the « stacks keep the order they had, or the walk's. An app
+    /// that quit is dropped. True when the record changed.
+    @discardableResult
+    public mutating func observe(drawn: [(id: ItemID, frame: CGRect, standIn: Bool)], running: (String) -> Bool) -> Bool {
+        let before = icons
+        let withButtons = Set(drawn.filter { !$0.standIn }.map(\.id.sectionKey))
+        var byApp: [ItemID: [(id: ItemID, frame: CGRect, walk: Int)]] = [:]
+        for (walk, icon) in drawn.enumerated() where icon.id.sectionKey != icon.id && !(icon.standIn && withButtons.contains(icon.id.sectionKey)) {
+            if byApp[icon.id.sectionKey]?.contains(where: { $0.id == icon.id }) == true { continue }
+            byApp[icon.id.sectionKey, default: []].append((icon.id, icon.frame, walk))
+        }
+        for (app, list) in byApp {
+            let sorted = list.sorted { ($0.frame.minX, $0.walk) < ($1.frame.minX, $1.walk) }
+            let stacked = zip(sorted, sorted.dropFirst()).contains { a, b in
+                min(a.frame.maxX, b.frame.maxX) - max(a.frame.minX, b.frame.minX) > 1
+            }
+            let ids = sorted.map(\.id)
+            if stacked, let old = icons[app], Set(old) == Set(ids) { continue }
+            icons[app] = ids.count > 1 ? ids : nil
+        }
+        icons = icons.filter { app, _ in app.bundleID.map(running) ?? false }
+        return icons != before
+    }
+
+    /// `ids` with each recorded app's icons in place of whatever ids it
+    /// has there, at the first one's place.
+    public func expand(_ ids: [ItemID]) -> [ItemID] {
+        var done = Set<ItemID>()
+        return ids.flatMap { id -> [ItemID] in
+            let app = id.sectionKey
+            guard let recorded = icons[app] else { return [id] }
+            return done.insert(app).inserted ? recorded : []
+        }
+    }
+
+    /// The icon a tile stands for now: `key` while it's recorded, else the
+    /// one at the tile's place among its app's tiles (`index`). An icon's
+    /// id carries its title, and a retitle since the panel drew (SwiftBar's
+    /// plugins) would otherwise press the app's first icon.
+    public func current(_ key: ItemID, index: Int) -> ItemID {
+        guard let recorded = icons[key.sectionKey], !recorded.contains(key), recorded.indices.contains(index) else { return key }
+        return recorded[index]
     }
 }
 
@@ -101,15 +197,22 @@ public struct PanelModel: Equatable, Sendable {
     ) -> PanelModel {
         let filtering = !FoldedText(query).isEmpty
 
-        let overflowing = unique(didntFit.map(\.sectionKey).filter { isTile($0) && !$0.isPelmetSeparator })
+        let keys = PanelTileKeys(items)
+        let overflowing = unique(didntFit.map(keys.key).filter { isTile($0) && !$0.isPelmetSeparator })
         let overflowSet = Set(overflowing)
-        let seen = unique(items.map(\.sectionKey).filter(isTile)).filter { !overflowSet.contains($0) }
+        let seen = unique(items.map(keys.key).filter(isTile)).filter { !overflowSet.contains($0) }
 
         func tiles(in section: Section) -> [PanelTile] {
             let members = seen.filter { roster.section(of: $0) == section }
             // Drawn order first: it is where the icons really sit. Whatever
             // it doesn't name (never drawn since boot) follows in walk order.
-            let drawn = unique((drawnOrder[section] ?? []).map(\.sectionKey)).filter(Set(members).contains)
+            // The order names apps: an app with a tile per icon puts them
+            // all in its place, in walk order.
+            let drawnKeys = (drawnOrder[section] ?? []).flatMap { id -> [ItemID] in
+                let app = id.sectionKey
+                return keys.split.contains(app) && id == app ? members.filter { $0.sectionKey == app } : [keys.key(for: id)]
+            }
+            let drawn = unique(drawnKeys).filter(Set(members).contains)
             let named = Set(drawn)
             var out = (drawn + members.filter { !named.contains($0) }).map(PanelTile.item)
             let bundles = Set(members.compactMap(\.bundleID))
@@ -150,11 +253,15 @@ public struct PanelModel: Equatable, Sendable {
                 candidates: candidates.filter { wanted.contains($0.id) },
                 history: history, now: now, limit: wanted.count
             )
-            let byID = Dictionary(
-                (hidden + always + over).compactMap { tile in tile.searchID.map { ($0, tile) } },
-                uniquingKeysWith: { first, _ in first })
+            var byID: [String: [PanelTile]] = [:]
+            for tile in hidden + always + over {
+                if let id = tile.searchID, byID[id]?.contains(tile) != true { byID[id, default: []].append(tile) }
+            }
+            // An app's tiles share its match: the one drawn first ranks
+            // first, so Return opens the same icon every time.
+            let perApp = 1 + (byID.values.map(\.count).max() ?? 0)
             for (rank, match) in matches.enumerated() {
-                if let tile = byID[match.candidate.id] { ranked[tile] = rank }
+                for (n, tile) in (byID[match.candidate.id] ?? []).enumerated() where ranked[tile] == nil { ranked[tile] = rank * perApp + n }
             }
         }
         // Rank order, best first, so the first tile of a section is the one

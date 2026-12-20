@@ -1303,7 +1303,8 @@ public actor AgentBarEngine: MenuBarEngine {
         // set (review of N1, 2026-10-13).
         let snapshot = EngineSnapshot(
             items: raw.map {
-                ObservedItem(id: $0.id, frame: $0.frame, appName: $0.appName, hostIsBundleless: $0.hostIsBundleless, pid: $0.pid)
+                ObservedItem(id: $0.id, frame: $0.frame, appName: $0.appName, hostIsBundleless: $0.hostIsBundleless, pid: $0.pid,
+                             isStandIn: $0.isStandIn)
             },
             concealed: lastSnapshot?.concealed ?? [],
             takenAt: Date(),

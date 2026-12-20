@@ -19,13 +19,19 @@ public struct ObservedItem: Equatable, Sendable {
     /// The process that owns the item (0 when unknown). A bundle id alone
     /// cannot tell a relaunch from a sibling process reusing the id.
     public let pid: pid_t
+    /// MenuBarAgent's own copy of an app's icon, not the app's button: one
+    /// can sit beside the buttons it stands for under another id ("Item-0"
+    /// next to Velja's named button), so it says nothing of how many icons
+    /// the app draws (#216).
+    public let isStandIn: Bool
 
-    public init(id: ItemID, frame: CGRect?, appName: String?, hostIsBundleless: Bool = false, pid: pid_t = 0) {
+    public init(id: ItemID, frame: CGRect?, appName: String?, hostIsBundleless: Bool = false, pid: pid_t = 0, isStandIn: Bool = false) {
         self.id = id
         self.frame = frame
         self.appName = appName
         self.hostIsBundleless = hostIsBundleless
         self.pid = pid
+        self.isStandIn = isStandIn
     }
 }
 

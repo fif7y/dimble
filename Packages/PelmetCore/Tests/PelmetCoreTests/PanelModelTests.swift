@@ -13,6 +13,10 @@ import Testing
         .status(bundle: PelmetBundle.mainID, title: "Pelmet.Separator.00000000-0000-0000-0000-00000000000\(n)")
     }
     private func separatorKey(_ n: Int) -> ItemID { separator(n).sectionKey }
+    /// An app's button drawn at `x`, 38pt wide; `standIn`, MenuBarAgent's copy.
+    private func at(_ id: ItemID, _ x: CGFloat, standIn: Bool = false) -> (id: ItemID, frame: CGRect, standIn: Bool) {
+        (id, CGRect(x: x, y: 0, width: 38, height: 24), standIn)
+    }
 
     private func roster(hidden: [String] = [], always: [String] = [], extra: [ItemID: Section] = [:]) -> Roster {
         var members = extra
@@ -51,6 +55,101 @@ import Testing
         #expect(PanelModel.mergedDrawnOrder(["a", "b"].map(key), drawn: ["n", "b"].map(key))
             == ["a", "n", "b"].map(key))
         #expect(PanelModel.mergedDrawnOrder([], drawn: ["n"].map(key)) == [key("n")])
+    }
+
+    // MARK: - An app with more than one icon (#216)
+
+    @Test func anAppWithTwoIconsGetsATilePerIcon() {
+        let main = raw("btt", "Item-0"), layouts = raw("btt", "Item-1")
+        let model = PanelModel.build(roster: roster(hidden: ["btt", "snib"]), items: [main, layouts, raw("snib")])
+        #expect(model.section(.hidden)?.tiles == [.item(main), .item(layouts), tile("snib")])
+    }
+
+    @Test func anAppsIconsKeepItsPlaceInTheDrawnOrder() {
+        let main = raw("btt", "Item-0"), layouts = raw("btt", "Item-1")
+        let model = PanelModel.build(
+            roster: roster(hidden: ["btt", "snib", "quip"]),
+            items: [raw("quip"), main, layouts, raw("snib")],
+            drawnOrder: [.hidden: [key("snib"), key("btt"), key("quip")]])
+        #expect(model.section(.hidden)?.tiles == [tile("snib"), .item(main), .item(layouts), tile("quip")])
+    }
+
+    @Test func aSearchFindsEveryIconOfTheApp() {
+        let main = raw("btt", "Item-0"), layouts = raw("btt", "Item-1")
+        let model = PanelModel.build(
+            roster: roster(hidden: ["btt", "snib"]), items: [main, layouts, raw("snib")],
+            query: "better", candidates: [candidate("btt", "BetterTouchTool"), candidate("snib", "Snib")], now: now)
+        #expect(model.section(.hidden)?.tiles == [.item(main), .item(layouts)])
+        // Return opens the app's first icon, every time.
+        #expect(model.bestMatch == .item(main))
+    }
+
+    /// A tile drawn before its icon was retitled presses the icon at its
+    /// place (SwiftBar's plugins title their icons with their output).
+    @Test func aRetitledIconIsFoundByItsPlace() {
+        let cpu = raw("swiftbar", "CPU 12%"), mail = raw("swiftbar", "Mail")
+        let icons = AppIcons(icons: [key("swiftbar"): [raw("swiftbar", "CPU 31%"), mail]])
+        #expect(icons.current(cpu, index: 0) == raw("swiftbar", "CPU 31%"))
+        #expect(icons.current(mail, index: 1) == mail)
+        #expect(icons.current(raw("swiftbar", "gone"), index: 5) == raw("swiftbar", "gone"))
+    }
+
+    @Test func aHiddenAppKeepsTheIconsItDrew() {
+        let main = raw("btt", "Item-0"), layouts = raw("btt", "Item-1")
+        var icons = AppIcons()
+        let drew = icons.observe(drawn: [at(raw("snib"), 0), at(main, 40), at(layouts, 80)], running: { _ in true })
+        #expect(drew)
+        // Hidden: the walk draws none of them, the board holds one.
+        let hid = icons.observe(drawn: [at(raw("snib"), 0)], running: { _ in true })
+        #expect(!hid)
+        #expect(icons.expand([raw("snib"), main]) == [raw("snib"), main, layouts])
+        #expect(icons.expand([layouts, raw("snib")]) == [main, layouts, raw("snib")])
+    }
+
+    @Test func anAppDrawingOneIconOrQuitIsForgotten() {
+        var icons = AppIcons(icons: [key("btt"): [raw("btt", "Item-0"), raw("btt", "Item-1")]])
+        icons.observe(drawn: [at(raw("btt", "Item-0"), 40)], running: { _ in true })
+        #expect(icons.icons.isEmpty)
+        icons = AppIcons(icons: [key("btt"): [raw("btt", "Item-0"), raw("btt", "Item-1")]])
+        icons.observe(drawn: [], running: { $0 != "btt" })
+        #expect(icons.icons.isEmpty)
+    }
+
+    /// MenuBarAgent's stand-in beside an app's button is no second icon
+    /// (Velja, Pure Paste, 2026-12-20): it took one app for two.
+    @Test func aStandInIsNoSecondIcon() {
+        var icons = AppIcons()
+        icons.observe(drawn: [at(raw("velja", "Arrows"), 40), at(raw("velja", "Item-0"), 90, standIn: true)], running: { _ in true })
+        #expect(icons.icons.isEmpty)
+        let twins = [raw("twin", "Triangle"), raw("twin", "Circle")]
+        icons.observe(drawn: [at(twins[0], 0), at(twins[1], 40), at(raw("twin", "Item-0"), 200, standIn: true), at(twins[1], 40)],
+                      running: { _ in true })
+        #expect(icons.icons[key("twin")] == twins)
+        // An app shown only by stand-ins (no button of its own read) has
+        // as many icons as stand-ins.
+        let btt = [raw("btt", "Item-0"), raw("btt", "Item-1")]
+        icons.observe(drawn: [at(btt[0], 300, standIn: true), at(btt[1], 340, standIn: true)], running: { _ in true })
+        #expect(icons.icons[key("btt")] == btt)
+    }
+
+    /// Behind the « an app's buttons stack: still two, in the order seen.
+    @Test func stackedButtonsKeepTheirOrder() {
+        let twins = [raw("twin", "Triangle"), raw("twin", "Circle")]
+        var icons = AppIcons(icons: [key("twin"): twins])
+        icons.observe(drawn: [at(twins[1], 10), at(twins[0], 10)], running: { _ in true })
+        #expect(icons.icons[key("twin")] == twins)
+        // First seen stacked: the walk's order, not the names'
+        // (Triangle before Circle, 2026-12-20).
+        icons = AppIcons()
+        icons.observe(drawn: [at(twins[0], 10), at(twins[1], 10)], running: { _ in true })
+        #expect(icons.icons[key("twin")] == twins)
+    }
+
+    @Test func oneIconPerAppKeepsTheAppsKey() {
+        let keys = PanelTileKeys([raw("btt", "Item-0"), raw("btt", "Item-1"), raw("snib"), raw("snib")])
+        #expect(keys.key(for: raw("snib")) == key("snib"))
+        #expect(keys.key(for: raw("btt", "Item-1")) == raw("btt", "Item-1"))
+        #expect(keys.key(for: key("btt")) == key("btt"))
     }
 
     @Test func tilesFollowTheRosterNotTheWalk() {
@@ -102,11 +201,12 @@ import Testing
         #expect(model.section(.alwaysHidden)?.tiles == [tile("c")])
     }
 
-    // Title variants of one bundle are one tile.
+    // A title the drawn order names and the board doesn't is no tile; one
+    // title on the board is the app's tile (#216 splits two).
     @Test func titleVariantsCollapseToTheSectionKey() {
         let model = PanelModel.build(
             roster: roster(hidden: ["a"]),
-            items: [raw("a", "One"), raw("a", "Two")],
+            items: [raw("a", "One")],
             drawnOrder: [.hidden: [raw("a", "Three")]])
         #expect(model.section(.hidden)?.tiles == [tile("a")])
     }

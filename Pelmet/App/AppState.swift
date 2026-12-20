@@ -136,6 +136,9 @@ final class AppState {
     /// (`PanelModel.build(drawnOrder:)`), since the bar's order is read and
     /// never stored.
     @ObservationIgnored private(set) var lastDrawnOrder: [PelmetCore.Section: [ItemID]] = [:]
+    /// The apps seen drawing more than one icon at once (#216): the panel
+    /// gives each of their icons a tile, the picture pass a picture.
+    @ObservationIgnored private(set) var appIcons = AppIcons()
     /// Opens an item's menu in place, hidden or not (see ItemPress).
     @ObservationIgnored private lazy var press = ItemPress(appState: self)
     /// The keyboard way into the bar (see CommandBarController).
@@ -5800,6 +5803,27 @@ final class AppState {
         }
     }
 
+    /// The icons each app draws on the main display's bar, left to right
+    /// (`AppIcons`).
+    private func noteAppIcons(_ snap: EngineSnapshot) {
+        let maxX = NSScreen.screens.first?.frame.maxX ?? .greatestFiniteMagnitude
+        // With another display active, the main bar shows an app's stand-ins
+        // while its buttons are on the other bar: an app with a button
+        // anywhere is read by its buttons alone.
+        let withButtons = Set(snap.items.filter { !$0.isStandIn }.map(\.id.sectionKey))
+        let drawn = snap.items.compactMap { item -> (id: ItemID, frame: CGRect, standIn: Bool)? in
+            guard let f = item.frame, PlacementGeometry.isPrimary(f, screenMaxX: maxX),
+                  !(item.isStandIn && withButtons.contains(item.id.sectionKey)) else { return nil }
+            return (item.id, f, item.isStandIn)
+        }
+        let running = { (bundle: String) in !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty }
+        let counts = appIcons.icons.mapValues(\.count)
+        guard appIcons.observe(drawn: drawn, running: running), appIcons.icons.mapValues(\.count) != counts else { return }
+        // Logged when an app gains or loses icons; a retitle alone isn't.
+        let named = appIcons.icons.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue) \($0.value.map(\.rawValue))" }
+        PelmetLog.log("panel: apps with more than one icon \(named)")
+    }
+
     /// Remembers the left-to-right order of each section that was just
     /// revealed. Reads the snapshot already in hand: no walk, nothing
     /// awaited. Concealed items have no frame (they leave the AX tree), so
@@ -5976,6 +6000,7 @@ final class AppState {
             for key in added { PelmetLog.log("snapshot: \(key.rawValue) destroyed — \(collateralEvidence(key))") }
         }
         snapshot = snap
+        noteAppIcons(snap)
         grouper.noteChange()
         seedOrderEditsFromStoredOrderIfNeeded(snap)
         // A drawing the bar already matches clears itself here too, not only

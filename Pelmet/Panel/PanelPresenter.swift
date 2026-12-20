@@ -1132,7 +1132,8 @@ final class PanelPresenter: RevealPresenter {
         }
         let model = PanelModel.build(
             roster: appState.settings.sectionModel.roster,
-            items: items.map(\.id),
+            // A hidden app's board holds one of its icons (#216).
+            items: appState.appIcons.expand(items.map(\.id)),
             drawnOrder: appState.lastDrawnOrder,
             didntFit: didntFit(appState),
             // Closed apps off: out of the panel at rest, a search still finds them.
@@ -1243,7 +1244,10 @@ final class PanelPresenter: RevealPresenter {
         content.width = max(content.blocks.filter { !$0.isFolded }.map(\.grid.contentSize.width).max() ?? 0,
                             query.isEmpty ? PanelMetrics.compact.wellSize.width : 150)
 
-        let byKey = Dictionary(items.map { ($0.id.sectionKey, $0) }, uniquingKeysWith: { first, _ in first })
+        // A tile per icon (#216) is the icon's own id; any other tile is its
+        // app's.
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byApp = Dictionary(items.map { ($0.id.sectionKey, $0) }, uniquingKeysWith: { first, _ in first })
         // Didn't fit is on the bar, behind «: no pass reaches it. Read from
         // the model, as the row draws every section in one block.
         let didntFitKeys = Set(model.section(.didntFit)?.tiles.compactMap { tile -> ItemID? in
@@ -1263,13 +1267,16 @@ final class PanelPresenter: RevealPresenter {
                 case .item(let key):
                     // The tiles whose menu offers "Move to…".
                     if !appState.isImmovable(key) { content.draggable.insert(tile) }
-                    let item = byKey[key]
+                    let item = byID[key] ?? byApp[key.sectionKey]
                     let name = item.map(ItemNaming.displayName(for:)) ?? ItemNaming.displayName(for: key)
+                    // One of an app's icons is not the app's to stand for.
+                    let ofSeveral = key != key.sectionKey && key.bundleID != nil
                     if let picture = pictures.picture(for: key) {
                         let id = item?.id ?? key
                         content.art[tile] = PanelTileArt(
                             image: .picture(picture), name: name,
-                            appIcon: ItemStandIn.isTheItemsOwnMark(id) || id.bundleID.map(aloneFromItsApp.contains) == true
+                            appIcon: ItemStandIn.isTheItemsOwnMark(id)
+                                || (!ofSeveral && id.bundleID.map(aloneFromItsApp.contains) == true)
                                 ? ItemStandIn.image(for: id) : nil)
                         // Shown while the pass retakes it.
                         if pictures.isStale(picture), !didntFitKeys.contains(key) { missing.append(key) }
@@ -1312,8 +1319,14 @@ final class PanelPresenter: RevealPresenter {
     func press(_ tile: PanelTile) {
         guard let appState else { return }
         switch tile {
-        case .item(let key):
-            PelmetLog.log("panel: press \(key.rawValue)")
+        case .item(let tileKey):
+            // The icon at this tile's place now, should it have been
+            // retitled since the panel drew.
+            let siblings = (lastModel?.sections.flatMap(\.tiles) ?? []).compactMap { tile -> ItemID? in
+                if case .item(let k) = tile, k.sectionKey == tileKey.sectionKey { k } else { nil }
+            }
+            let key = appState.appIcons.current(tileKey, index: siblings.firstIndex(of: tileKey) ?? 0)
+            PelmetLog.log("panel: press \(key.rawValue)\(key == tileKey ? "" : " (was \(tileKey.rawValue))")")
             let display = openScreen
             appState.concealNow()
             // Waits out a pass under way (openItemMenu). Clicked on the
@@ -2067,7 +2080,10 @@ final class PanelPresenter: RevealPresenter {
     func menu(for tile: PanelTile) -> [PanelMenuRow] {
         guard let appState else { return [] }
         switch tile {
-        case .item(let key):
+        case .item(let icon):
+            // Its app's: an app's icons move, show and take a shortcut
+            // together (#216). Open Menu presses the tile's own icon.
+            let key = icon.sectionKey
             var rows: [PanelMenuRow] = [
                 .action(ItemMenuActions.openMenuTitle) { [weak self] in self?.press(tile) },
                 .action(ItemMenuActions.showInBarTitle) { [weak appState] in

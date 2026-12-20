@@ -98,9 +98,13 @@ public enum PanelReorder {
         let head = tiles.filter(isPlaced)
         guard let at = head.firstIndex(of: tile) else { return PanelNeighbour(item: nil, afterBreak: false) }
         var broke = false
+        // An app's icons move together: one of its own tiles is no place to
+        // land before (#216), and anchoring on it sent the app to the end.
+        let app: ItemID? = if case .item(let key) = tile { key.sectionKey } else { nil }
         for next in head[(at + 1)...] {
             switch next {
             case .rowBreak: broke = true
+            case .item(let key) where key.sectionKey == app: continue
             case .item(let key): return PanelNeighbour(item: key, afterBreak: broke)
             case .launcher, .fold: break
             }
