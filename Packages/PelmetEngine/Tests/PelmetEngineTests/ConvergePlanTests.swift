@@ -267,6 +267,44 @@ import PelmetCore
         #expect(plan.allowedBundles.contains("com.sindresorhus.Velja"))
     }
 
+    /// #218: with nothing of the user's hidden, the assertion only keeps
+    /// the system extras off the bar, and under it macOS parks every Live
+    /// Activity, a recording's Stop button and Remote Management included.
+    /// Live mode has no « to draw them beside, so a running one lets it go.
+    @Test func aRunningActivityDropsAnAssertionThatOnlyHoldsExtras() {
+        let plan = ConvergePlan.compute(
+            model: model([:]),
+            liveIDs: [velja],
+            carriedConcealed: [],
+            runningBundles: ["com.sindresorhus.Velja"],
+            revealedSections: [],
+            steadyExtras: true,
+            pillsWantBar: true,
+            exemptBundles: exempt
+        )
+        #expect(plan.dropAssertion)
+        #expect(plan.allowedBundles.isEmpty)
+    }
+
+    /// An assertion that hides the user's icons stays for the same activity:
+    /// live mode draws the pills over it.
+    @Test func aRunningActivityKeepsAnAssertionThatHidesIcons() {
+        for assignment in [velja: PelmetCore.Section.hidden, sound: .hidden] {
+            let plan = ConvergePlan.compute(
+                model: model([assignment.key: assignment.value]),
+                liveIDs: [velja, sound],
+                carriedConcealed: [],
+                runningBundles: ["com.sindresorhus.Velja"],
+                revealedSections: [],
+                steadyExtras: true,
+                pillsWantBar: true,
+                exemptBundles: exempt
+            )
+            #expect(!plan.dropAssertion)
+            #expect(plan.concealed == [assignment.key])
+        }
+    }
+
     /// #106: Live Activity pills only come back with no assertion at all,
     /// so a lift drops it over steady extras and an Always Hidden still in.
     @Test func aLiftDropsTheAssertionWhateverStaysAssigned() {

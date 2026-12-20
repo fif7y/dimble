@@ -44,6 +44,7 @@ struct ConvergePlan: Equatable {
         revealedItems: Set<ItemID> = [],
         steadyExtras: Bool,
         lifted: Bool = false,
+        pillsWantBar: Bool = false,
         exemptBundles: Set<String>
     ) -> ConvergePlan {
         let stale = ItemIdentityResolver.staleCarriedIDs(
@@ -99,8 +100,12 @@ struct ConvergePlan: Equatable {
 
         // A lift (#106) lets it go whatever is assigned where: MenuBarAgent
         // keeps Live Activity pills off the bar under ANY assertion, an
-        // allow-all one included.
-        let dropAssertion = lifted || (concealable.isEmpty && hiddenSystem.isEmpty && !steadyExtras)
+        // allow-all one included. With nothing of the user's to hide, steady
+        // extras alone don't keep it while an activity runs (#218): live mode
+        // has no « to draw the pills beside, and a recording's Stop button
+        // would be out of reach until Dimble quits.
+        let onlyExtras = concealable.isEmpty && hiddenSystem.isEmpty
+        let dropAssertion = lifted || (onlyExtras && (!steadyExtras || pillsWantBar))
 
         // Allowlist = every third-party bundle except the concealable. Built
         // from ALL running apps, not just observed items — a bundle without a

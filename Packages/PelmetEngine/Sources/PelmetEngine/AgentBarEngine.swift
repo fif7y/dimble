@@ -101,6 +101,9 @@ public actor AgentBarEngine: MenuBarEngine {
     /// collateral-hidden extras (Now Playing, camera pill, AirDrop, Focus)
     /// consistently gone, so the bar never reflows around them.
     private var steadyExtras = SettingsDefaults.hideSystemExtras
+    /// A Live Activity runs and the user shows them: with nothing of the
+    /// user's hidden, steady extras give way to it (#218).
+    private var pillsWantBar = false
     /// A reveal that let the assertion go too (`reveal(_:liftingAssertion:)`,
     /// #106), until the conceal or narrow after it.
     private var lifted = false
@@ -250,6 +253,13 @@ public actor AgentBarEngine: MenuBarEngine {
     public func setSteadyExtras(_ enabled: Bool) async {
         guard steadyExtras != enabled else { return }
         steadyExtras = enabled
+        await converge()
+    }
+
+    public func setPillsWantBar(_ wanted: Bool) async {
+        guard pillsWantBar != wanted else { return }
+        pillsWantBar = wanted
+        PelmetLog.log("converge: Live Activities \(wanted ? "running — the extras setting alone no longer holds the assertion" : "over — the extras setting holds the assertion again")")
         await converge()
     }
 
@@ -570,6 +580,7 @@ public actor AgentBarEngine: MenuBarEngine {
             revealedItems: revealedItems.union(ruleShownItems),
             steadyExtras: steadyExtras,
             lifted: lifted,
+            pillsWantBar: pillsWantBar,
             exemptBundles: Self.identityExemptBundles
         )
         timing.planMS = Self.ms(since: phase)

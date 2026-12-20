@@ -2572,9 +2572,23 @@ final class AppState {
 
     /// The Live Activities watcher saw an activity start or end: `LiveMirror`
     /// enters or leaves when the bar allows, if the setting is on.
-    func liveActivitiesChanged(running: Bool, count: Int = 0) {
+    /// `activities`: the ones macOS logs, without the camera pill, which
+    /// stays on the bar under the assertion on 27.3.
+    func liveActivitiesChanged(running: Bool, count: Int = 0, activities: Int = 0) {
         liveMirror.activitiesChanged(running: running, count: count)
+        activitiesRunning = activities > 0
+        Task { [weak self] in
+            guard let self else { return }
+            await self.engine.setPillsWantBar(self.pillsWantBar)
+        }
     }
+
+    private var activitiesRunning = false
+    /// A Live Activity runs and the user shows them. With nothing of the
+    /// user's hidden, the engine then holds no assertion just for the system
+    /// extras, which would park every pill, a recording's Stop button
+    /// included (#218).
+    private var pillsWantBar: Bool { activitiesRunning && settings.showLiveActivities }
 
     /// The pills live mode has mirrors for, by the name macOS gives each one
     /// (bar order, leftmost first) — what Settings lists a switch for. Live
@@ -3059,6 +3073,7 @@ final class AppState {
             guard !Task.isCancelled, let self else { return }
             self.settings.save()
             await self.engine.setSteadyExtras(self.settings.effectiveHideSystemExtras)
+            await self.engine.setPillsWantBar(self.pillsWantBar)
             await self.engine.setModel(self.settings.sectionModel)
         }
     }
