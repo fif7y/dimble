@@ -305,6 +305,26 @@ import PelmetCore
         }
     }
 
+    /// A hover that reveals all of Hidden leaves nothing concealable for
+    /// the pass, but the user still hides icons: the assertion stays (it
+    /// swaps to "all but the extras"), or every hover flashes the extras.
+    @Test func aFullRevealKeepsTheAssertionWhileAnActivityRuns() {
+        // An app's icon, and macOS's own (Sound, keyed by MenuBarAgent).
+        for hidden in [velja, sound] {
+            let plan = ConvergePlan.compute(
+                model: model([hidden: .hidden]),
+                liveIDs: [velja, sound],
+                carriedConcealed: [],
+                runningBundles: ["com.sindresorhus.Velja"],
+                revealedSections: [.hidden],
+                steadyExtras: true,
+                pillsWantBar: true,
+                exemptBundles: exempt
+            )
+            #expect(!plan.dropAssertion)
+        }
+    }
+
     /// #106: Live Activity pills only come back with no assertion at all,
     /// so a lift drops it over steady extras and an Always Hidden still in.
     @Test func aLiftDropsTheAssertionWhateverStaysAssigned() {

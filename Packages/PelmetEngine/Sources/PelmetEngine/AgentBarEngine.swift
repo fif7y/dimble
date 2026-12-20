@@ -677,6 +677,7 @@ public actor AgentBarEngine: MenuBarEngine {
 
     private func sessionAwayChanged(_ away: Bool, _ reason: String) async {
         sessionAway = away
+        if !away { strayBudget.reset() }
         if !away { await restartEmptyWalkRetries(reason) }
     }
 
@@ -996,7 +997,8 @@ public actor AgentBarEngine: MenuBarEngine {
     /// shows it although that app's switch still reads off. Writing off again
     /// changes nothing, so MenuBarAgent hears nothing: the switch goes on,
     /// then off once MenuBarAgent applied it, as a reveal and rehide would.
-    /// The icon is on the bar already, so the "on" shows nothing new.
+    /// The icon is on the bar already, so the "on" shows nothing new for an
+    /// app with one icon; one with several shows the others for the pulse.
     /// `EngineTiming.strayResendLimit` tries per icon, `strayResendGap` apart
     /// (`MenuBarStrayBudget`).
     private func resendStrays(_ strays: Set<String>, gone: Set<String>, epoch: Int) {
@@ -1009,7 +1011,13 @@ public actor AgentBarEngine: MenuBarEngine {
     }
 
     private func pulseSwitches(_ ids: Set<String>, epoch: Int) async {
-        guard !stopped, epoch == convergeEpoch else { return }
+        guard !stopped else { return }
+        guard epoch == convergeEpoch else {
+            // The newer converge plans from a newer walk: the try is its.
+            strayBudget.refund(ids)
+            PelmetLog.log("switches: re-send for \(ids.sorted()) superseded — tries given back")
+            return
+        }
         let tries = ids.sorted().map { "\($0) (\(strayBudget.tries[$0]?.count ?? 1))" }
         pulsing.formUnion(ids)
         guard MenuBarSwitches.write(Dictionary(uniqueKeysWithValues: ids.map { ($0, true) })) != nil else {
@@ -1031,6 +1039,12 @@ public actor AgentBarEngine: MenuBarEngine {
         let off = MenuBarSwitches.write(Dictionary(uniqueKeysWithValues: still.map { ($0, false) }))
         lastSwapAt = Date().addingTimeInterval(EngineTiming.switchApplyLag)
         PelmetLog.log("switches: re-sent off \(tries) — on the bar while its switch read off\(off == nil ? ", second write failed" : "")")
+        // A pulse that didn't take changes nothing on the bar, so no walk
+        // would look again: one is booked for when the next try is due.
+        guard still.contains(where: { (strayBudget.tries[$0]?.count ?? 0) < EngineTiming.strayResendLimit }) else { return }
+        try? await Task.sleep(for: .seconds(EngineTiming.strayResendGap + 0.5))
+        guard !stopped else { return }
+        await converge()
     }
 
     /// The user allowed (or took back) the switch folder: the next converge

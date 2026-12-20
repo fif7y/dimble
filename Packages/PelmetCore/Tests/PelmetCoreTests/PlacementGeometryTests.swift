@@ -96,6 +96,11 @@ struct PlacementGeometryTests {
         #expect(PlacementGeometry.overflowTrapped([f(1592, 1788), f(1624, 1820), f(1788, 1826)], owners: [mbc, mbc, "com.bzg.quip"]).isEmpty)
         // At one x the pair reads as a real stack (16:44:45).
         #expect(PlacementGeometry.overflowTrapped([f(1626, 1822), f(1626, 1822)], owners: [mbc, mbc]) == [0, 1])
+        // The editor's and Apply's overload, with a concealed frame left out
+        // of the shown ones: the owners follow their frames.
+        let drawn = [false, true, true, true]
+        let withHidden = [f(1200, 1230), f(1474, 1670), f(1490, 1686), f(1670, 1702)]
+        #expect(PlacementGeometry.overflowTrapped(withHidden, drawn: drawn, owners: ["com.x", mbc, mbc, "com.freron.MailMate"]).isEmpty)
     }
 
     @Test func trappedIconsStillReadAsTrappedWithTheirOwners() {

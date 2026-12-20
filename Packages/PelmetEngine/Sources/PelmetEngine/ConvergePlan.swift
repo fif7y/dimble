@@ -104,8 +104,20 @@ struct ConvergePlan: Equatable {
         // extras alone don't keep it while an activity runs (#218): live mode
         // has no « to draw the pills beside, and a recording's Stop button
         // would be out of reach until Dimble quits.
+        // "Nothing of the user's" is the model's word, not this pass's: a
+        // full reveal also leaves `concealable` empty, and dropping there
+        // turned every hover into an extras flash and a fresh assertion.
         let onlyExtras = concealable.isEmpty && hiddenSystem.isEmpty
-        let dropAssertion = lifted || (onlyExtras && (!steadyExtras || pillsWantBar))
+        let userHidesNothing = !model.assignments.contains { id, section in
+            guard section != .visible else { return false }
+            // macOS's own icons first: their bundle, MenuBarAgent, is exempt.
+            if MenuBarPolicy.systemItem(for: id) != nil { return true }
+            if let bundle = id.bundleID {
+                return runningBundles.contains(bundle) && !exemptBundles.contains(bundle)
+            }
+            return false
+        }
+        let dropAssertion = lifted || (onlyExtras && (!steadyExtras || (pillsWantBar && userHidesNothing)))
 
         // Allowlist = every third-party bundle except the concealable. Built
         // from ALL running apps, not just observed items — a bundle without a

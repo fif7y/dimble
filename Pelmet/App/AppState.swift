@@ -6357,17 +6357,17 @@ final class AppState {
         }
     }
 
-    /// macOS 27.4: an install that finished the intro before macOS refused
-    /// (a Mac updated from 27.3) gets the switches beat as its own window,
-    /// once per launch, like the Accessibility recovery. While a window is
-    /// up it waits: the intro asks in its own beat, and a window that
-    /// finishes (Done, Start using Dimble) calls this again.
     /// The menu item's way in: the same window, whatever was shown
     /// before, so the panel never opens without the explanation behind it.
     func showSwitchAccess() {
         OnboardingController.shared.present(appState: self, mode: .switchAccess)
     }
 
+    /// macOS 27.4: an install that finished the intro before macOS refused
+    /// (a Mac updated from 27.3) gets the switches beat as its own window,
+    /// once per launch, like the Accessibility recovery. While a window is
+    /// up it waits: the intro asks in its own beat, and a window that
+    /// finishes (Done, Start using Dimble) calls this again.
     func presentSwitchAccessIfNeeded() {
         guard switchAccessNeeded, !switchAccessOffered, accessibilityGranted,
               settings.onboardingCompleted, !OnboardingController.shared.isPresented else { return }
@@ -6392,7 +6392,11 @@ final class AppState {
         NSApp.activate()
         let chose = panel.runModal() == .OK
         let granted = MenuBarSwitches.hasAccess
-        PelmetLog.log("switches: access panel \(chose ? "chose \(panel.urls.map(\.path))" : "cancelled") — access \(granted ? "granted" : "still missing")")
+        // Which folder, never its path: the path holds the user's name, and
+        // the log goes into public issues.
+        let target = MenuBarSwitches.preferencesFolder.resolvingSymlinksInPath()
+        let picked = panel.urls.first.map { $0.resolvingSymlinksInPath() == target ? "the switches folder" : "another folder" } ?? "nothing"
+        PelmetLog.log("switches: access panel \(chose ? "chose \(picked)" : "cancelled") — access \(granted ? "granted" : "still missing")")
         guard granted else { return }
         switchAccessNeeded = false
         Task { await engine.switchAccessChanged() }

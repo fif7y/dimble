@@ -120,6 +120,27 @@ import Testing
         #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(6)).due == ["ax"])
     }
 
+    @Test func anUnlockGivesFreshTriesToAnIconThatRanOut() {
+        // The pill left and came back between two settled walks, so it
+        // never read as gone: without the unlock's reset it stays given up.
+        var budget = MenuBarStrayBudget(limit: 3, gap: 10)
+        let t0 = Date(timeIntervalSince1970: 0)
+        for i in 0..<3 { #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(Double(i) * 11)).due == ["ax"]) }
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(40)).gaveUp == ["ax"])
+        budget.reset()
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(600)).due == ["ax"])
+    }
+
+    @Test func aSupersededTryIsGivenBack() {
+        var budget = MenuBarStrayBudget(limit: 3, gap: 10)
+        let t0 = Date(timeIntervalSince1970: 0)
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0).due == ["ax"])
+        budget.refund(["ax"])
+        // The newer converge's walk, a moment later: due, and still try 1.
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(0.5)).due == ["ax"])
+        #expect(budget.tries["ax"]?.count == 1)
+    }
+
     @Test func onlyDimblesOwnHiddenAppsAreSentAgain() {
         // The user's own off switch (VLC), one being revealed (b) and a
         // visible app aren't Dimble's to re-send.

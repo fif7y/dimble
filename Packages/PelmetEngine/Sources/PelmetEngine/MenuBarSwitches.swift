@@ -177,6 +177,22 @@ struct MenuBarStrayBudget {
         for id in due { tries[id] = ((tries[id]?.count ?? 0) + 1, now) }
         return (due, gaveUp)
     }
+
+    /// A try that was counted but never written (its converge was
+    /// superseded): given back, and due again at once.
+    mutating func refund(_ ids: Set<String>) {
+        for id in ids {
+            // One that already gave up stays given up.
+            guard let last = tries[id], last.count <= limit else { continue }
+            tries[id] = last.count <= 1 ? nil : (last.count - 1, .distantPast)
+        }
+    }
+
+    /// The screen unlocked: each unlock raises the pill again (#212), so
+    /// each gets its own tries. An icon that left and came back between
+    /// two settled walks never reads as gone, and its count would carry
+    /// over until it gave up for good.
+    mutating func reset() { tries = [:] }
 }
 
 /// The switches on disk, through cfprefsd.

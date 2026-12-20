@@ -28,7 +28,8 @@ private let springSoft = Animation.spring(response: 0.7, dampingFraction: 0.85)
 // MARK: - Flow
 
 struct OnboardingFlow: View {
-    /// `.intro` is the four-beat first run. `.accessRecovery` is the Access
+    /// `.intro` is the four-beat first run (five when macOS 27.4 refused
+    /// before Access was done: "One more permission." follows Access). `.accessRecovery` is the Access
     /// beat alone, for an install that lost its grant after the intro was
     /// done: no progress line, no Back, and it closes itself once the grant
     /// is back. `.switchAccess` is the Menu Bar switches beat alone, the
@@ -417,7 +418,7 @@ private struct SwitchesStep: View {
     }
 }
 
-// MARK: - Step 3 · Try it (the drag is the lesson)
+// MARK: - Step 3 · Try it (the drag is the lesson; 4 after the switches beat)
 
 private struct TryItStep: View {
     @State private var appeared = false
@@ -463,7 +464,7 @@ private struct TryItStep: View {
     }
 }
 
-// MARK: - Step 4 · Ready
+// MARK: - Step 4 · Ready (5 after the switches beat)
 
 private struct ReadyStep: View {
     let appState: AppState
