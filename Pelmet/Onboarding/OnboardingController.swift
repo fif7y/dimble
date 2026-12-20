@@ -12,15 +12,26 @@ final class OnboardingController {
     var isPresented: Bool { window?.isVisible == true }
 
     func present(appState: AppState, mode: OnboardingFlow.Mode = .intro) {
-        if let window {
+        if let window, window.isVisible {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate()
             return
         }
+        // A window closed with its close button keeps its old mode and
+        // step: build a fresh one for this mode.
+        dismiss()
+        weak var shown: NSWindow?
         let view = OnboardingFlow(
             appState: appState,
             mode: mode,
-            onFinished: { [weak self] in self?.dismiss() }
+            onFinished: { [weak self] in
+                // Only the window this flow is in: a flow whose window was
+                // closed and replaced must not close the new one when its
+                // own wait ends (a grant landing later).
+                guard let self, let shown, self.window === shown else { return }
+                self.dismiss()
+                appState.presentSwitchAccessIfNeeded()
+            }
         )
         let hosting = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: hosting)
@@ -40,9 +51,10 @@ final class OnboardingController {
         // lowerForSystemPrompt(), which must let system dialogs in front.
         keyObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { window.level = .floating }
+        ) { [weak window] _ in
+            MainActor.assumeIsolated { window?.level = .floating }
         }
+        shown = window
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
@@ -58,6 +70,10 @@ final class OnboardingController {
     }
 
     func dismiss() {
+        // The observer held its window, and the window its flow, which
+        // kept waiting after the window was gone.
+        if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
+        keyObserver = nil
         window?.close()
         window = nil
     }

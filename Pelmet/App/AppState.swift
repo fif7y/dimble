@@ -39,6 +39,10 @@ final class AppState {
     /// macOS refused the hide assertion (27.4) and Dimble can't write the
     /// Menu Bar Controls switches yet: the menu leads with the fix.
     private(set) var switchAccessNeeded = false
+    /// The ask was on screen this launch (the intro's beat or its own
+    /// window): it doesn't pop up again until the next launch, the menu
+    /// item stays.
+    @ObservationIgnored var switchAccessOffered = false
     /// Settings window tab. Owned here (not view @State) so every window
     /// open can reset it to General — reopening straight onto the Menu Bar
     /// tab fired its full-reveal preview unprompted.
@@ -6334,7 +6338,20 @@ final class AppState {
             break
         case .switchAccessNeeded:
             switchAccessNeeded = true
+            presentSwitchAccessIfNeeded()
         }
+    }
+
+    /// macOS 27.4: an install that finished the intro before macOS refused
+    /// (a Mac updated from 27.3) gets the switches beat as its own window,
+    /// once per launch, like the Accessibility recovery. While a window is
+    /// up it waits: the intro asks in its own beat, and a window that
+    /// finishes (Done, Start using Dimble) calls this again.
+    func presentSwitchAccessIfNeeded() {
+        guard switchAccessNeeded, !switchAccessOffered, accessibilityGranted,
+              settings.onboardingCompleted, !OnboardingController.shared.isPresented else { return }
+        PelmetLog.log("switches: asking for Menu Bar Controls access in a window")
+        OnboardingController.shared.present(appState: self, mode: .switchAccess)
     }
 
     /// macOS 27.4: picking the switches' folder once in an open panel gives

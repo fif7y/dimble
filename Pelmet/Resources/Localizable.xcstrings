@@ -4545,6 +4545,70 @@
         }
       }
     },
+    "Allow Menu Bar Access": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menüleisten-Zugriff erlauben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir acceso a la barra de menús"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser l’accès à la barre des menus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti l’accesso alla barra dei menu"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メニューバーへのアクセスを許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 접근 허용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sta toegang tot menubalk toe"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir acesso à Barra de Menus"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить доступ к строке меню"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许访问菜单栏"
+          }
+        }
+      }
+    },
     "Allow Screen Recording": {
       "localizations": {
         "de": {
@@ -16193,6 +16257,70 @@
         }
       }
     },
+    "In the window that opens, click Allow.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klicke im Fenster, das sich öffnet, auf „Erlauben“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la ventana que se abre, haz clic en Permitir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans la fenêtre qui s’ouvre, cliquez sur Autoriser."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella finestra che si apre, fai clic su Consenti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いたウインドウで「許可」をクリックしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열리는 창에서 허용을 클릭하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik in het venster dat opent op Sta toe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na janela que se abre, clique em Permitir."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В открывшемся окне нажмите «Разрешить»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在打开的窗口中，点按“允许”。"
+          }
+        }
+      }
+    },
     "Incompatible app": {
       "localizations": {
         "de": {
@@ -21313,6 +21441,70 @@
         }
       }
     },
+    "On this version of macOS, Dimble can only hide an app's icons by switching the app off in System Settings › Menu Bar. Allow it once, and every app Dimble switches off comes back when Dimble quits.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser macOS-Version kann Dimble die Symbole einer App nur ausblenden, indem es die App unter Systemeinstellungen › Menüleiste ausschaltet. Erlaube es einmal, und jede App, die Dimble ausschaltet, kommt zurück, wenn Dimble beendet wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En esta versión de macOS, Dimble solo puede ocultar los iconos de una app desactivándola en Ajustes del Sistema › Barra de menús. Permítelo una vez, y cada app que Dimble desactive vuelve cuando cierras Dimble."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur cette version de macOS, Dimble ne peut masquer les icônes d’une app qu’en désactivant l’app dans Réglages Système › Barre des menus. Autorisez-le une fois, et chaque app désactivée par Dimble revient quand vous quittez Dimble."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questa versione di macOS, Dimble può nascondere le icone di un’app solo disattivando l’app in Impostazioni di Sistema › Barra dei menu. Consentilo una volta, e ogni app disattivata da Dimble torna quando chiudi Dimble."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンのmacOSでは、Dimbleはシステム設定 › メニューバーでアプリをオフにすることでしか、そのアプリのアイコンを隠せません。一度許可すれば、Dimbleがオフにしたアプリは、Dimbleを終了すると元に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 버전의 macOS에서는 시스템 설정 › 메뉴 막대에서 앱을 꺼야만 Dimble이 그 앱의 아이콘을 숨길 수 있습니다. 한 번만 허용하면, Dimble이 끈 앱은 Dimble을 종료할 때 모두 돌아옵니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deze versie van macOS kan Dimble de symbolen van een app alleen verbergen door de app uit te zetten in Systeeminstellingen › Menubalk. Sta het één keer toe, en elke app die Dimble uitzet, komt terug als je Dimble stopt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nesta versão do macOS, o Dimble só consegue ocultar os ícones de um app desativando o app em Ajustes do Sistema › Barra de Menus. Permita uma vez, e cada app que o Dimble desativar volta quando você encerra o Dimble."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этой версии macOS Dimble может скрыть значки приложения, только выключив его в Системных настройках › Строка меню. Разрешите это один раз — и каждое приложение, которое выключил Dimble, вернётся, когда вы закроете Dimble."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此版本的 macOS 上，Dimble 只能通过在“系统设置 › 菜单栏”中关闭某个 App 来隐藏它的图标。只需允许一次，Dimble 关闭的每个 App 都会在 Dimble 退出时恢复。"
+          }
+        }
+      }
+    },
     "On this version of macOS, Dimble can only hide an app's icons by switching the app off in System Settings › Menu Bar. Click Allow to let Dimble change those switches. Every app it switches off comes back when Dimble quits.": {
       "localizations": {
         "de": {
@@ -21373,6 +21565,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "在此版本的 macOS 上，Dimble 只能通过在“系统设置 › 菜单栏”中关闭某个 App 来隐藏它的图标。点按“允许”，让 Dimble 可以更改这些开关。Dimble 关闭的每个 App 都会在 Dimble 退出时恢复。"
+          }
+        }
+      }
+    },
+    "One more permission.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch eine Berechtigung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un permiso más."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autorisation de plus."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un’altra autorizzazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう1つの権限。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한 하나 더."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog één toestemming."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais uma permissão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё одно разрешение."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还需一项权限。"
           }
         }
       }

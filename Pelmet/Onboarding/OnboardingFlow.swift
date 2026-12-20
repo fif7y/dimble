@@ -31,22 +31,39 @@ struct OnboardingFlow: View {
     /// `.intro` is the four-beat first run. `.accessRecovery` is the Access
     /// beat alone, for an install that lost its grant after the intro was
     /// done: no progress line, no Back, and it closes itself once the grant
-    /// is back.
-    enum Mode { case intro, accessRecovery }
+    /// is back. `.switchAccess` is the Menu Bar switches beat alone, the
+    /// same way, for an install that finished the intro before macOS
+    /// refused (a Mac updated from 27.3 to 27.4).
+    enum Mode { case intro, accessRecovery, switchAccess }
+
+    private enum Beat { case welcome, access, switches, tryIt, ready }
 
     let appState: AppState
     var mode: Mode = .intro
     let onFinished: () -> Void
 
     @State private var step = 0
-    private let stepCount = 4
+    /// Set on leaving Access when macOS has refused the usual hiding, so a
+    /// Mac that still hides the usual way never sees the switches beat.
+    @State private var asksSwitches = false
 
     init(appState: AppState, mode: Mode = .intro, onFinished: @escaping () -> Void) {
         self.appState = appState
         self.mode = mode
         self.onFinished = onFinished
-        _step = State(initialValue: mode == .accessRecovery ? 1 : 0)
     }
+
+    private var beats: [Beat] {
+        switch mode {
+        case .accessRecovery: [.access]
+        case .switchAccess: [.switches]
+        case .intro: asksSwitches
+            ? [.welcome, .access, .switches, .tryIt, .ready]
+            : [.welcome, .access, .tryIt, .ready]
+        }
+    }
+
+    private var beat: Beat { beats[min(step, beats.count - 1)] }
 
     var body: some View {
         ZStack {
@@ -54,14 +71,16 @@ struct OnboardingFlow: View {
 
             VStack(spacing: 0) {
                 ZStack {
-                    switch step {
-                    case 0: WelcomeStep()
+                    switch beat {
+                    case .welcome: WelcomeStep()
                         .transition(stepTransition)
-                    case 1: AccessStep(appState: appState, recovery: mode == .accessRecovery)
+                    case .access: AccessStep(appState: appState, recovery: mode == .accessRecovery)
                         .transition(stepTransition)
-                    case 2: TryItStep()
+                    case .switches: SwitchesStep(appState: appState)
                         .transition(stepTransition)
-                    default: ReadyStep(appState: appState)
+                    case .tryIt: TryItStep()
+                        .transition(stepTransition)
+                    case .ready: ReadyStep(appState: appState)
                         .transition(stepTransition)
                     }
                 }
@@ -82,6 +101,13 @@ struct OnboardingFlow: View {
                 onFinished()
             }
         }
+        .onChange(of: appState.switchAccessNeeded) { _, needed in
+            guard mode == .switchAccess, !needed else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                onFinished()
+            }
+        }
     }
 
     private var stepTransition: AnyTransition {
@@ -91,11 +117,17 @@ struct OnboardingFlow: View {
         )
     }
 
+    /// The intro's switches beat never blocks Continue: the menu still
+    /// offers the permission, and a panel that fails can't trap anyone.
     private var canAdvance: Bool {
-        step == 1 ? appState.accessibilityGranted : true
+        switch beat {
+        case .access: appState.accessibilityGranted
+        case .switches: mode == .intro || !appState.switchAccessNeeded
+        default: true
+        }
     }
 
-    private var isLastStep: Bool { mode == .accessRecovery || step == stepCount - 1 }
+    private var isLastStep: Bool { step >= beats.count - 1 }
 
     private var footer: some View {
         HStack(spacing: 0) {
@@ -105,7 +137,7 @@ struct OnboardingFlow: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Ink.text.opacity(0.08)).frame(height: 2)
                         Capsule().fill(Ink.accent)
-                            .frame(width: geo.size.width * CGFloat(step + 1) / CGFloat(stepCount), height: 2)
+                            .frame(width: geo.size.width * CGFloat(step + 1) / CGFloat(beats.count), height: 2)
                             .animation(springSoft, value: step)
                     }
                     .frame(maxHeight: .infinity, alignment: .center)
@@ -122,12 +154,13 @@ struct OnboardingFlow: View {
                 .buttonStyle(GhostButtonStyle())
             }
 
-            Button(mode == .accessRecovery ? "Done" : step == stepCount - 1 ? "Start using Dimble" : "Continue") {
+            Button(mode != .intro ? "Done" : isLastStep ? "Start using Dimble" : "Continue") {
                 if isLastStep {
                     appState.settings.onboardingCompleted = true
                     appState.settingsChanged()
                     onFinished()
                 } else {
+                    if beat == .access, appState.switchAccessNeeded { asksSwitches = true }
                     withAnimation(springSnappy) { step += 1 }
                 }
             }
@@ -303,6 +336,82 @@ private struct AccessStep: View {
         // floating onboarding window.
         OnboardingController.shared.lowerForSystemPrompt()
         AccessibilityAccess.request()
+    }
+}
+
+// MARK: - macOS 27.4 · Menu Bar switches
+
+/// macOS 27.4 refuses Dimble's usual way of hiding, so icons hide by
+/// switching their apps off in System Settings › Menu Bar. That needs the
+/// switches' folder allowed once in an open panel (`requestSwitchAccess`).
+/// Shown only after macOS refused, the same rows as Access.
+private struct SwitchesStep: View {
+    let appState: AppState
+    @State private var appeared = false
+
+    private var granted: Bool { !appState.switchAccessNeeded }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer()
+
+            Text("One more permission.")
+                .font(.system(size: 46, weight: .semibold))
+                .tracking(-1.2)
+                .foregroundStyle(Ink.text)
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared ? 0 : 18)
+
+            Spacer().frame(height: 16)
+
+            Text("On this version of macOS, Dimble can only hide an app's icons by switching the app off in System Settings › Menu Bar. Allow it once, and every app Dimble switches off comes back when Dimble quits.")
+                .font(.system(size: 13))
+                .foregroundStyle(Ink.textDim)
+                .frame(maxWidth: 420, alignment: .leading)
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared ? 0 : 18)
+
+            Spacer().frame(height: 32)
+
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(granted ? Ink.accent : Ink.text.opacity(0.15))
+                    .frame(width: 8, height: 8)
+                    .animation(springSnappy, value: granted)
+                if granted {
+                    Text("Access granted")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Ink.text)
+                } else {
+                    Button("Allow Menu Bar Access") {
+                        // The panel must land in front of the floating window.
+                        OnboardingController.shared.lowerForSystemPrompt()
+                        appState.requestSwitchAccess()
+                    }
+                    .buttonStyle(AmberButtonStyle())
+                }
+            }
+            .opacity(appeared ? 1 : 0)
+            .offset(y: appeared ? 0 : 18)
+
+            if !granted {
+                Text("In the window that opens, click Allow.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Ink.textDim)
+                    .frame(maxWidth: 420, alignment: .leading)
+                    .padding(.leading, 20)
+                    .padding(.top, 8)
+                    .opacity(appeared ? 1 : 0)
+                    .offset(y: appeared ? 0 : 18)
+            }
+
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear {
+            appState.switchAccessOffered = true
+            withAnimation(springSoft.delay(0.1)) { appeared = true }
+        }
     }
 }
 
