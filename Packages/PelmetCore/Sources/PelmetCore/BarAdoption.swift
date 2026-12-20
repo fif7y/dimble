@@ -227,7 +227,12 @@ public enum BarAdoption {
             return ($0.id, x)
         }
         for item in items {
+            // The clock and Control Center sit where macOS keeps them, so
+            // their x says nothing about their section: a chevron ⌘-drag
+            // read the clock (Always Hidden, covered at the bar's end) as
+            // right of the chevron and moved it to Visible (#225).
             guard MenuBarPolicy.isZoneAdoptable(item.id, pelmetBundleID: pelmetBundleID),
+                  !MenuBarPolicy.isPinnedSystemItem(item.id),
                   let x = item.minX
             else { continue }
             let current = model.section(of: item.id)

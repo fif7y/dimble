@@ -130,6 +130,9 @@ struct BarAdoptionTests {
         #expect(result?.model.section(of: quip) ?? .hidden == .hidden)
         #expect(result?.model.section(of: wifi) ?? .hidden == .hidden)
         #expect(result?.model.section(of: hook) ?? .alwaysHidden == .alwaysHidden)
+        // The same drag moved the clock to Visible: it sits right of the
+        // chevron because macOS keeps it at the bar's end, not by a drag.
+        #expect(result?.model.section(of: clock) ?? .alwaysHidden == .alwaysHidden)
     }
 
     @Test func movedChevronReBaselinesInsteadOfAdopting() {
