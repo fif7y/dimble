@@ -580,7 +580,7 @@ final class AppMenuTarget: NSObject {
         appState?.panelPresenter.pick(option, onDisplay: NSScreen.underPointer?.directDisplayID)
     }
     @objc func grantAccessibility() { AccessibilityAccess.request() }
-    @objc func allowMenuBarSwitches() { appState?.requestSwitchAccess() }
+    @objc func allowMenuBarSwitches() { appState?.showSwitchAccess() }
     /// The About pane is the update hub (chip, notes, toggles) — land there
     /// rather than straight in Sparkle's window.
     @objc func installUpdate() { SparkleController.shared.openUpdateHub() }

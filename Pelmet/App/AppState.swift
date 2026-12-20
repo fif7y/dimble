@@ -6347,6 +6347,12 @@ final class AppState {
     /// once per launch, like the Accessibility recovery. While a window is
     /// up it waits: the intro asks in its own beat, and a window that
     /// finishes (Done, Start using Dimble) calls this again.
+    /// The menu item's way in: the same window, whatever was shown
+    /// before, so the panel never opens without the explanation behind it.
+    func showSwitchAccess() {
+        OnboardingController.shared.present(appState: self, mode: .switchAccess)
+    }
+
     func presentSwitchAccessIfNeeded() {
         guard switchAccessNeeded, !switchAccessOffered, accessibilityGranted,
               settings.onboardingCompleted, !OnboardingController.shared.isPresented else { return }
@@ -6363,7 +6369,10 @@ final class AppState {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = String(localized: "On this version of macOS, Dimble can only hide an app's icons by switching the app off in System Settings › Menu Bar. Click Allow to let Dimble change those switches. Every app it switches off comes back when Dimble quits.")
+        // One short line: the panel widens to fit its message on one line
+        // (measured: the old two sentences made it 1603pt wide, a short
+        // one keeps macOS's 880). The window behind it explains the rest.
+        panel.message = String(localized: "Click Allow to let Dimble change the switches in System Settings › Menu Bar.")
         panel.prompt = String(localized: "Allow")
         NSApp.activate()
         let chose = panel.runModal() == .OK

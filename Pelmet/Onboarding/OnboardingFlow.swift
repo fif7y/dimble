@@ -156,8 +156,10 @@ struct OnboardingFlow: View {
 
             Button(mode != .intro ? "Done" : isLastStep ? "Start using Dimble" : "Continue") {
                 if isLastStep {
-                    appState.settings.onboardingCompleted = true
-                    appState.settingsChanged()
+                    if mode == .intro {
+                        appState.settings.onboardingCompleted = true
+                        appState.settingsChanged()
+                    }
                     onFinished()
                 } else {
                     if beat == .access, appState.switchAccessNeeded { asksSwitches = true }
