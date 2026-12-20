@@ -189,7 +189,9 @@ enum EditorItemsBuilder {
         // a drawn one read as trapped.
         let framed = byKey.values.filter { $0.frame != nil }
         let trapped = Set(
-            PlacementGeometry.overflowTrapped(framed.map { $0.frame! }, drawn: framed.map { drawnNow($0.id) })
+            PlacementGeometry.overflowTrapped(
+                framed.map { $0.frame! }, drawn: framed.map { drawnNow($0.id) }, owners: framed.map(\.id.bundleID)
+            )
                 .map { framed[$0].id.sectionKey }
         )
         return byKey.values.sorted { lhs, rhs in

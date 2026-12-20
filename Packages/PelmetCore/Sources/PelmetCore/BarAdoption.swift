@@ -209,9 +209,12 @@ public enum BarAdoption {
         // its new x would otherwise stretch its OLD cluster over the
         // neighbors it landed among and adopt them out (the always-hidden
         // separator read "inside hidden" when Sconce dropped left of it,
-        // 2026-09-05).
+        // 2026-09-05). A member right of the chevron bounds nothing either:
+        // a clock in Always Hidden is covered where macOS keeps it, at the
+        // bar's right end, and stretched Always Hidden over every Hidden
+        // icon on a chevron ⌘-drag (#225, 2026-12-19: all 21 adopted).
         let clusterX: [(id: ItemID, x: CGFloat, section: Section)] = items.compactMap {
-            guard let x = $0.minX, $0.id != draggedID else { return nil }
+            guard let x = $0.minX, $0.id != draggedID, chevronX.map({ x < $0 }) ?? true else { return nil }
             let section = model.section(of: $0.id)
             guard section != .visible else { return nil }
             return ($0.id, x, section)

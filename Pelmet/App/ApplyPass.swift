@@ -103,7 +103,9 @@ enum ApplyPass {
     /// (`AppState.drawnNow`) never makes a drawn one read as one.
     private static func trappedKeys(in frames: [ItemID: CGRect], drawn: (ItemID) -> Bool) -> Set<ItemID> {
         let entries = Array(frames)
-        let trapped = PlacementGeometry.overflowTrapped(entries.map(\.value), drawn: entries.map { drawn($0.key) })
+        let trapped = PlacementGeometry.overflowTrapped(
+            entries.map(\.value), drawn: entries.map { drawn($0.key) }, owners: entries.map(\.key.bundleID)
+        )
         return Set(trapped.map { entries[$0].key })
     }
 

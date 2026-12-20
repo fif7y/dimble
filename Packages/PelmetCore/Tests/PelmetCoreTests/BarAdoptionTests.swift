@@ -94,6 +94,44 @@ struct BarAdoptionTests {
         #expect(result?.model.order[.hidden] == [anchor.sectionKey])
     }
 
+    @Test func aCoveredClockInAlwaysHiddenDoesNotPullHiddenIn() {
+        // #225 (@devynosborne, 2026-12-19 20:03:06): the clock sat in Always
+        // Hidden, covered where macOS keeps it (2522), and a ⌘-drag of the
+        // chevron read every Hidden icon as left of Always Hidden's edge:
+        // all 21 adopted into Always Hidden.
+        let clock = ItemID(rawValue: "status:com.apple.MenuBarAgent::com.apple.menuextra.clock")
+        let hook = ItemID(rawValue: "status:com.cogsciapps.hook::Item-0")
+        let quip = ItemID(rawValue: "status:com.bzg.quip::Item-0")
+        let wifi = ItemID(rawValue: "status:com.apple.MenuBarAgent::com.apple.menuextra.wifi")
+        let mailmate = ItemID(rawValue: "status:com.freron.MailMate::0")
+        var model = SectionModel()
+        model.assignments[hook.sectionKey] = .alwaysHidden
+        model.assignments[clock.sectionKey] = .alwaysHidden
+        model.assignments[quip.sectionKey] = .hidden
+        model.assignments[wifi.sectionKey] = .hidden
+        model.order[.alwaysHidden] = [hook.sectionKey, clock.sectionKey]
+        model.order[.hidden] = [quip.sectionKey, wifi.sectionKey]
+        let result = BarAdoption.reconcile(
+            items: [
+                (id: hook, minX: 626),
+                (id: quip, minX: 872),
+                (id: wifi, minX: 1466),
+                (id: chevron, minX: 1568),
+                (id: mailmate, minX: 1795),
+                (id: clock, minX: 2522),
+            ],
+            model: model,
+            previousZones: [hook.rawValue: .alwaysHidden, quip.rawValue: .hidden, wifi.rawValue: .hidden],
+            previousChevronX: 1568,
+            userDragged: true,
+            pelmetBundleID: pelmet,
+            draggedID: chevron
+        )
+        #expect(result?.model.section(of: quip) ?? .hidden == .hidden)
+        #expect(result?.model.section(of: wifi) ?? .hidden == .hidden)
+        #expect(result?.model.section(of: hook) ?? .alwaysHidden == .alwaysHidden)
+    }
+
     @Test func movedChevronReBaselinesInsteadOfAdopting() {
         // Figma, 2026-09-08: registered right of the chevron and adopted
         // Visible; on conceal Pelmet's extras right of the chevron folded and

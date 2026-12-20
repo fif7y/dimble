@@ -78,6 +78,43 @@ struct PlacementGeometryTests {
         #expect(PlacementGeometry.overflowTrappedCount([]) == 0)
     }
 
+    // #225 (@devynosborne, 27.3, 2026-12-19 20:03:00): plenty of room, yet
+    // "Didn't fit". mbc draws its track title and a play/pause button side by
+    // side, but AX gives both items its whole 196pt width, 8pt apart, and the
+    // wide frame runs 8pt into MailMate's first circle (screenshot: title,
+    // play/pause, then MailMate's four circles, all on the bar).
+    @Test func oneAppsOverWideFramesAreNotTheNativeChevron() {
+        func f(_ a: CGFloat, _ b: CGFloat) -> CGRect { CGRect(x: a, y: 0, width: b - a, height: 24) }
+        let frames = [f(1607, 1803), f(1599, 1795), f(1795, 1826), f(1826, 1857), f(1857, 1888)]
+        let owners = ["com.app-lane.mbc", "com.app-lane.mbc", "com.freron.MailMate", "com.freron.MailMate", "com.freron.MailMate"]
+        #expect(PlacementGeometry.overflowTrapped(frames, owners: owners).isEmpty)
+        // The second frame is the first one shifted by the button's width,
+        // and runs into the next icon by as much: half of MailMate (11:40:00),
+        // most of quip (16:30:17).
+        let mbc = "com.app-lane.mbc"
+        #expect(PlacementGeometry.overflowTrapped([f(1474, 1670), f(1490, 1686), f(1670, 1702)], owners: [mbc, mbc, "com.freron.MailMate"]).isEmpty)
+        #expect(PlacementGeometry.overflowTrapped([f(1592, 1788), f(1624, 1820), f(1788, 1826)], owners: [mbc, mbc, "com.bzg.quip"]).isEmpty)
+        // At one x the pair reads as a real stack (16:44:45).
+        #expect(PlacementGeometry.overflowTrapped([f(1626, 1822), f(1626, 1822)], owners: [mbc, mbc]) == [0, 1])
+    }
+
+    @Test func trappedIconsStillReadAsTrappedWithTheirOwners() {
+        func f(_ a: CGFloat, _ b: CGFloat) -> CGRect { CGRect(x: a, y: 0, width: b - a, height: 24) }
+        // Gab's bar, 2026-12-20 00:44:12 (27.3, full reveal): OpenClip and
+        // Velja stacked behind the «, Pure Paste out on the bar.
+        let live = [f(1180, 1214), f(1179, 1214), f(1250, 1284)]
+        #expect(PlacementGeometry.overflowTrapped(live, owners: ["com.openclip.OpenClip", "com.sindresorhus.Velja", "com.sindresorhus.Pure-Paste"]) == [0, 1])
+        // Staggered phantoms (2026-09-21): Velja, DBngin, a separator, then OpenClip.
+        let staggered = [f(1044, 1081), f(1049, 1073), f(1055, 1081), f(1087, 1123), f(1121, 1158)]
+        #expect(PlacementGeometry.overflowTrapped(staggered, owners: ["com.sindresorhus.Velja", "com.tableplus.DBngin", "app.fif7y.Pelmet", "com.openclip.OpenClip", "herd"]) == [0, 1, 2])
+        // An app's too-wide pair behind the « with another app's phantom
+        // follows its leftmost frame: all three held.
+        #expect(PlacementGeometry.overflowTrapped([f(1044, 1081), f(1049, 1073), f(1057, 1081)], owners: ["com.sindresorhus.Velja", "x", "x"]) == [0, 1, 2])
+        // One app's icons at one phantom minX (Stats' modules, 2026-09-20).
+        let oneApp = [f(1034, 1060), f(1034, 1058), f(1034, 1066)]
+        #expect(PlacementGeometry.overflowTrapped(oneApp, owners: ["eu.exelban.Stats", "eu.exelban.Stats", "eu.exelban.Stats"]) == [0, 1, 2])
+    }
+
     @Test func aHiddenIconBehindTheChevronWithAlwaysHiddenDrawnIsOutOfPlace() {
         func f(_ x: CGFloat) -> CGRect { CGRect(x: x, y: 0, width: 30, height: 24) }
         func id(_ name: String) -> ItemID { ItemID(rawValue: "bundle:\(name)") }

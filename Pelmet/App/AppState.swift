@@ -2733,9 +2733,11 @@ final class AppState {
         let deadline = Date().addingTimeInterval(AppTiming.clockBlinkCoverDeadline)
         let screenMaxX = NSScreen.screens.first?.frame.maxX ?? .greatestFiniteMagnitude
         func settled(_ snap: EngineSnapshot) -> Bool {
-            let frames = snap.items.compactMap(\.frame).filter { $0.width > 4 && PlacementGeometry.isPrimary($0, screenMaxX: screenMaxX) }
+            let framed = snap.items.filter { item in
+                item.frame.map { $0.width > 4 && PlacementGeometry.isPrimary($0, screenMaxX: screenMaxX) } ?? false
+            }
             return !snap.items.contains { $0.id.rawValue.hasSuffix(AudioVideoPill.identifier) && $0.frame != nil }
-                && PlacementGeometry.overflowTrapped(frames).isEmpty
+                && PlacementGeometry.overflowTrapped(framed.map { $0.frame! }, owners: framed.map(\.id.bundleID)).isEmpty
         }
         var snap = await engine.freshSnapshot()
         var walks = 1
@@ -5733,7 +5735,8 @@ final class AppState {
             guard let f = item.frame, drawn(item.id) else { return false }
             return PlacementGeometry.isPrimary(f, screenMaxX: primaryMaxX)
         }
-        var trappedItems = PlacementGeometry.overflowTrapped(framed.map { $0.frame! }).map { framed[$0].id }
+        var trappedItems = PlacementGeometry.overflowTrapped(framed.map { $0.frame! }, owners: framed.map(\.id.bundleID))
+            .map { framed[$0].id }
         // A lone chevron behind the « overlaps nothing, its frame parked on
         // the « (#81): `chevronTrapped` reads it, already held for 1s.
         if chevronTrapped, let chevron = pelmetChevronItem(in: snap)?.id, !trappedItems.contains(chevron) {
