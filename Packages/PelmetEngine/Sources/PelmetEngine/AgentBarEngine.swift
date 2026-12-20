@@ -152,6 +152,11 @@ public actor AgentBarEngine: MenuBarEngine {
     private var switchFallback = false
     /// The app was told once this launch that the switches need access.
     private var switchAccessAsked = false
+    /// Entries whose switch was sent again for an icon on the bar while it
+    /// read off (#212): how many times, and when last.
+    private var strayBudget = MenuBarStrayBudget(limit: EngineTiming.strayResendLimit, gap: EngineTiming.strayResendGap)
+    /// Entries between a re-send's on and its off: converges leave them be.
+    private var pulsing: Set<String> = []
     /// `stop()` put every app back: no converge switches one off after it.
     private var stopped = false
     /// The switch record was checked after a granted assertion.
@@ -905,14 +910,24 @@ public actor AgentBarEngine: MenuBarEngine {
         let owners = list.owners
         func entry(_ bundle: String) -> String { owners[bundle] ?? bundle }
         let keptOn = Set(snapshot.items.compactMap(\.id.bundleID).filter { !concealable.contains($0) }.map(entry))
+        // On the bar for real: a walk taken once the last write had time to
+        // apply (MenuBarAgent takes up to 1.5 s), so an icon still leaving
+        // doesn't read as one that came back.
+        let settled = snapshot.takenAt.timeIntervalSince(lastSwapAt) >= EngineTiming.switchApplyLag
+        let onBar = settled
+            ? Set(snapshot.items.filter { ($0.frame?.width ?? 0) > 0 }.compactMap(\.id.bundleID).map(entry))
+            : []
         let switchPlan = MenuBarSwitchPlan.compute(
             concealable: Set(concealable.map(entry)).subtracting(keptOn),
             switches: list.allowed,
             switchedOff: MenuBarSwitches.switchedOff,
-            exempt: Self.identityExemptBundles
+            exempt: Self.identityExemptBundles,
+            onBar: onBar
         )
         var changes: [String: Bool] = [:]
-        for id in switchPlan.turnOff { changes[id] = false }
+        // A re-send in progress writes its own off once MenuBarAgent applied
+        // its on: off from here too soon and MenuBarAgent may hear no change.
+        for id in switchPlan.turnOff where !pulsing.contains(id) { changes[id] = false }
         for id in switchPlan.turnOn { changes[id] = true }
         if !changes.isEmpty || companionSections != revealedSections { notifyReflowCompanion() }
         // Recorded before the write: a crash between the two must not leave
@@ -939,6 +954,9 @@ public actor AgentBarEngine: MenuBarEngine {
         activeConcealable = hidden
         let concealed = plan.concealed.filter { $0.bundleID.map(hidden.contains) ?? false }
         setAsideConcealed = plan.setAside
+        if settled {
+            resendStrays(switchPlan.resend, gone: switchPlan.switchedOff.subtracting(onBar), epoch: epoch)
+        }
         guard !changed.isEmpty else {
             // Nothing moves on the bar: bookkeeping only, as a no-op swap.
             timing.outcome = .noop
@@ -960,6 +978,48 @@ public actor AgentBarEngine: MenuBarEngine {
             items: snapshot.items, concealed: concealed, takenAt: Date(), shownAlone: shownAlone, itemsAtRest: false
         )
         Task { await self.walkAfterSwap(concealable: hidden, epoch: epoch, what: "switch") }
+    }
+
+    /// #212, @keenerz 2026-12-19: after a screen lock macOS 27.4 raises a new
+    /// "System & App Protection Override" pill (AXVisualSupportAgent) and
+    /// shows it although that app's switch still reads off. Writing off again
+    /// changes nothing, so MenuBarAgent hears nothing: the switch goes on,
+    /// then off once MenuBarAgent applied it, as a reveal and rehide would.
+    /// The icon is on the bar already, so the "on" shows nothing new.
+    /// `EngineTiming.strayResendLimit` tries per icon, `strayResendGap` apart
+    /// (`MenuBarStrayBudget`).
+    private func resendStrays(_ strays: Set<String>, gone: Set<String>, epoch: Int) {
+        let out = strayBudget.take(strays: strays, gone: gone, now: Date())
+        for id in out.gaveUp.sorted() {
+            PelmetLog.log("switches: \(id) still on the bar after \(EngineTiming.strayResendLimit) re-sends — left as is")
+        }
+        guard !out.due.isEmpty else { return }
+        Task { await self.pulseSwitches(out.due, epoch: epoch) }
+    }
+
+    private func pulseSwitches(_ ids: Set<String>, epoch: Int) async {
+        guard !stopped, epoch == convergeEpoch else { return }
+        let tries = ids.sorted().map { "\($0) (\(strayBudget.tries[$0]?.count ?? 1))" }
+        pulsing.formUnion(ids)
+        guard MenuBarSwitches.write(Dictionary(uniqueKeysWithValues: ids.map { ($0, true) })) != nil else {
+            pulsing.subtract(ids)
+            PelmetLog.log("switches: re-send failed for \(tries)")
+            return
+        }
+        lastSwapAt = Date().addingTimeInterval(EngineTiming.strayPulseGap)
+        try? await Task.sleep(for: .seconds(EngineTiming.strayPulseGap))
+        pulsing.subtract(ids)
+        guard !stopped else { return }
+        // Converges meanwhile kept them in the record while still wanted
+        // hidden. One a reveal dropped from it stays on.
+        let still = ids.intersection(MenuBarSwitches.switchedOff)
+        guard !still.isEmpty else {
+            PelmetLog.log("switches: re-send for \(tries) — revealed meanwhile, left on")
+            return
+        }
+        let off = MenuBarSwitches.write(Dictionary(uniqueKeysWithValues: still.map { ($0, false) }))
+        lastSwapAt = Date().addingTimeInterval(EngineTiming.switchApplyLag)
+        PelmetLog.log("switches: re-sent off \(tries) — on the bar while its switch read off\(off == nil ? ", second write failed" : "")")
     }
 
     /// The user allowed (or took back) the switch folder: the next converge

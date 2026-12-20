@@ -112,14 +112,20 @@ struct MenuBarSwitchPlan: Equatable {
     /// Concealable bundles with no switch yet (no icon shown since it was
     /// installed): they stay on the bar.
     var noSwitch: Set<String>
+    /// Held off by Dimble and still wanted off, yet an icon of theirs is on
+    /// the bar: MenuBarAgent showed a new one without applying the switch.
+    var resend: Set<String> = []
 
     /// - Parameters:
     ///   - concealable: the bundles the converge wants off the bar now.
     ///   - switches: bundle → isAllowed, as the list reads now.
     ///   - switchedOff: the bundles Dimble switched off and hasn't put back.
     ///   - exempt: never switched (Dimble itself).
+    ///   - onBar: the bundles with an icon on the bar in a walk taken after
+    ///     the last write had time to apply.
     static func compute(
-        concealable: Set<String>, switches: [String: Bool], switchedOff: Set<String>, exempt: Set<String>
+        concealable: Set<String>, switches: [String: Bool], switchedOff: Set<String>, exempt: Set<String>,
+        onBar: Set<String> = []
     ) -> MenuBarSwitchPlan {
         let wanted = concealable.subtracting(exempt)
         // Still off under Dimble. One switched back on meanwhile (System
@@ -127,12 +133,49 @@ struct MenuBarSwitchPlan: Equatable {
         let held = switchedOff.filter { switches[$0] == false }
         let turnOn = held.subtracting(wanted)
         let turnOff = Set(wanted.filter { switches[$0] == true })
+        let kept = held.intersection(wanted)
         return MenuBarSwitchPlan(
             turnOff: turnOff,
             turnOn: turnOn,
-            switchedOff: held.intersection(wanted).union(turnOff),
-            noSwitch: wanted.filter { switches[$0] == nil }
+            switchedOff: kept.union(turnOff),
+            noSwitch: wanted.filter { switches[$0] == nil },
+            resend: kept.intersection(onBar)
         )
+    }
+}
+
+/// How often a stray's switch is sent again (#212): `limit` tries per icon,
+/// `gap` apart. The count clears only once the icon has left the bar, not
+/// while its switch reads on: the re-send itself turns it on for a moment,
+/// and an icon keyed elsewhere (an ad-hoc build) never leaves at all.
+struct MenuBarStrayBudget {
+    let limit: Int
+    let gap: TimeInterval
+    private(set) var tries: [String: (count: Int, at: Date)] = [:]
+
+    init(limit: Int, gap: TimeInterval) {
+        self.limit = limit
+        self.gap = gap
+    }
+
+    /// - Parameters:
+    ///   - strays: the plan's `resend`, from a settled walk.
+    ///   - gone: held off by Dimble and off the bar in that walk.
+    /// - Returns: the ones to send again now, and the ones that just ran out.
+    mutating func take(strays: Set<String>, gone: Set<String>, now: Date) -> (due: Set<String>, gaveUp: Set<String>) {
+        for id in gone { tries[id] = nil }
+        var due: Set<String> = []
+        var gaveUp: Set<String> = []
+        for id in strays {
+            guard let last = tries[id] else { due.insert(id); continue }
+            if last.count >= limit {
+                if last.count == limit { gaveUp.insert(id); tries[id] = (limit + 1, now) }
+            } else if now.timeIntervalSince(last.at) >= gap {
+                due.insert(id)
+            }
+        }
+        for id in due { tries[id] = ((tries[id]?.count ?? 0) + 1, now) }
+        return (due, gaveUp)
     }
 }
 

@@ -48,6 +48,14 @@ enum EngineTiming {
     /// macOS 27.4's switch fallback: MenuBarAgent applies a Menu Bar
     /// Controls switch 0.8–1.5s after the write (measured 2026-12-18, 27.3).
     static let switchApplyLag: TimeInterval = 1.0
+    /// A stray's switch (#212) goes on, then off this long after: past the
+    /// slowest apply measured (1.5s), so MenuBarAgent hears two changes. The
+    /// order keeper's on → off 1.8s apart hid the pill on 27.4 (@keenerz's log).
+    static let strayPulseGap: TimeInterval = 2.0
+    /// An icon still on the bar after this many re-sends is left as is.
+    static let strayResendLimit = 3
+    /// At most one re-send per icon this often.
+    static let strayResendGap: TimeInterval = 10
     /// Ignore teardown signals inside this window after a swap (AX drop-out lag).
     static let teardownSettleWindow: TimeInterval = 3
     /// Assertion activation completion: deadline for a dud completion

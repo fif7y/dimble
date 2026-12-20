@@ -70,6 +70,66 @@ import Testing
         #expect(plan.turnOn.isEmpty)
         #expect(plan.switchedOff.isEmpty)
     }
+
+    // #212, @keenerz 2026-12-19: after a screen lock macOS raises a new
+    // "System & App Protection Override" pill for AXVisualSupportAgent. It
+    // shows although the app's switch still reads off, so a plan that only
+    // compares switches writes nothing and the pill stays until something
+    // else cycles the switch.
+    @Test func anIconOnTheBarWhileItsSwitchReadsOffIsSentAgain() {
+        let ax = "com.apple.accessibility.AXVisualSupportAgent"
+        let plan = MenuBarSwitchPlan.compute(
+            concealable: [ax, "a"], switches: [ax: false, "a": false], switchedOff: [ax, "a"], exempt: exempt,
+            onBar: [ax, "visible"]
+        )
+        #expect(plan.resend == [ax])
+        #expect(plan.turnOff.isEmpty)
+        #expect(plan.turnOn.isEmpty)
+        #expect(plan.switchedOff == [ax, "a"])
+    }
+
+    // Live run 2026-12-20 00:36 (27.3, forced fallback): Gab's ad-hoc
+    // Sconce is keyed by its binary path, so its bundle switch off never
+    // hides it. Each re-send turned it on for a moment, which cleared the
+    // count, so the cap never held: three re-sends in 80 s and counting.
+    @Test func anIconThatNeverLeavesRunsOutOfTries() {
+        var budget = MenuBarStrayBudget(limit: 3, gap: 10)
+        let t0 = Date(timeIntervalSince1970: 0)
+        var sent = 0
+        var gaveUp: Set<String> = []
+        for step in 0..<20 {
+            let now = t0.addingTimeInterval(Double(step) * 4)
+            // Every other converge reads its switch on (the re-send's "on"):
+            // not a stray then, and not gone either.
+            let strays: Set<String> = step.isMultiple(of: 2) ? ["sconce"] : []
+            let out = budget.take(strays: strays, gone: [], now: now)
+            sent += out.due.count
+            gaveUp.formUnion(out.gaveUp)
+        }
+        #expect(sent == 3)
+        #expect(gaveUp == ["sconce"])
+    }
+
+    @Test func anIconThatLeftGetsFreshTriesAfterTheNextLock() {
+        var budget = MenuBarStrayBudget(limit: 3, gap: 10)
+        let t0 = Date(timeIntervalSince1970: 0)
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0).due == ["ax"])
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(3)).due.isEmpty)
+        // Hidden for real, then back after the next lock.
+        _ = budget.take(strays: [], gone: ["ax"], now: t0.addingTimeInterval(5))
+        #expect(budget.take(strays: ["ax"], gone: [], now: t0.addingTimeInterval(6)).due == ["ax"])
+    }
+
+    @Test func onlyDimblesOwnHiddenAppsAreSentAgain() {
+        // The user's own off switch (VLC), one being revealed (b) and a
+        // visible app aren't Dimble's to re-send.
+        let plan = MenuBarSwitchPlan.compute(
+            concealable: ["vlc"], switches: ["vlc": false, "b": false, "c": true], switchedOff: ["b"], exempt: exempt,
+            onBar: ["vlc", "b", "c"]
+        )
+        #expect(plan.resend.isEmpty)
+        #expect(plan.turnOn == ["b"])
+    }
 }
 
 @Suite struct MenuBarSwitchListTests {
