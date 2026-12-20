@@ -157,6 +157,8 @@ public actor AgentBarEngine: MenuBarEngine {
     private var switchAccessAsked = false
     /// Entries whose switch was sent again for an icon on the bar while it
     /// read off (#212): how many times, and when last.
+    /// The wanted-hidden bundles with no switch, as last told to the app (#224).
+    private var unswitchable: Set<String> = []
     private var strayBudget = MenuBarStrayBudget(limit: EngineTiming.strayResendLimit, gap: EngineTiming.strayResendGap)
     /// Entries between a re-send's on and its off: converges leave them be.
     private var pulsing: Set<String> = []
@@ -909,6 +911,8 @@ public actor AgentBarEngine: MenuBarEngine {
         // so a switch flipped in System Settings is caught by the next one.
         guard MenuBarSwitches.hasAccess, let list = MenuBarSwitches.read() else {
             timing.outcome = .activationNil
+            // Nothing hides without the switches: nothing to cover either.
+            publishUnswitchable([])
             if !switchAccessAsked {
                 switchAccessAsked = true
                 PelmetLog.log("switches: no access to Menu Bar Controls yet — nothing hides until the folder is allowed")
@@ -959,6 +963,7 @@ public actor AgentBarEngine: MenuBarEngine {
         // the newer one plans from it.
         MenuBarSwitches.switchedOff = switchPlan.switchedOff
         guard epoch == convergeEpoch else { return }
+        publishUnswitchable(switchPlan.noSwitch)
         // Hidden for real: the concealable bundles whose entry is switched
         // off now. A bundle with no switch stays on the bar and must not be
         // stamped concealed.
@@ -990,6 +995,14 @@ public actor AgentBarEngine: MenuBarEngine {
             items: snapshot.items, concealed: concealed, takenAt: Date(), shownAlone: shownAlone, itemsAtRest: false
         )
         Task { await self.walkAfterSwap(concealable: hidden, epoch: epoch, what: "switch") }
+    }
+
+    /// Tells the app which wanted-hidden bundles have no switch, when that
+    /// changes: it covers their icons instead (#224).
+    private func publishUnswitchable(_ bundles: Set<String>) {
+        guard bundles != unswitchable else { return }
+        unswitchable = bundles
+        eventContinuation.yield(.unswitchable(bundles))
     }
 
     /// #212, @keenerz 2026-12-19: after a screen lock macOS 27.4 raises a new

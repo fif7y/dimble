@@ -91,6 +91,11 @@ public enum EngineEvent: Equatable, Sendable {
     /// macOS refused the assertion (27.4) and the Menu Bar Controls
     /// switches can't be written yet: the user has to allow their folder.
     case switchAccessNeeded
+    /// Under the switches (27.4): the bundles meant to be hidden now that
+    /// have no switch, so they stay on the bar (#224). macOS gives a switch
+    /// only to an app it tracks, and one added for another is never applied.
+    /// Sent when the set changes; empty when there are none.
+    case unswitchable(Set<String>)
 }
 
 public struct EngineCapabilities: Sendable {

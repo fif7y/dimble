@@ -31,6 +31,9 @@ final class AppState {
         didSet { grouper.noteRoster(settings.sectionModel.roster) }
     }
     private(set) var snapshot: EngineSnapshot?
+    /// 27.4: a picture of the empty bar over the icons meant to be hidden
+    /// that have no Menu Bar Controls switch (#224).
+    @ObservationIgnored let noSwitchCover = NoSwitchCover()
     private(set) var accessibilityGranted = AccessibilityAccess.isGranted
     /// Optional grant behind the hide/reveal covers; re-read while the
     /// General tab is up (no watcher — nothing in the app depends on it).
@@ -5891,6 +5894,8 @@ final class AppState {
         restoreForChevronIfRoom()
         noteOverflow(in: snap)
         let primary = ApplyPass.primaryFrames(snap, appState: self)
+        // Icons move as others are switched off and on: the cover follows.
+        noSwitchCover.update(items: snap.items.filter { primary[$0.id.sectionKey] != nil })
         let chevronMidX = pelmetChevronItem(in: snap).flatMap { primary[$0.id.sectionKey]?.midX }
         frameMemory.remember(inSlotFrames(snap, primary: primary), chevronMidX: chevronMidX, atRest: snap.itemsAtRest)
         let ownLive = Set(snap.items.compactMap { item in
@@ -6379,6 +6384,9 @@ final class AppState {
         case .switchAccessNeeded:
             switchAccessNeeded = true
             presentSwitchAccessIfNeeded()
+        case .unswitchable(let bundles):
+            let primary = snapshot.map { ApplyPass.primaryFrames($0, appState: self) } ?? [:]
+            noSwitchCover.update(bundles: bundles, items: snapshot?.items.filter { primary[$0.id.sectionKey] != nil } ?? [])
         }
     }
 
