@@ -1256,9 +1256,6 @@ final class MenuBarBandMonitor {
         var pid: pid_t = 0
         AXUIElementGetPid(element, &pid)
         let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "?"
-        // Items, buttons, and app menus are NOT empty; the agent's bare
-        // window/group backdrop is.
-        let itemRoles: Set<String> = ["AXMenuBarItem", "AXButton", "AXMenuButton", "AXImage"]
         // Pelmet's OWN extras bar under the pointer is one of its items,
         // not empty space: right after the chevron moved (a capture shifts
         // the bar 3pt, a conceal reflows it) the item's AX frame lags and
@@ -1307,16 +1304,23 @@ final class MenuBarBandMonitor {
             }
             return false
         }
-        // The frontmost app's bare AXMenuBar element is the backdrop that
-        // spans the whole bar — hitting it (not an AXMenuBarItem title) means
-        // empty space. The agent's own window/group backdrop counts too.
-        let empty = !itemRoles.contains(role)
-            && (role == "AXMenuBar"
-                || owner == PelmetBundle.agentID
-                || role == "AXWindow" || role == "AXGroup")
+        // A Live Activity pill under the point owns the click (#226): the hit
+        // test over one answers MenuBarAgent's bar-wide AXWindow. Asked only
+        // on a window or group answer, since reading the pills costs a few
+        // IPCs and the bare bar answers AXMenuBar.
+        let pill = role == "AXWindow" || role == "AXGroup"
+            ? PillProbe.copies().first { BarHit.pillHolds(CGPoint(x: axPoint.x, y: probeY), pills: [$0.frame]) }
+            : nil
+        // Items, buttons and app menus are not empty; the app's bare
+        // AXMenuBar backdrop and the agent's window/group are (`BarHit`).
+        let empty = BarHit.isEmpty(role: role, ownerIsAgent: owner == PelmetBundle.agentID, onPill: pill != nil)
         guard recordsHit else { return empty }
         lastHitOwner = role == "AXMenuBarItem" && owner != "?" ? owner : nil
-        PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → empty=\(empty)")
+        if let pill {
+            PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → on a Live Activity pill (\(pill.identifier)), not empty")
+        } else {
+            PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → empty=\(empty)")
+        }
         return empty
     }
 
