@@ -169,7 +169,7 @@ enum CommandBarCorpus {
             guard let bundle = key.bundleID, !represented.contains(bundle), seen.insert(bundle).inserted,
                   bundle != PelmetBundle.mainID, bundle != PelmetBundle.fallbackID,
                   !PelmetBundle.helperIDs.contains(bundle),
-                  !MenuBarPolicy.isUnmanagedAppleBundle(bundle),
+                  MenuBarPolicy.offersLauncher(bundle),
                   NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty,
                   let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle)
             else { continue }

@@ -203,6 +203,15 @@ public enum MenuBarPolicy {
         return !systemItemHosts.contains(bundle)
     }
 
+    /// Whether a section's app that isn't running may be offered as a
+    /// "Not running" launcher (the command bar, the panel's closed apps).
+    /// Never an Apple host: one that isn't running is most often switched
+    /// off in System Settings › Menu Bar, and opening it put the icon back
+    /// against that choice (Weather, #227).
+    public static func offersLauncher(_ bundle: String) -> Bool {
+        !isUnmanagedAppleBundle(bundle) && !isBundleHideableAppleHost(bundle)
+    }
+
     /// Apple hosts macOS keeps in their own spot whatever is dragged:
     /// SystemUIServer's legacy extras (verified 2026-08-21). Hideable, not
     /// movable — the editor says so instead of dragging them around, and a

@@ -146,6 +146,16 @@ struct MenuBarPolicyTests {
     // movable like a third-party app — Weather today, the next login-item
     // extra tomorrow — without a patch per name. Only the known-pinned host
     // (SystemUIServer) is kept out of zone adoption.
+    // #227: Weather switched off in System Settings stops WeatherMenu, and
+    // its Hidden assignment drew a "Not running" tile that, clicked, put the
+    // icon back against the user's choice. Apple hosts get no launcher.
+    @Test func appleHostsAreNeverOfferedAsClosedAppLaunchers() {
+        #expect(!MenuBarPolicy.offersLauncher("com.apple.weather.menu"))
+        #expect(!MenuBarPolicy.offersLauncher("com.apple.Passwords.MenuBarExtra"))
+        #expect(!MenuBarPolicy.offersLauncher("com.apple.controlcenter"))
+        #expect(MenuBarPolicy.offersLauncher("com.bjango.istatmenus"))
+    }
+
     @Test func appleHostsWithOwnItemsAreManagedLikeAppsByDefault() {
         let weather = ItemID.status(bundle: "com.apple.weather.menu", title: "Weather")
         #expect(MenuBarPolicy.isBundleHideableAppleHost("com.apple.weather.menu"))
