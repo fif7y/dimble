@@ -38529,6 +38529,70 @@
         }
       }
     },
+    "Without Screen Recording, Panel and Row show each app's icon instead of its menu bar icon.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Bildschirmaufnahme zeigen Panel und Zeile das Symbol der App statt ihres Menüleistensymbols."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin la grabación de pantalla, Panel y Fila muestran el icono de la app en lugar de su icono de la barra de menús."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans l’enregistrement de l’écran, Panneau et Rangée affichent l’icône de l’app au lieu de son icône de barre des menus."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza la registrazione schermo, Pannello e Riga mostrano l’icona dell’app invece della sua icona nella barra dei menu."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録がない場合、パネルと横一列にはメニューバーのアイコンではなく、アプリのアイコンが表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록이 없으면 패널과 한 줄에 메뉴 막대 아이콘 대신 앱 아이콘이 표시됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zonder schermopname tonen Paneel en Rij het symbool van de app in plaats van het menubalksymbool."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem a gravação de tela, Painel e Linha mostram o ícone do app em vez do ícone dele na barra de menus."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без записи экрана Панель и Ряд показывают значок приложения вместо его значка в строке меню."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有录屏权限时，“面板”和“单行”显示的是 App 图标，而不是它的菜单栏图标。"
+          }
+        }
+      }
+    },
     "Without it: press %@, reopen Dimble from Spotlight, or right-click a separator or empty menu bar spot.": {
       "localizations": {
         "de": {

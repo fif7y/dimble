@@ -44,6 +44,11 @@ struct PanelPane: View {
                 }
                 .settingAnchor("hiddenIconsIn")
                 PanelPreviewStage(target: target)
+                // No tile gets a picture of its menu bar icon without Screen
+                // Recording: said under the preview that shows it.
+                if !appState.screenRecordingGranted, !inUse.isEmpty {
+                    ScreenRecordingNeeded(reason: "Without Screen Recording, Panel and Row show each app's icon instead of its menu bar icon.")
+                }
             }
             if inUse.isEmpty {
                 SettingNote("Pick Panel or Row to set names, columns and groups.")
