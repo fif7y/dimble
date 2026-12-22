@@ -36,6 +36,12 @@ final class NoSwitchCover {
     private var outOfSight = false
     private var spaceWatch: NSObjectProtocol?
     private var noPictureSaid = false
+    /// Why the picture is filmed again whatever the backdrop reads.
+    private var stale: String?
+
+    /// The cover's windows. A picture shown as the bar keeps them in: the
+    /// icon under them is not on the bar the user sees.
+    var windowNumbers: Set<Int> { Set((cover?.members ?? []).flatMap(\.windowNumbers)) }
 
     /// Long, and topped up at every update: the cover stays as long as the
     /// icon is meant to be hidden, not for a reveal's length.
@@ -60,7 +66,7 @@ final class NoSwitchCover {
         let backdrop = ConcealGhostOverlay.backdropSignature(of: rect, primaryOnly: true) + ConcealGhostOverlay.surfaceSignature()
         // One the system took down (its safety ran out, a display change)
         // is raised again, not topped up.
-        if cover?.isUp == true, Self.same(want, spans), screen.frame == pictureScreen, backdrop == pictureBackdrop {
+        if cover?.isUp == true, stale == nil, Self.same(want, spans), screen.frame == pictureScreen, backdrop == pictureBackdrop {
             for overlay in cover?.members ?? [] { overlay.keepUp(for: Self.safety) }
             return
         }
@@ -70,10 +76,30 @@ final class NoSwitchCover {
         raising = Task { [weak self] in await self?.raise(want, rect: rect, backdrop: backdrop, on: screen) }
     }
 
+    /// Show Desktop opened or closed: its shade darkens the bar, and the
+    /// picture is the bar from before (#224). No walk comes with it and the
+    /// backdrop reads the same, so the film is asked for here, once the
+    /// shade has settled (as the held bars wait).
+    func backdropChanged(_ reason: String) {
+        guard cover != nil, !spans.isEmpty, let screen = NSScreen.screens.first else { return }
+        stale = reason
+        let want = spans
+        let rect = CGRect(x: screen.frame.minX, y: 0, width: screen.frame.width, height: Self.bandHeight(of: screen))
+        raising?.cancel()
+        // An update in the wait asks the same and leaves this one to finish.
+        raisingFor = (want, ConcealGhostOverlay.backdropSignature(of: rect, primaryOnly: true) + ConcealGhostOverlay.surfaceSignature())
+        raising = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(AppTiming.heldBackdropSettle))
+            guard !Task.isCancelled else { return }
+            let backdrop = ConcealGhostOverlay.backdropSignature(of: rect, primaryOnly: true) + ConcealGhostOverlay.surfaceSignature()
+            await self?.raise(want, rect: rect, backdrop: backdrop, on: screen)
+        }
+    }
+
     private func raise(_ want: [ClosedRange<CGFloat>], rect: CGRect, backdrop: [Int], on screen: NSScreen) async {
         // A newer update owns `raisingFor` once this one is cancelled.
         defer { if !Task.isCancelled { raisingFor = nil } }
-        if picture == nil || backdrop != pictureBackdrop || screen.frame != pictureScreen {
+        if picture == nil || stale != nil || backdrop != pictureBackdrop || screen.frame != pictureScreen {
             // A full-screen app has the bar: its window would be filmed. The
             // next walk with the bar drawn films it.
             guard !outOfSight else { return }
@@ -89,7 +115,8 @@ final class NoSwitchCover {
                 return clear("no picture")
             }
             noPictureSaid = false
-            PelmetLog.log("noswitch: filmed the empty bar (\(picture == nil ? "first" : screen.frame != pictureScreen ? "display changed" : "backdrop changed"))")
+            PelmetLog.log("noswitch: filmed the empty bar (\(picture == nil ? "first" : stale ?? (screen.frame != pictureScreen ? "display changed" : "backdrop changed")))")
+            stale = nil
             picture = shot
             pictureBackdrop = backdrop
             pictureScreen = screen.frame

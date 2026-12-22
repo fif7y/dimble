@@ -1277,6 +1277,8 @@ final class ConcealGhostOverlay {
     // MARK: Live mode
 
     var windowNumber: Int { window.windowNumber }
+    /// Every window of this cover: the picture, its click catcher, its twin.
+    var windowNumbers: [Int] { [window, catcher, twin].compactMap { $0?.windowNumber } }
 
     /// Live mode's cover (set by the live mirror). Everything under it is
     /// meant to be gone, as the real icons are: a ghost (the fading copy of an
@@ -1501,6 +1503,9 @@ final class ConcealGhostOverlay {
             return
         }
         orderBelowForeign()
+        // The watch stops when no held bar is on screen (this one was the
+        // last): back, it is watched again, Show Desktop included.
+        if twin != nil, Self.missionWatch == nil { Self.watchMissionControl(every: Self.watchRest) }
     }
 
     /// The live cover's rule: directly below every foreign surface over its

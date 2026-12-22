@@ -51,6 +51,7 @@ final class TransitionCoordinator {
         ConcealGhostOverlay.showDesktopChanged = { [weak self] in
             self?.backdropSignal()
             self?.appState?.liveMirror.showDesktopChanged()
+            self?.appState?.noSwitchCover.backdropChanged("Show Desktop")
         }
     }
 
@@ -2229,8 +2230,15 @@ final class TransitionCoordinator {
         let stripRect = revealCoverRect
         let backdrop = ConcealGhostOverlay.backdropSignature(of: stripRect) + ConcealGhostOverlay.surfaceSignature()
         let underPanel = ClockClickRelay.notificationCenterIsOpen()
-        // Under a held bar's picture the icons are still there (#88).
-        let taken = await ConcealGhostOverlay.snapshotSet(of: stripRect, excludingOwnWindows: !held.isEmpty)
+        // Under a held bar's picture the icons are still there (#88). A
+        // no-switch cover stays in: this picture is shown as the bar, and
+        // the icon under that cover is not on it (#224).
+        let underHeld = !held.isEmpty
+        let mine = underHeld ? await ConcealGhostOverlay.ownWindows() : nil
+        // Read after the lookup: the cover may have been raised anew meanwhile.
+        let kept = appState.noSwitchCover.windowNumbers
+        let own = mine?.filter { !kept.contains(Int($0.windowID)) }
+        let taken = await ConcealGhostOverlay.snapshotSet(of: stripRect, excludingOwnWindows: underHeld, ownWindows: own)
         guard !Task.isCancelled else { return }
         revealedStripSignature = signature
         revealedStripChevronX = chevronX
