@@ -37,7 +37,7 @@ final class AppState {
     private(set) var accessibilityGranted = AccessibilityAccess.isGranted
     /// Optional grant behind the hide/reveal covers; re-read while the
     /// General tab is up (no watcher — nothing in the app depends on it).
-    private(set) var screenRecordingGranted = ScreenRecordingAccess.isGranted
+    var screenRecordingGranted = ScreenRecordingAccess.isGranted
     private(set) var engineCanHide = true
     /// macOS refused the hide assertion (27.4) and Dimble can't write the
     /// Menu Bar Controls switches yet: the menu leads with the fix.

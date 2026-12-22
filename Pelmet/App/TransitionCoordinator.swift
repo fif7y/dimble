@@ -2643,6 +2643,14 @@ extension TransitionCoordinator {
             adds = []
             passSections = anchoredSections
         }
+        // Nothing to cover the bar with (no clock on it to end the cover at,
+        // no picture): the reveal would show every icon on the bar behind the
+        // panel. App icons stand in until a pass can be covered.
+        guard livePass || anchoredPass || cover != nil else {
+            PelmetLog.log("pass: skipped, no cover")
+            endBarHold()
+            return nil
+        }
         let movesBar = !livePass && (!anchoredPass || !adds.isEmpty)
         PelmetLog.log("pass: cover \(cover == nil ? "none" : "up")\(anchoredPass ? " (anchored, adds \(adds.count) section(s))" : livePass ? " (live mode's is over the bar)" : "") at \(ms())ms")
         // Live, Pelmet's own hidden items stay put away: showing them would
