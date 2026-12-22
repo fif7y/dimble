@@ -34,7 +34,7 @@ final class AppState {
     private(set) var accessibilityGranted = AccessibilityAccess.isGranted
     /// Optional grant behind the hide/reveal covers; re-read while the
     /// General tab is up (no watcher — nothing in the app depends on it).
-    private(set) var screenRecordingGranted = ScreenRecordingAccess.isGranted
+    var screenRecordingGranted = ScreenRecordingAccess.isGranted
     private(set) var engineCanHide = true
     /// Settings window tab. Owned here (not view @State) so every window
     /// open can reset it to General — reopening straight onto the Menu Bar
