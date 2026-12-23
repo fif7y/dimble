@@ -79,6 +79,38 @@ import Testing
         }
     }
 
+    private func inTile(_ size: CGSize, displayScale: CGFloat) -> (placed: PanelPictureFrame, well: CGSize) {
+        let well = CGSize(width: PanelMetrics.row.rowTileWidth(forPicture: size.width), height: PanelMetrics.row.wellSize.height)
+        return (PanelPictureFrame(
+            pixels: CGSize(width: size.width * displayScale, height: size.height * displayScale), size: size, well: well,
+            room: PanelMetrics.pictureRoom(in: well, displayScale: displayScale), displayScale: displayScale), well)
+    }
+
+    // #231: Defender's shield, 20pt tall next to 16pt icons.
+    @Test func aPictureTallerThanBarIconsIsDrawnAtTheirHeightInTheSameTile() {
+        let (placed, well) = inTile(CGSize(width: 20, height: 20.5), displayScale: 2)
+        #expect(placed.frame.height == PanelMetrics.tallestPicture)
+        #expect(placed.frame.width == 17.5)
+        #expect(well == PanelMetrics.row.wellSize)
+        #expect(abs(placed.frame.midX - well.width / 2) <= 0.25 && abs(placed.frame.midY - well.height / 2) <= 0.25)
+    }
+
+    // A wide picture is no taller than the rest: the "64" beside App
+    // Cleaner's icon stays readable, and its tile as wide.
+    @Test func aPictureOfTheUsualHeightKeepsItsOwnPixelsHoweverWide() {
+        for size in [CGSize(width: 17, height: 17), CGSize(width: 18, height: 18), CGSize(width: 42, height: 17)] {
+            let (placed, _) = inTile(size, displayScale: 2)
+            #expect(placed.isOneToOne)
+            #expect(placed.frame.size == size)
+        }
+    }
+
+    // One pixel per point: a 20px icon drawn 18px tall smears (#81).
+    @Test func aTallPictureOnA1xDisplayKeepsItsOwnPixels() {
+        let (placed, _) = inTile(CGSize(width: 20, height: 20), displayScale: 1)
+        #expect(placed.isOneToOne)
+    }
+
     // #156: a 1x main display's picture and the 2x built-in's copy of it.
     @Test func eachDisplayDrawsTheCopyThatMatchesItsScale() {
         let copies: [CGFloat] = [1, 2]

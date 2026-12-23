@@ -713,14 +713,15 @@ struct PanelTileLabel: View {
             let image = copy.image, size = copy.size
             let monochrome = item.isMonochrome, highlighted = item.isHighlighted
             // The bar's own size, pulled in only when it can't fit (a wide
-            // text item in a 44pt well), on whole device pixels: centred in
+            // text item in a 44pt well) or is taller than bar icons are
+            // (#231), on whole device pixels: centred in
             // points, an odd picture in an even well sat at half a pixel and
             // a 1px stroke came out black on one edge and grey on the other
             // on a 1x display (#81). Drawn as it is when its pixels already
             // fit, interpolated only when it has to be scaled.
             let placed = PanelPictureFrame(
                 pixels: CGSize(width: image.width, height: image.height), size: size,
-                well: well, room: room, displayScale: displayScale)
+                well: well, room: PanelMetrics.pictureRoom(in: well, displayScale: displayScale), displayScale: displayScale)
             let picture = Image(decorative: image, scale: CGFloat(image.width) / max(size.width, 1))
                 .renderingMode(monochrome ? .template : .original)
                 .resizable()

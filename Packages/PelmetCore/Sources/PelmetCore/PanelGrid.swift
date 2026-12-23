@@ -45,6 +45,20 @@ public struct PanelMetrics: Equatable, Sendable {
     /// What a picture's room is smaller than its well by, across: 3pt a side.
     public static let pictureMargin: CGFloat = 6
 
+    /// The tallest a picture draws, in points, the pixel its cut keeps round
+    /// it included: most apps draw bar icons up to 17pt tall, and Defender's
+    /// 20 stood out next to them (#231). At 17 the usual ones lost pixels too.
+    public static let tallestPicture: CGFloat = 18
+
+    /// What a picture may fill of a `well`. Only the drawn picture is held to
+    /// `tallestPicture`: a tile keeps the width of its picture at bar size
+    /// (`rowTileWidth`). Not on a 1x display, where a 20px icon drawn at 18
+    /// smears its strokes (#81).
+    public static func pictureRoom(in well: CGSize, displayScale: CGFloat) -> CGSize {
+        let height = well.height - pictureMargin
+        return CGSize(width: well.width - pictureMargin, height: displayScale >= 2 ? min(height, tallestPicture) : height)
+    }
+
     /// The row layout's tile for a picture `width` points wide at bar size
     /// (nil: no picture, an app icon's stand-in): wide enough to draw it as
     /// it is, in whole points, never narrower than the standard tile and never
