@@ -1915,6 +1915,68 @@ final class AppState {
     /// The chevron's drawn frame, nil with the icon off.
     var chevronWindowFrame: NSRect? { statusItem?.windowFrame }
 
+    /// The line between Hidden and Visible that live mode ends its covers
+    /// at, as an AppKit frame on the main display: the chevron's, or with the
+    /// icon off the Visible icon `HiddenLine` names (#229). That one is read
+    /// off the last walk, so it trails the bar where the chevron's window
+    /// does not.
+    var hiddenLineFrame: NSRect? {
+        guard lineIsAnIcon else { return chevronWindowFrame }
+        guard let snap = snapshot, let top = NSScreen.screens.first?.frame.maxY else { return nil }
+        let roster = settings.sectionModel.roster
+        let concealed = Set(snap.concealed.map(\.sectionKey))
+        // One of Dimble's own Visible items that isn't showing keeps a blank
+        // 16pt slot on the bar: no icon to end a cover at (Sound, Hidden,
+        // showed past a cover that ended at ▶'s empty slot, 2026-12-22).
+        let drawn = drawnNow(in: snap)
+        var visible: [ItemID: CGRect] = [:], hidden: [ItemID: CGRect] = [:]
+        for (key, frame) in ApplyPass.rememberedFrames(snap, appState: self) {
+            switch roster.section(of: key) {
+            case .visible: if !concealed.contains(key), drawn(key) { visible[key] = frame }
+            case .hidden, .alwaysHidden: hidden[key] = frame
+            }
+        }
+        // AX and AppKit share x on the main display, y is flipped.
+        return hiddenLine.icon(visible: visible, hidden: hidden).map {
+            NSRect(x: $0.minX, y: top - $0.maxY, width: $0.width, height: $0.height)
+        }
+    }
+
+    /// Dimble's icon is off: the line is a Visible icon's edge.
+    var lineIsAnIcon: Bool { !settings.showStatusItem && statusItem == nil }
+
+    /// Which Visible icons stand right of the Hidden ones, learned with the
+    /// icon on too: it can go off at any time.
+    private var hiddenLine = HiddenLine()
+
+    /// `snap` has the Hidden icons on the bar: where they stand among the
+    /// Visible ones is the order `hiddenLineFrame` goes by once they're
+    /// concealed. An icon out on its own is not in its slot.
+    private func learnHiddenLine(_ snap: EngineSnapshot, primary: [ItemID: CGRect]) {
+        let roster = settings.sectionModel.roster
+        guard snap.itemsAtRest, snap.shownAlone.isEmpty else { return }
+        // An app that quit can come back anywhere, the far left included.
+        // Dimble's own items come and go in their own slot.
+        if !primary.isEmpty {
+            hiddenLine.forget { primary[$0] == nil && !MenuBarPolicy.isPelmetExtraID($0) }
+        }
+        guard !snap.concealed.contains(where: { roster.section(of: $0.sectionKey) == .hidden }) else { return }
+        var visible: [ItemID: CGRect] = [:], hidden: [ItemID: CGRect] = [:]
+        for (key, frame) in primary {
+            switch roster.section(of: key) {
+            case .visible: visible[key] = frame
+            case .hidden, .alwaysHidden:
+                // One of Dimble's own that isn't showing: a blank slot.
+                if MenuBarPolicy.isPelmetExtraID(key), extras?.isShowing(key) == false { continue }
+                hidden[key] = frame
+            }
+        }
+        // Only Always Hidden icons, and those concealed: nothing to read the
+        // order from, a new icon left of them would pass for the line.
+        guard !visible.isEmpty, !hidden.isEmpty || snap.concealed.isEmpty else { return }
+        hiddenLine.learn(visible: visible, hidden: hidden)
+    }
+
     /// Where Dimble's icon is drawn, for what hangs from it (the row, the
     /// panel, Search): the button at the right end when there is one (#168),
     /// else the chevron. The line between Hidden and Visible stays the
@@ -5898,6 +5960,7 @@ final class AppState {
         noSwitchCover.update(items: snap.items.filter { primary[$0.id.sectionKey] != nil })
         let chevronMidX = pelmetChevronItem(in: snap).flatMap { primary[$0.id.sectionKey]?.midX }
         frameMemory.remember(inSlotFrames(snap, primary: primary), chevronMidX: chevronMidX, atRest: snap.itemsAtRest)
+        learnHiddenLine(snap, primary: primary)
         let ownLive = Set(snap.items.compactMap { item in
             item.id.bundleID.map(PelmetBundle.ownIDs.contains) == true ? item.id.sectionKey : nil
         })

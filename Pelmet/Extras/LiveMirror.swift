@@ -57,6 +57,8 @@ nonisolated struct PillCopy: @unchecked Sendable {
 
 /// One element under the pill.
 nonisolated struct ElementBox: @unchecked Sendable { let list: [AXUIElement] }
+/// The bar's element for the icon live mode ends its covers at (`lineLeft`).
+nonisolated struct LineItem: @unchecked Sendable { let element: AXUIElement; let frame: CGRect? }
 
 nonisolated struct PillNode: @unchecked Sendable {
     let element: AXUIElement
@@ -464,6 +466,25 @@ nonisolated enum PillProbe {
         return found
     }
 
+    /// The item drawn at this place on the main display's bar: a bar's own
+    /// child, as the engine reads them. An item's children are its app's
+    /// elements, and a hung app would answer in 0.6 s each. The menu bar
+    /// first, as in `copies`: the bar windows can lag behind it.
+    static func barItem(minX: CGFloat, width: CGFloat) -> AXUIElement? {
+        for app in agentApps() {
+            AXUIElementSetMessagingTimeout(app, 0.6)
+            let bars = (attribute(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+            let isMenuBar = { (attribute($0, kAXRoleAttribute) as? String) == kAXMenuBarRole }
+            for bar in bars.filter(isMenuBar) + bars.filter({ !isMenuBar($0) }) {
+                let items = (attribute(bar, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+                if let item = items.first(where: {
+                    frame(of: $0).map { abs($0.minX - minX) < 0.5 && abs($0.width - width) < 0.5 } ?? false
+                }) { return item }
+            }
+        }
+        return nil
+    }
+
     private static func collect(_ element: AXUIElement, bar: Int, depth: Int, into found: inout [PillCopy]) {
         if let id = attribute(element, kAXIdentifierAttribute) as? String,
            id.hasPrefix(identifierPrefix) || id.hasPrefix(systemPillPrefix) {
@@ -809,6 +830,14 @@ final class LiveMirror {
     private var allOffClock = PillsOffStandDown.Clock()
     private var loop: Task<Void, Never>?
     private var lastChevron: NSRect?
+    /// Icon off: the line stands past the picture, and the last time that
+    /// had the pictures taken again (`retakeForLine`), with the place they
+    /// still ended short of.
+    private var lineShort = false
+    private var lineRetake: (x: CGFloat?, at: Date)?
+    /// Icon off: the bar's element for the line's icon (`lineLeft`).
+    private var lineElement: LineItem?
+    private var lineMisses = 0
     private var coverLifted = false
     /// Hidden is out under live mode (a hover or the «): the covers end at
     /// the Always Hidden icons, the assertion stays down, nothing on the bar
@@ -1667,7 +1696,7 @@ final class LiveMirror {
         if card == nil, let display = noRoom?.display {
             // The chevron's window follows the active display: only its place
             // on the bar that ran out of room says anything about it.
-            let chevron = appState.chevronWindowFrame.flatMap { frame in
+            let chevron = appState.hiddenLineFrame.flatMap { frame in
                 NSScreen.screens.first { $0.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) }?.directDisplayID == display ? frame : nil
             }
             guard let why = noRoom?.hold.ends(count: activityCount, chevronX: barIsOut ? nil : chevron?.minX, at: Date()) else {
@@ -1691,7 +1720,10 @@ final class LiveMirror {
         // Its covers would go up over the pass's reveal, and the pass would
         // film nothing and conceal under them.
         if appState.transitions.passInFlight { return "a picture pass has the bar" }
-        if appState.chevronWindowFrame == nil { return "no chevron window" }
+        // With the icon off the line is a Visible icon's edge (`AppState.hiddenLineFrame`, #229).
+        if appState.hiddenLineFrame == nil {
+            return appState.settings.showStatusItem ? "no chevron window" : "no Visible icon to end the covers at"
+        }
         if !(await appState.engine.holdsAssertion) { return "no assertion held — the pill shows on its own" }
         let gone = readBarless(maxAge: 0.5)
         if !gone.isEmpty {
@@ -1841,7 +1873,7 @@ final class LiveMirror {
             side.walked = walked
             side.walks &+= 1
             side.walkedAt = Date()
-            side.walkChevron = appState.chevronWindowFrame?.minX
+            side.walkChevron = appState.hiddenLineFrame?.minX
             noteGapPlan(side, edgeRead: edge && (read || !side.showsAll))
         }
     }
@@ -1931,7 +1963,7 @@ final class LiveMirror {
 
     /// The « where the last walk had it: the bar hasn't slid since.
     private func chevronStill(_ side: Side) -> Bool {
-        guard let stood = side.walkChevron, let now = appState?.chevronWindowFrame?.minX else { return true }
+        guard let stood = side.walkChevron, let now = appState?.hiddenLineFrame?.minX else { return true }
         return abs(now - stood) < 0.5
     }
 
@@ -2151,7 +2183,7 @@ final class LiveMirror {
             defer { side?.gapFilming = false }
             guard let self, let side else { return }
             let started = Date()
-            let stood = self.appState?.chevronWindowFrame?.minX
+            let stood = self.appState?.hiddenLineFrame?.minX
             let cover = side.cover?.ids
             let ids = Set(plan.icons.compactMap { Self.axIdentifier($0.id) })
             let said = await Task.detached(priority: .userInitiated) { Self.agentItems(ids) }.value.mapValues(\.said)
@@ -2168,7 +2200,7 @@ final class LiveMirror {
             // The film lit the capture indicator and the bar slid with it
             // (up to 27.2): the icons were caught part-way. Again once a
             // walk has the bar where it stands.
-            if let stood, let now = self.appState?.chevronWindowFrame?.minX, abs(now - stood) > 0.5 {
+            if let stood, let now = self.appState?.hiddenLineFrame?.minX, abs(now - stood) > 0.5 {
                 PelmetLog.log("livemirror: display \(side.id) the « moved \(Int(stood)) → \(Int(now)) while the icons beside the stray were filmed — again at the next walk")
                 return
             }
@@ -2460,7 +2492,7 @@ final class LiveMirror {
         // can reflow as the activity starts (the « 1601 → 1567 between the
         // start and this read), and a run to the « it had at the start held
         // the « itself, a second « beside the real one all through live mode.
-        let upper = min(right, (appState.chevronWindowFrame.map { chevronMinX($0, on: side) } ?? right + 1) - 1)
+        let upper = min(right, (appState.hiddenLineFrame.map { chevronMinX($0, on: side) } ?? right + 1) - 1)
         guard upper > edge + 8 else { return }
         side.aloneRun = edge...upper
         side.aloneItems = read.compactMap { id, item in
@@ -3014,16 +3046,19 @@ final class LiveMirror {
         let quietFrom = Date()
         // A return from a reveal has its pictures kept: it needs the bar's rest less.
         await appState.waitUntilQuiesced(interval: keptPictures.isEmpty ? 0.2 : 0.08, deadline: 2, poll: .milliseconds(30))
+        await readLine()
         let started = Date()
         func ms() -> Int { Int(-started.timeIntervalSinceNow * 1000) }
-        guard let chevron = appState.chevronWindowFrame,
+        guard let chevron = appState.hiddenLineFrame,
               let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { PelmetLog.log("livemirror: enter refused — no chevron or no shareable content"); return }
-        PelmetLog.log("livemirror: enter — chevron \(Int(chevron.minX))..\(Int(chevron.maxX)), \(NSScreen.screens.count) display(s), bar quiet after \(Int(started.timeIntervalSince(quietFrom) * 1000))ms")
+        PelmetLog.log("livemirror: enter — \(appState.lineIsAnIcon ? "icon off, the line is the Visible icon" : "chevron") \(Int(chevron.minX))..\(Int(chevron.maxX)), \(NSScreen.screens.count) display(s), bar quiet after \(Int(started.timeIntervalSince(quietFrom) * 1000))ms")
         isActive = true
         standDown = false
         assertionDropped = false
         mirrorsLeaving = false
+        lineRetake = nil
+        lineMisses = 0
         appState.transitions.liveModeActive = true
         // A display with no bar drawn (a full-screen app) is left out: the
         // others still mirror their pills (`stoodAside`).
@@ -3104,6 +3139,7 @@ final class LiveMirror {
     private func goLive(chevron first: NSRect, started: Date, retake: Bool) async {
         guard let appState else { return }
         if surfaceChanged() { PelmetLog.log("livemirror: the wallpaper or appearance changed since the last pictures — none kept") }
+        lineShort = false
         var chevron = first
         func ms() -> Int { Int(-started.timeIntervalSinceNow * 1000) }
 
@@ -3180,10 +3216,11 @@ final class LiveMirror {
         PelmetLog.log("livemirror: pictures at \(ms())ms\(captured ? "" : " (kept)")")
         if captured {
             try? await Task.sleep(for: .milliseconds(350))
+            await readLine()
             if let issue = prepIssue() { await abort("\(issue) (after the picture)"); return }
         }
         let before = chevron
-        chevron = appState.chevronWindowFrame ?? chevron
+        chevron = appState.hiddenLineFrame ?? chevron
         lastChevron = chevron
         PelmetLog.log("livemirror: chevron \(Int(before.minX)) → \(Int(chevron.minX)) after the picture\(captured ? " (capture indicator)" : "")")
         for side in sides {
@@ -3273,7 +3310,7 @@ final class LiveMirror {
         func real(_ side: Side) -> Bool { side.mirrors.contains { !$0.provisional } }
         func waiting(_ side: Side) -> Bool { side.mirrors.contains { $0.provisional } }
         while Date() < by, desired {
-            if let now = appState.chevronWindowFrame, abs(now.minX - seen.minX) > 0.5 {
+            if let now = appState.hiddenLineFrame, abs(now.minX - seen.minX) > 0.5 {
                 seen = now; movedAt = Date()
             }
             for side in sides where !real(side) || waiting(side) {
@@ -3298,23 +3335,31 @@ final class LiveMirror {
             side.predictedRight = nil
         }
 
+        await readLine()
         // A full-screen app took a bar while the pills came back: a cover
         // built now would sit over it.
         if let gone = barGoneWhy(maxAge: 0) { await abort("\(gone) (settled)"); return }
         unreadRoom()
         if await leaveIfNoRoom() { return }
         // 4. The cover shrinks to the « where it is now; the pill is drawn.
-        if let now = appState.chevronWindowFrame { lastChevron = now }
+        if let now = appState.hiddenLineFrame { lastChevron = now }
+        var short = false
         if let chevron = lastChevron {
             for side in sides {
                 if side.showsAll { await measureRunEdge(side) }
                 let right = coverEnd(chevron, on: side) - 1
-                buildCover(side, left: side.coverMinX, right: right, why: "settled")
+                if !buildCover(side, left: side.coverMinX, right: right, why: "settled"), !side.showsAll { short = true }
                 if side.showsAll { noteRun(side) }
             }
         }
         for side in sides { await refreshSide(side, why: "enter") }
         PelmetLog.log("livemirror: live at \(ms())ms (assertion down \(dropped)ms)\(stoodAside.isEmpty ? "" : ", display \(Self.list(stoodAside)) left out")")
+        // With the icon off the line is read off the bar, and only a walk
+        // with the Hidden icons back on it shows for sure which icon it is:
+        // a picture that ends short of it is taken again (`tick`).
+        if appState.lineIsAnIcon {
+            if short { lineShort = true } else { lineRetake?.x = nil }
+        }
         watchStoodAside()
         abortStrikes = 0
         lastSummaryAt = Date()
@@ -3737,7 +3782,7 @@ final class LiveMirror {
         // takes next.
         await measureRunEdge(side, fresh: true)
         guard !Task.isCancelled, isActive, !exiting, !handingOver, out || !isOut(side), let edge = side.runEdge,
-              let stood = appState?.chevronWindowFrame?.minX else { return }
+              let stood = appState?.hiddenLineFrame?.minX else { return }
         let strays = Self.strays(side.alwaysDrawn, past: edge)
         // One just taken is kept: a film lights the capture indicator, so
         // nothing that asks for one over and over gets more than this. Read
@@ -3757,9 +3802,9 @@ final class LiveMirror {
         // kept. The bare bar holds no icon, so it serves either film.
         var chevron = stood
         try? await Task.sleep(for: .milliseconds(350))
-        if let now = appState?.chevronWindowFrame?.minX, abs(now - stood) > 0.5 {
+        if let now = appState?.hiddenLineFrame?.minX, abs(now - stood) > 0.5 {
             strip = await ConcealGhostOverlay.snapshotSet(of: rect, excludingOwnWindows: true, displays: [side.id], liveMirror: true)
-            guard let after = appState?.chevronWindowFrame?.minX, abs(after - now) < 0.5 else {
+            guard let after = appState?.hiddenLineFrame?.minX, abs(after - now) < 0.5 else {
                 PelmetLog.log("livemirror: display \(side.id) icons under the cover not filmed — the « was still moving (\(Int(stood)) → \(Int(now)))")
                 return
             }
@@ -3795,7 +3840,7 @@ final class LiveMirror {
     /// `overlay`, standing where the real ones do; nil when there is no
     /// picture, or the bar has changed since it was taken.
     private func iconsLayer(_ side: Side, from: CGFloat, to: CGFloat, on overlay: ConcealGhostOverlay) -> CALayer? {
-        guard let icons = side.icons, let chevron = appState?.chevronWindowFrame?.minX else { return nil }
+        guard let icons = side.icons, let chevron = appState?.hiddenLineFrame?.minX else { return nil }
         let frame = icons.picture.windowFrame, image = icons.picture.image
         // The icons ride the «: where it has moved since the film (the
         // capture indicator lit or gone out, up to macOS 27.2), they have
@@ -5337,6 +5382,54 @@ final class LiveMirror {
         await retake(reason)
     }
 
+    /// The icon-off line stands past the picture, so a Hidden icon shows
+    /// beside the cover: the pictures are taken again. Not while a card is
+    /// open, a retake closes it (an incoming call's is the one to answer it
+    /// from, #229). Not twice for the same place, nor within 30 s: a line
+    /// read off walks must not turn into a capture every few seconds.
+    private func retakeForLine() async {
+        guard let x = lastChevron?.minX else { return }
+        if let last = lineRetake {
+            if let short = last.x, abs(short - x) < 0.5 { return }
+            if Date().timeIntervalSince(last.at) < 30 { return }
+        }
+        guard !(await cardProbe()).open else { return }
+        lineShort = false
+        lineRetake = (x, Date())
+        Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the line moved past the picture") }
+    }
+
+    /// The line's icon is not where the last walk had it: an icon right of it
+    /// changed width, and nothing walks the bar for that (an app that comes
+    /// or goes has the engine do it). The chevron's window says so by itself;
+    /// an icon has to be asked, two reads of the one element against a walk's
+    /// hundreds. None found is a walk that caught the bar mid-slide: read
+    /// again, a few times at most.
+    private func lineLeft() async -> Bool {
+        guard let line = appState?.hiddenLineFrame else { return false }
+        let held = lineElement
+        let read = await Task.detached(priority: .utility) { () -> LineItem? in
+            guard let element = held?.element ?? PillProbe.barItem(minX: line.minX, width: line.width) else { return nil }
+            return LineItem(element: element, frame: PillProbe.frame(of: element))
+        }.value
+        lineElement = nil
+        guard let read else {
+            lineMisses += 1
+            return lineMisses <= 3
+        }
+        lineMisses = 0
+        guard let frame = read.frame, abs(frame.minX - line.minX) < 0.5 else { return true }
+        lineElement = read
+        return false
+    }
+
+    /// With the icon off the line comes from the last walk: a fresh one,
+    /// where the covers are about to be placed by it.
+    private func readLine() async {
+        guard let appState, appState.lineIsAnIcon else { return }
+        appState.updateSnapshot(await appState.engine.freshSnapshot())
+    }
+
     /// A show rule put an icon on the bar or took it back (Wi-Fi dropped,
     /// Battery low). The covers hold the bar as it was, so the icon would
     /// stay under them until the activity ends. The converge has the new
@@ -5424,9 +5517,10 @@ final class LiveMirror {
         }
         await appState.waitUntilQuiesced(interval: 0.15, deadline: 1, poll: .milliseconds(30))
         PelmetLog.log("livemirror: retake — bar bare at \(ms())ms")
+        await readLine()
         guard desired else { return }
         if let issue = prepIssue() { await abort("\(issue) (retake)"); return }
-        guard let chevron = appState.chevronWindowFrame,
+        guard let chevron = appState.hiddenLineFrame,
               let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { await abort("retake — no chevron or no shareable content", holdOff: true); return }
         for side in sides {
@@ -5486,13 +5580,21 @@ final class LiveMirror {
     private func tick() async {
         guard let appState else { return }
         tickCount += 1
+        if appState.lineIsAnIcon, tickCount % Self.fallbackEvery == 4 {
+            if await lineLeft() {
+                PelmetLog.log("livemirror: the line's icon moved or left — the bar is read again")
+                await readLine()
+            }
+            guard isActive, !entering, !exiting, !handingOver else { return }
+        }
         // The « moved (extras came or went, the capture indicator lit or
         // went out): the cover's end follows it.
         var short = false
-        if let chevron = appState.chevronWindowFrame, let last = lastChevron,
+        if let chevron = appState.hiddenLineFrame, let last = lastChevron,
            abs(chevron.minX - last.minX) > 0.5 || abs(chevron.minY - last.minY) > 0.5 {
             PelmetLog.log("livemirror: re-measure — chevron \(Int(last.minX)) → \(Int(chevron.minX))")
             lastChevron = chevron
+            lineShort = false
             unreadRoom()
             for side in sides {
                 if side.showsAll || isOut(side) { await measureRunEdge(side) }
@@ -5508,7 +5610,14 @@ final class LiveMirror {
         }
         // Before a retake: one taken for a chevron behind the « ends there too.
         if roomUnread, Date() >= roomReadAt, await leaveIfNoRoom() { return }
-        if short { Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the « moved past the picture") } }
+        if short, appState.lineIsAnIcon {
+            lineShort = true
+        } else if short {
+            Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the « moved past the picture") }
+        }
+        // An open card holds the retake off: asked again every 2 s, it's an
+        // AX read of the agent each time.
+        if lineShort, short || tickCount % Self.fallbackEvery == 0 { await retakeForLine() }
         if wallpaperWatch == nil { watchWallpaperIndex() }
         if Date().timeIntervalSince(surfaceCheckedAt) >= 2, surfaceChanged() {
             Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the wallpaper or appearance changed") }
