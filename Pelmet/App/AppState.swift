@@ -3962,7 +3962,11 @@ final class AppState {
             }.sorted().joined()
         if line != lastPendingLine {
             lastPendingLine = line
-            PelmetLog.log("apply: pending \(line)")
+            let frames = moves.isEmpty ? [:] : ApplyPass.rememberedFrames(snapshot, appState: self)
+            let places = moves.map { move in
+                [move.item, move.after, move.before].map { $0.flatMap { frames[$0] }.map { "\(Int($0.minX))" } ?? "-" }.joined(separator: "/")
+            }
+            PelmetLog.log("apply: pending \(line)" + (places.isEmpty ? "" : " | x item/after/before \(places.joined(separator: " "))"))
         }
         return count.total
     }
@@ -5956,6 +5960,28 @@ final class AppState {
         }
     }
 
+    /// An app's icon that should be out and isn't on the bar loses its
+    /// remembered place (`FrameMemory.missing`). Not with a « up: the icon
+    /// can be behind it, out of the walk. That is read off the main thread,
+    /// and only with an icon missing.
+    private func forgetMissing(in snap: EngineSnapshot) {
+        let missing = frameMemory.missing(
+            listed: Set(snap.items.map(\.id.sectionKey)),
+            away: Set(snap.concealed.union(snap.shownAlone).map(\.sectionKey)), atRest: snap.itemsAtRest
+        )
+        guard !missing.isEmpty else { return }
+        let bounds = CGDisplayBounds(CGMainDisplayID()), revealed = currentRevealedSections
+        Task {
+            let there = await Task.detached(operation: { !OverflowToggle.toggleFrames(onDisplay: bounds).isEmpty }).value
+            // The bar changed under the read: the next walk asks again.
+            guard !there, currentRevealedSections == revealed else { return }
+            let gone = missing.subtracting((snapshot?.items ?? []).map(\.id.sectionKey)).intersection(frameMemory.frames.keys)
+            guard !gone.isEmpty else { return }
+            frameMemory.forget(gone)
+            PelmetLog.log("remember: \(gone.map(\.rawValue).sorted()) not on the bar with its section out and no «, place forgotten")
+        }
+    }
+
     func updateSnapshot(_ snap: EngineSnapshot) {
         defer {
             refreshSectionDivider(snapshot: snap)
@@ -5982,6 +6008,7 @@ final class AppState {
         noSwitchCover.update(items: snap.items.filter { primary[$0.id.sectionKey] != nil })
         let chevronMidX = pelmetChevronItem(in: snap).flatMap { primary[$0.id.sectionKey]?.midX }
         frameMemory.remember(inSlotFrames(snap, primary: primary), chevronMidX: chevronMidX, atRest: snap.itemsAtRest)
+        forgetMissing(in: snap)
         learnHiddenLine(snap, primary: primary)
         let ownLive = Set(snap.items.compactMap { item in
             item.id.bundleID.map(PelmetBundle.ownIDs.contains) == true ? item.id.sectionKey : nil

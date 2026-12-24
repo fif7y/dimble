@@ -90,6 +90,31 @@ import Testing
         #expect(memory.frames[snib] == frame(160) && memory.chevronMidX[snib] == 210)
     }
 
+    @Test func anIconARevealDoesNotFindLeavesNoMoveBehind() {
+        // OpenClip came up left of everything, then macOS dropped its icon
+        // for good. Its app runs, so it stays in the concealed set, and
+        // Apply (1) came back after every pass that found nothing to drag
+        // (Gab, 2026-12-24).
+        var memory = FrameMemory()
+        memory.remember(
+            [snib: frame(50), a: frame(100), sound: frame(130)].merging(live) { $1 }, chevronMidX: 210, atRest: true
+        )
+        let edits = OrderEdits(order: [.hidden: [a, sound, snib]])
+        #expect(count(edits, bar: bar(memory)) == 1)
+        // Concealed, or in a walk on the way, an icon that isn't read says nothing.
+        let read: Set<ItemID> = [a, sound, chevron, v1]
+        #expect(memory.missing(listed: [chevron, v1], away: hidden, atRest: true).isEmpty)
+        #expect(memory.missing(listed: read, away: [], atRest: false).isEmpty)
+        // Nor does a walk that read no bar (a locked screen).
+        #expect(memory.missing(listed: [], away: [], atRest: true).isEmpty)
+        #expect(memory.missing(listed: read, away: [], atRest: true) == [snib])
+        memory.forget([snib])
+        #expect(count(edits, bar: bar(memory)) == 0)
+        // Back on the bar, it counts from where it is, on any walk.
+        memory.remember([snib: frame(50)], chevronMidX: 210, atRest: false)
+        #expect(count(edits, bar: bar(memory)) == 1)
+    }
+
     @Test func alwaysHiddenKeepsLeftOfHiddenButAStrayKeepsItsSide() {
         let velja = ItemID.bundleKey("com.sindresorhus.Velja")
         let battery = ItemID(rawValue: "status:com.apple.MenuBarAgent::com.apple.menuextra.battery")

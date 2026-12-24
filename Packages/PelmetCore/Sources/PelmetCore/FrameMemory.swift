@@ -56,6 +56,25 @@ public struct FrameMemory: Equatable, Sendable {
         return stale
     }
 
+    /// A walk at rest read the bar (`listed`) and an app's icon that should
+    /// be on it (not in `away`: concealed, or out on its own) isn't there.
+    /// macOS can drop one whose app still runs: concealed again, it was
+    /// counted from its old frame, a move no pass can make (Apply (1) after
+    /// every Apply, 2026-12-24). Only apps: Dimble's own items and Apple's
+    /// leave the bar in ways `away` doesn't name. One behind macOS's « can
+    /// be unlisted too, and keeps its place: the caller asks before `forget`.
+    public func missing(listed: Set<ItemID>, away: Set<ItemID>, atRest: Bool) -> Set<ItemID> {
+        guard atRest, !listed.isEmpty else { return [] }
+        return Set(frames.keys.filter { $0.rawValue.hasPrefix("bundle:") }).subtracting(listed).subtracting(away)
+    }
+
+    public mutating func forget(_ keys: Set<ItemID>) {
+        for key in keys {
+            frames.removeValue(forKey: key)
+            chevronMidX.removeValue(forKey: key)
+        }
+    }
+
     /// The icons among `keys` remembered right of the chevron as it stood
     /// with them. macOS pins some there (Apple's Siri, in SystemUIServer,
     /// Control Center), and one Apply has yet to drag sits there too.
