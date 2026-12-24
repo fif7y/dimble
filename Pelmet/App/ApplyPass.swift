@@ -705,6 +705,10 @@ enum ApplyPass {
                 visible.insert(key, at: visible.count - tail)
                 edits.order[.visible] = visible
             }
+            // Swapped with a neighbour, either one can move. This pass moves
+            // only the newcomer: the plan picked Media for a camera icon that
+            // came up left of it, and Apply (1) stayed (2026-12-24).
+            edits.dropped.insert(key)
             planFor = { snap in
                 var plan = self.plan(for: appState, snapshot: snap, edits: edits)
                 plan.moves = plan.moves.filter { $0.item == key }
