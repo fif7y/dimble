@@ -136,6 +136,28 @@ import Testing
         #expect(line.icon(visible: visible, hidden: hidden) == frame(1460))
     }
 
+    // MARK: hoverEdge
+
+    // Focus came on left of the Hidden icons live mode has drawn under its
+    // cover, and every hover from there to the line opened nothing (measured
+    // 2026-12-24: Focus 1268, the line ▶ at 1599, a hover at 1300).
+    @Test func aVisibleIconLeftOfDrawnHiddenOnesDoesNotEndTheHover() {
+        #expect(HiddenLine.hoverEdge(line: 1599, visible: [1268, 1599, 1645, 1683], hidden: [1230, 1306, 1340, 1454, 1569]) == 1599)
+    }
+
+    // Hidden concealed, Focus stands beside the others: resting on it asks
+    // for nothing (#37).
+    @Test func aConcealedBarEndsTheHoverAtItsLeftmostVisibleIcon() {
+        #expect(HiddenLine.hoverEdge(line: 1599, visible: [1561, 1599, 1645], hidden: []) == 1561)
+    }
+
+    @Test func theHoverEdgeWithoutALineOrWithNothingVisible() {
+        #expect(HiddenLine.hoverEdge(line: nil, visible: [1268, 1599], hidden: [1340]) == 1268)
+        #expect(HiddenLine.hoverEdge(line: 1599, visible: [], hidden: [1340]) == nil)
+        // A Hidden icon right of the line (Siri's corner) moves nothing.
+        #expect(HiddenLine.hoverEdge(line: 1561, visible: [1561, 1645], hidden: [1620]) == 1561)
+    }
+
     @Test func noVisibleIconLeavesNoLine() {
         #expect(HiddenLine().icon(visible: [:], hidden: drawnHidden) == nil)
     }

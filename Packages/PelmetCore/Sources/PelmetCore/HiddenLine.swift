@@ -49,6 +49,19 @@ public struct HiddenLine: Equatable, Sendable {
         return among.values.min { $0.minX < $1.minX }
     }
 
+    /// Where a hover stops asking for the Hidden icons with Dimble's icon
+    /// off: the leftmost Visible icon, or the line when Hidden icons stand
+    /// between the two. Live mode has them on the bar under its cover, and a
+    /// Visible icon left of them (Focus, just turned on) is under it too.
+    /// - visible, hidden: left edges, as they stand now.
+    public static func hoverEdge(line: @autoclosure () -> CGFloat?, visible: [CGFloat], hidden: [CGFloat]) -> CGFloat? {
+        guard let first = visible.min() else { return nil }
+        // The line is looked up only when it can matter: this runs per move.
+        let past = hidden.filter { $0 > first }
+        guard !past.isEmpty, let line = line(), past.contains(where: { $0 < line }) else { return first }
+        return line
+    }
+
     /// The Visible icon where a cover ending at its left edge gets the fewest
     /// icons wrong, and every Visible one right of it. Wrong is a Hidden icon
     /// right of the line, which shows, and a Visible one under the cover,

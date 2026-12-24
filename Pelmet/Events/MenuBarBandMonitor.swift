@@ -1132,8 +1132,8 @@ final class MenuBarBandMonitor {
     /// out of the hover zone at first; with the chevron on, a hover that
     /// stops on the icon itself and reveals nothing read as broken (Gab,
     /// 2026-09-20). With the chevron switched off the bound is the visible
-    /// section's leftmost live icon, and with nothing in Visible either it
-    /// falls back to the pinned pair.
+    /// section's leftmost live icon (`HiddenLine.hoverEdge`), and with
+    /// nothing in Visible either it falls back to the pinned pair.
     private func isPastRevealTriggerZone(_ point: NSPoint, on screen: NSScreen) -> Bool {
         // The chevron behind Apple's « on a display that reveals in the bar:
         // the bar has no room for the hidden icons either, and a hover by the
@@ -1146,7 +1146,8 @@ final class MenuBarBandMonitor {
     }
 
     /// Main-display x past which the reveal triggers stop: the chevron's
-    /// right edge, else the leftmost live icon assigned to Visible.
+    /// right edge, else the leftmost live icon assigned to Visible, short of
+    /// any that stands among the Hidden ones.
     private func revealTriggerMaxX() -> CGFloat? {
         // Behind Apple's « the chevron's window stays parked on the «, which
         // put the « inside the zone: a hover there revealed every hidden icon
@@ -1176,7 +1177,14 @@ final class MenuBarBandMonitor {
         }
         if let walked { return walked }
         let model = appState.settings.sectionModel
-        return live.filter { model.section(of: $0.id) == .visible }.map(\.frame.minX).min()
+        let visible = live.filter { model.section(of: $0.id) == .visible }
+        // Only live mode has the Hidden icons standing under a cover. Any
+        // other time one listed here is the walk's leftover of a conceal,
+        // and one a show rule has out alone stands beside the Visible ones.
+        let alone = Set(appState.snapshot?.shownAlone.map(\.sectionKey) ?? [])
+        let hidden = appState.transitions.liveModeActive
+            ? live.filter { model.section(of: $0.id) != .visible && !alone.contains($0.id.sectionKey) } : []
+        return HiddenLine.hoverEdge(line: appState.hiddenLineFrame?.minX, visible: visible.map(\.frame.minX), hidden: hidden.map(\.frame.minX))
     }
 
     /// The drawn chevron's right edge as a main-display x (the bar repeats
