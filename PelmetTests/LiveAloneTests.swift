@@ -307,4 +307,34 @@ struct LiveStandAsideTests {
         #expect(LiveMirror.pointerAtTop(NSPoint(x: -1280, y: 1300), of: frames, within: 50) == 2)
         #expect(LiveMirror.pointerAtTop(NSPoint(x: 100, y: 1327), of: frames, within: 3) == nil)
     }
+
+    /// Gab's bar, 2026-12-23: OpenClip (Hidden) stood behind macOS's « at the
+    /// far left, six Always Hidden icons between it and Fizz. A hover ended the
+    /// cover at the « and left 243 pt of blank patches.
+    let sixAlways = [(1224, 37), (1267, 24), (1306, 22), (1344, 26), (1377, 40), (1423, 24)].map { CGRect(x: $0.0, y: 0, width: $0.1, height: 24) }
+
+    @Test func aHiddenIconBehindTheOverflowLeavesNoBlank() {
+        #expect(LiveMirror.hiddenEdge([(1200, true), (1461, false), (1491, false)], always: sixAlways, showsAll: false) == 1461)
+    }
+
+    @Test func aHiddenIconBehindTheOverflowBesideTheOthersKeepsTheOverflow() {
+        // Nothing blank between them: the « stays in reach.
+        #expect(LiveMirror.hiddenEdge([(1163, true), (1187, false)], always: [], showsAll: false) == 1163)
+        let left = [CGRect(x: 1100, y: 0, width: 30, height: 24)]
+        #expect(LiveMirror.hiddenEdge([(1163, true), (1187, false)], always: left, showsAll: false) == 1163)
+    }
+
+    @Test func everyHiddenIconBehindTheOverflowEndsAtIt() {
+        #expect(LiveMirror.hiddenEdge([(1200, true)], always: sixAlways, showsAll: false) == 1200)
+        #expect(LiveMirror.hiddenEdge([], always: sixAlways, showsAll: false) == nil)
+    }
+
+    @Test func aBarThatShowsEveryIconKeepsTheOverflow() {
+        #expect(LiveMirror.hiddenEdge([(1200, true), (1461, false)], always: sixAlways, showsAll: true) == 1200)
+    }
+
+    @Test func aDrawnHiddenIconLeftOfAlwaysHiddenOnesStillEndsTheCover() {
+        // Out of place but on the bar: it shows, the strays are patched (`gapPlan`).
+        #expect(LiveMirror.hiddenEdge([(1190, false), (1461, false)], always: sixAlways, showsAll: false) == 1190)
+    }
 }

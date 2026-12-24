@@ -1816,7 +1816,7 @@ final class LiveMirror {
         let model = appState.settings.sectionModel
         let bounds = side.bounds
         let alone = await appState.engine.itemsShownAlone()
-        var hidden: CGFloat?, visible: CGFloat?
+        var hiddenAt: [(x: CGFloat, held: Bool)] = [], visible: CGFloat?
         var always: ClosedRange<CGFloat>?
         var drawn: [CGRect] = []
         var drawnIDs: [ItemID] = []
@@ -1842,7 +1842,7 @@ final class LiveMirror {
             }
             walked.append((id, r))
             switch model.section(of: id) {
-            case .hidden: hidden = min(hidden ?? r.minX, r.minX)
+            case .hidden: hiddenAt.append((r.minX, held != nil))
             case .visible: visible = min(visible ?? r.minX, r.minX)
             case .alwaysHidden:
                 always = min(always?.lowerBound ?? r.minX, r.minX)...max(always?.upperBound ?? r.maxX, r.maxX)
@@ -1853,6 +1853,7 @@ final class LiveMirror {
                 if held == nil, !alone.contains(id), !alone.contains(id.sectionKey) { drawn.append(r); drawnIDs.append(id) }
             }
         }
+        let hidden = Self.hiddenEdge(hiddenAt, always: drawn, showsAll: side.showsAll)
         // An unreadable bar tells nothing: what was read stands. (On a bar
         // that shows every icon no edge is the «: a cover over every Hidden
         // icon, and the picture now reaches that far.)
@@ -1876,6 +1877,18 @@ final class LiveMirror {
             side.walkChevron = appState.hiddenLineFrame?.minX
             noteGapPlan(side, edgeRead: edge && (read || !side.showsAll))
         }
+    }
+
+    /// Where the Hidden icons begin: the leftmost one. Not one `held` behind
+    /// macOS's « with Always Hidden icons between it and the first Hidden one
+    /// drawn: a hover ended the cover at that « and left their whole width
+    /// blank (OpenClip at the «, 243 pt to Fizz, 2026-12-23). A bar that shows
+    /// every icon keeps the « in reach.
+    nonisolated static func hiddenEdge(_ hidden: [(x: CGFloat, held: Bool)], always: [CGRect], showsAll: Bool) -> CGFloat? {
+        guard let first = hidden.map(\.x).min(), !showsAll,
+              let drawn = hidden.filter({ !$0.held }).map(\.x).min(), first < drawn,
+              always.contains(where: { $0.midX > first && $0.midX < drawn }) else { return hidden.map(\.x).min() }
+        return drawn
     }
 
     /// The last walk's `GapPlan`, and a closed gap filmed for another one
