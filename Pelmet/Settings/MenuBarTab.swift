@@ -1189,10 +1189,12 @@ private struct PelmetItemsStrip: View {
                     symbol: "playpause.fill", title: "Media controls",
                     caption: "Play, pause and switch tracks without leaving the bar.",
                     isOn: hasKind(.mediaControls),
-                    style: styleBinding(.mediaControls),
                     rule: ruleBinding(.mediaControls),
-                    idlePlay: idlePlayBinding,
-                    clickOpensNowPlaying: clickOpensNowPlayingBinding
+                    more: MediaOptionsMenu(
+                        opensNowPlaying: clickOpensNowPlayingBinding,
+                        idlePlay: idlePlayBinding,
+                        style: styleBinding(.mediaControls)
+                    )
                 ) { toggleKind(.mediaControls, on: $0) }
                 PelmetItemRow(
                     symbol: "video.fill", title: "Camera & mic indicator",
@@ -1275,16 +1277,23 @@ private struct PelmetItemsStrip: View {
         if appState.settings.replacesCollateralExtras {
             let items = ExtraKind.collateralRows.filter { hasKind($0.kind) }.map(\.title)
             let names = ListFormatter.localizedString(byJoining: items)
-            Text(items.count == 1
-                ? "Apple's Now Playing, camera controls, AirDrop, Focus and Timer stay hidden while Dimble's \(names) is on."
-                : "Apple's Now Playing, camera controls, AirDrop, Focus and Timer stay hidden while Dimble's \(names) are on.")
+            // From 27.3 the camera controls stay out: Live Activities has their row.
+            Text(appState.cameraMicPillStays
+                ? (items.count == 1
+                    ? "Apple's Now Playing, AirDrop, Focus and Timer stay hidden while Dimble's \(names) is on."
+                    : "Apple's Now Playing, AirDrop, Focus and Timer stay hidden while Dimble's \(names) are on.")
+                : (items.count == 1
+                    ? "Apple's Now Playing, camera controls, AirDrop, Focus and Timer stay hidden while Dimble's \(names) is on."
+                    : "Apple's Now Playing, camera controls, AirDrop, Focus and Timer stay hidden while Dimble's \(names) are on."))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .settingAnchor("systemExtras")
         } else {
             SettingRow(
-                title: "Now Playing, camera controls, AirDrop, Focus, Timer",
+                title: appState.cameraMicPillStays
+                    ? "Now Playing, AirDrop, Focus, Timer"
+                    : "Now Playing, camera controls, AirDrop, Focus, Timer",
                 caption: "macOS hides these whenever any icons are concealed. They can only appear while the whole bar is revealed."
             ) {
                 PelmetMenuPicker(
@@ -1355,38 +1364,18 @@ private struct PelmetItemRow: View {
     let title: LocalizedStringKey
     let caption: LocalizedStringKey
     let isOn: Bool
-    /// Static or animated glyph (media controls only), offered once the
-    /// item is on — the same in-row borderless menu the launcher rows use.
-    var style: Binding<ExtraStyle>? = nil
     /// While playing or always (media controls, and the timer, Focus and
-    /// Time Machine with their own words), same menu, same moment.
+    /// Time Machine with their own words), offered once the item is on: the
+    /// same in-row borderless menu the launcher rows use.
     var rule: Binding<ExtraShowRule>? = nil
     var whileActive: LocalizedStringKey = "While playing"
-    /// Media controls: what Play does with nothing to play, under the
-    /// caption once the item is on.
-    var idlePlay: Binding<String?>? = nil
-    /// Media controls: a click plays or pauses, or opens Now Playing (#184).
-    var clickOpensNowPlaying: Binding<Bool>? = nil
+    /// Media controls: the settings picked once, behind one button.
+    var more: MediaOptionsMenu? = nil
     let onToggle: (Bool) -> Void
 
     var body: some View {
         ItemRowShell(symbol: symbol, image: image, title: title) {
             Text(caption)
-            if isOn, let clickOpensNowPlaying {
-                HStack(spacing: 4) {
-                    Text("Click:")
-                    PelmetMenuPicker(
-                        selection: clickOpensNowPlaying,
-                        options: [(false, "Play or pause"), (true, "Open Now Playing")],
-                        borderless: true,
-                        accent: true
-                    )
-                    .fixedSize()
-                }
-            }
-            if isOn, let idlePlay {
-                IdlePlayPicker(selection: idlePlay)
-            }
         } trailing: {
             if isOn, let rule {
                 PelmetMenuPicker(
@@ -1395,13 +1384,7 @@ private struct PelmetItemRow: View {
                     borderless: true
                 )
             }
-            if isOn, let style {
-                PelmetMenuPicker(
-                    selection: style,
-                    options: [(.static, "Static"), (.animated, "Animated")],
-                    borderless: true
-                )
-            }
+            if isOn, let more { more }
             Toggle("", isOn: Binding(get: { isOn }, set: onToggle))
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -1410,29 +1393,42 @@ private struct PelmetItemRow: View {
     }
 }
 
-/// What Play does with nothing to play (#183). macOS opens Music; Dimble
-/// can stop that and open another app, or nothing.
-private struct IdlePlayPicker: View {
-    @Binding var selection: String?
+/// Media controls' other settings in one menu, so its row stays as tall as
+/// the rest: what a click does (#184), what Play does with nothing to play
+/// (#183: macOS opens Music, Dimble can open another app, or nothing) and
+/// whether the icon moves.
+private struct MediaOptionsMenu: View {
+    @Binding var opensNowPlaying: Bool
+    @Binding var idlePlay: String?
+    @Binding var style: ExtraStyle
     /// Not a bundle id: picking it asks for an app.
     private static let choose = "\u{1}choose"
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text("With nothing playing:")
-            PelmetMenuPicker(
-                selection: Binding(get: { selection }, set: pick),
-                options: options,
-                borderless: true,
-                accent: true
-            )
-            .fixedSize()
+        Menu {
+            Section("Click") {
+                MenuChoices(selection: $opensNowPlaying, options: [(false, "Play or pause"), (true, "Open Now Playing")])
+            }
+            Section("With nothing playing") {
+                MenuChoices(selection: Binding(get: { idlePlay }, set: pick), options: idleOptions)
+            }
+            Section("Icon") {
+                MenuChoices(selection: $style, options: [(.static, "Static"), (.animated, "Animated")])
+            }
+        } label: {
+            // On the symbol: a menu ignores a label of its own for its symbol's.
+            Image(systemName: "ellipsis").accessibilityLabel("More options")
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .help("More options")
     }
 
-    private var options: [(String?, LocalizedStringKey)] {
+    private var idleOptions: [(String?, LocalizedStringKey)] {
         var list: [(String?, LocalizedStringKey)] = [(nil, "Open \(Self.name(of: ExtrasManager.musicID))")]
-        if let app = selection, !app.isEmpty { list.append((app, "Open \(Self.name(of: app))")) }
+        if let app = idlePlay, !app.isEmpty { list.append((app, "Open \(Self.name(of: app))")) }
         list.append(("", "Do nothing"))
         list.append((Self.choose, "Choose an app…"))
         return list
@@ -1440,12 +1436,12 @@ private struct IdlePlayPicker: View {
 
     private func pick(_ value: String?) {
         guard value == Self.choose else {
-            selection = value
+            idlePlay = value
             return
         }
         // Off the menu's own event turn, as the launcher picker does.
         DispatchQueue.main.async {
-            if let app = ExtrasManager.pickInstalledApp() { selection = app.bundleID }
+            if let app = ExtrasManager.pickInstalledApp() { idlePlay = app.bundleID }
         }
     }
 
@@ -2047,11 +2043,41 @@ struct LiveActivitiesCard: View {
         )
     }
 
+    private var offersMic: Bool { appState.cameraMicPillStays }
+
+    private func micPill(_ setting: WritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { appState.settings[keyPath: setting] },
+            set: {
+                appState.settings[keyPath: setting] = $0
+                appState.settingsChanged()
+            }
+        )
+    }
+
     private var listCaption: LocalizedStringKey {
+        if offersMic {
+            let mic = String(localized: "Microphone")
+            guard let nowPlaying = appState.nowPlayingPillName else {
+                return "Running now, plus \(mic) and any you've turned off."
+            }
+            return "Running now, plus \(nowPlaying), \(mic) and any you've turned off."
+        }
         if let nowPlaying = appState.nowPlayingPillName {
             return "Running now, plus \(nowPlaying) and any you've turned off."
         }
         return names.isEmpty ? "Nothing running right now." : "Running now, plus any you've turned off."
+    }
+
+    private func row(_ name: String) -> some View {
+        HStack(spacing: 8) {
+            Text(verbatim: name)
+                .font(.callout)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            SettingSwitch(isOn: shown(name))
+        }
+        .padding(.vertical, 2)
     }
 
     /// On means live mode draws this pill. Off leaves the real one concealed
@@ -2110,16 +2136,28 @@ struct LiveActivitiesCard: View {
                         Text(listCaption)
                             .font(.caption)
                             .foregroundStyle(.tertiary)
-                        ForEach(names, id: \.self) { name in
+                        // The two that are always listed first, then what runs.
+                        let names = names
+                        let pinned = names.prefix { $0 == appState.nowPlayingPillName }
+                        ForEach(pinned, id: \.self) { row($0) }
+                        if offersMic {
                             HStack(spacing: 8) {
-                                Text(verbatim: name)
+                                Text("Microphone")
                                     .font(.callout)
                                     .lineLimit(1)
                                 Spacer(minLength: 8)
-                                SettingSwitch(isOn: shown(name))
+                                if appState.settings.showMicPill {
+                                    PelmetMenuPicker(
+                                        selection: micPill(\.micPillOnReveal),
+                                        options: [(false, "Always shows"), (true, "Show while revealed")],
+                                        borderless: true
+                                    )
+                                }
+                                SettingSwitch(isOn: micPill(\.showMicPill))
                             }
                             .padding(.vertical, 2)
                         }
+                        ForEach(names.dropFirst(pinned.count), id: \.self) { row($0) }
                     }
                     .padding(.leading, 10)
                 }

@@ -609,6 +609,13 @@ final class LiveMirror {
         /// never in a still and never read for a clock: `dropped` in every
         /// way except the count of pills there are to mirror.
         var hidden = false
+        /// macOS's camera and mic pill, left out until Hidden comes out
+        /// (`micPillOnReveal`). Not drawn, but filmed: a reveal shows it at
+        /// once.
+        var withheld = false
+        /// macOS's pill was up for the mic. It outlasts the session by a
+        /// moment, and one that never had the mic (a shared screen) shows.
+        var forMic = false
         let firstSeen = Date()
         let container = CALayer()
         let base = CALayer()
@@ -847,7 +854,10 @@ final class LiveMirror {
     private struct HiddenOut { let reason: RevealReason; var outSince: Date?; var displays: Set<CGDirectDisplayID> }
     private var hiddenOut: HiddenOut? {
         // No reveal runs, so the « takes its revealed face from here (#107).
-        didSet { if (oldValue == nil) != (hiddenOut == nil) { appState?.chevronFaceChanged() } }
+        didSet {
+            if (oldValue == nil) != (hiddenOut == nil) { appState?.chevronFaceChanged() }
+            if oldValue?.displays != hiddenOut?.displays { withholdSystemPill() }
+        }
     }
     /// The covers end at the Always Hidden icons: Hidden is out, live.
     var hiddenIsOut: Bool { hiddenOut != nil }
@@ -888,6 +898,11 @@ final class LiveMirror {
     /// The hide list as the mirrors last took it, so a settings change that
     /// left it alone costs no layout pass.
     private var appliedHidden: Set<String> = []
+    /// What keeps macOS's pill out of sight, as last applied (`applyMicPill`).
+    private var appliedMicPill = [false, false, false]
+    /// Displays whose Hidden icons were asked for and still being measured:
+    /// a withheld pill waits for them, not for the asking.
+    private var comingOut: Set<CGDirectDisplayID> = []
     /// The ones in a row on an unlocked screen, where the bar could be read.
     private var noPillStrikesAwake = 0
     private var retryNotBefore = Date.distantPast
@@ -1112,6 +1127,7 @@ final class LiveMirror {
             applyHiddenActivities()
             if isActive { for side in sides { layoutMirrors(side) } }
         }
+        applyMicPill()
         // Smooth just chosen with live mode up: the icons are filmed for
         // it now, not at the next cover.
         if isActive, case .slide = AnimationRecipe.recipe(for: appState?.settings.revealAnimation ?? .smooth).entrance {
@@ -1244,16 +1260,22 @@ final class LiveMirror {
         let here = pointerSide().flatMap { $0.showsAll ? nil : $0 }
         let targets = (here.map { [$0] } ?? sides.filter { !$0.showsAll }).filter { !isOut($0) }
         guard !targets.isEmpty else { return }
+        let ids = Set(targets.map(\.id))
+        comingOut.formUnion(ids)
+        defer { comingOut.subtract(ids); withholdSystemPill() }
         if hiddenOut == nil { hiddenOut = HiddenOut(reason: reason, outSince: nil, displays: []) }
-        hiddenOut?.displays.formUnion(targets.map(\.id))
+        hiddenOut?.displays.formUnion(ids)
         let started = Date()
         var fresh = true
         for side in targets {
             await measureRunEdge(side, fresh: fresh)
             fresh = false
             guard hiddenOut != nil, isActive, !exiting, !handingOver else { return }
+            comingOut.remove(side.id)
+            withholdSystemPill()
             guard let edge = side.runEdge, edge > side.coverMinX + 40, edge < side.coverMaxX else {
                 PelmetLog.log("livemirror: display \(side.id) Hidden edge \(side.runEdge.map { "\(Int($0))" } ?? "-") outside the cover \(Int(side.coverMinX))..\(Int(side.coverMaxX)) — left covered")
+                layoutMirrors(side)  // a withheld pill still comes out
                 continue
             }
             // Past the slid icons when the blank beside a stray was filmed
@@ -3415,6 +3437,7 @@ final class LiveMirror {
         guard !made.isEmpty else { return }
         side.mirrors.append(contentsOf: made)
         side.mirrors.sort { $0.copy.frame.minX < $1.copy.frame.minX }
+        withholdSystemPill()
         side.predictedRight = memory.chevronMinX - 1
         layoutMirrors(side)
         for mirror in made {
@@ -4102,7 +4125,7 @@ final class LiveMirror {
         // without this the copy stays dim beside bright icons (or the other
         // way round) until the slow refresh below, up to five minutes.
         if reasons.isEmpty, !settling, !side.snapping, side.snapshots > 0,
-           live.contains(where: { !$0.mirror.dropped }) {
+           live.contains(where: { !$0.mirror.dropped && !$0.mirror.withheld }) {
             let active = Self.activeDisplayID() == side.id
             if active != side.activeAtSnapshot {
                 reasons.append("display \(active ? "took" : "lost") the focus, the bar's dim went with it")
@@ -4120,7 +4143,7 @@ final class LiveMirror {
             && Date().timeIntervalSince(side.textMovedAt) >= Self.pictureOnlyRefresh
         let refreshAfter = pictureOnly || quiet ? Self.pictureOnlyRefresh : Self.graphicRefresh
         if reasons.isEmpty, !settling, !side.snapping, Date().timeIntervalSince(side.lastSnapshotAt) >= refreshAfter,
-           live.contains(where: { !$0.tree.images.isEmpty && !$0.mirror.dropped }) {
+           live.contains(where: { !$0.tree.images.isEmpty && !$0.mirror.dropped && !$0.mirror.withheld }) {
             if quiet { side.quietRefreshed = true }
             reasons.append(pictureOnly
                 ? "graphic refresh (\(Int(Self.pictureOnlyRefresh)) s, a picture with no text to change)"
@@ -4586,7 +4609,7 @@ final class LiveMirror {
     private func layoutMirrors(_ side: Side, shift: (duration: CFTimeInterval, curve: CAMediaTimingFunction)? = nil, hold: CFTimeInterval = 0) {
         guard let overlay = side.cover?.members.first else { return }
         let window = overlay.windowFrame
-        let placed = side.mirrors.filter { $0.visual != nil && $0.misses < 3 && !$0.hidden }
+        let placed = side.mirrors.filter { $0.visual != nil && $0.misses < 3 && !$0.hidden && !$0.withheld }
         var gaps: [CGFloat] = []
         for (a, b) in zip(placed, placed.dropFirst()) {
             let g = b.visual!.minX - a.visual!.maxX
@@ -4677,6 +4700,19 @@ final class LiveMirror {
             mirror.dropped = true
             mirror.global = nil
             if !(handingOver || mirrorsLeaving) { present(mirror, false) }
+        }
+        for mirror in side.mirrors where mirror.withheld {
+            mirror.dropped = false
+            guard !(handingOver || mirrorsLeaving) else { continue }
+            // Hidden goes back under a new cover: the pill leaves on it.
+            if mirror.shown, !mirror.attached, let global = mirror.global {
+                mirror.container.removeFromSuperlayer()
+                mirror.container.frame = CGRect(x: global.minX - window.minX, y: global.minY - window.minY, width: global.width, height: global.height)
+                overlay.addLayer(mirror.container)
+                mirror.attached = true
+            }
+            mirror.global = nil
+            present(mirror, false)
         }
         for mirror in placed.reversed() {
             guard let visual = mirror.visual else { continue }
@@ -4813,9 +4849,9 @@ final class LiveMirror {
         var names: [String] = []
         for side in sides {
             for mirror in side.mirrors {
-                // macOS's own pill is a privacy indicator: no switch turns it
-                // off, and it stays out of the list Settings offers.
-                guard !mirror.copy.system else { mirror.hidden = false; continue }
+                // macOS's own pill has settings of its own (`withholdSystemPill`)
+                // and stays out of the list Settings offers.
+                guard !mirror.copy.system else { continue }
                 mirror.hidden = off.contains(mirror.copy.name) && card?.identifier != mirror.copy.identifier
                 if !names.contains(mirror.copy.name) { names.append(mirror.copy.name) }
                 // A pill with no description goes by its identifier (`collect`).
@@ -4824,10 +4860,50 @@ final class LiveMirror {
                 }
             }
         }
+        withholdSystemPill()
         appState?.liveActivityNamesChanged(names)
         noteSystemPill(sides.contains { side in
             side.mirrors.contains { $0.copy.system && $0.misses < 3 }
         })
+    }
+
+    /// The mic pill's settings, with the camera on or off: neither counts
+    /// while it's on.
+    private var micPill: (off: Bool, waits: Bool) {
+        guard let appState, !appState.cameraIsLive else { return (false, false) }
+        let off = !appState.settings.showMicPill
+        return (off, !off && appState.settings.micPillOnReveal)
+    }
+
+    /// A setting changed, or the camera or mic went on or off.
+    func applyMicPill() {
+        let (off, waits) = micPill
+        let now = [off, waits, (off || waits) && appState?.micIsLive == true]
+        guard now != appliedMicPill else { return }
+        appliedMicPill = now
+        PelmetLog.log("livemirror: macOS's own pill \(off ? "is turned off for the mic" : waits ? "stays out until a reveal for the mic" : "always shows")")
+        withholdSystemPill()
+        if isActive { for side in sides { layoutMirrors(side) } }
+        appState?.systemPillSettingChanged()
+    }
+
+    /// macOS's camera and mic pill by its own settings (#232), for the mic
+    /// alone. Turned off, it is never drawn. "Show while revealed" has it out
+    /// with the Hidden icons, on the bars they are out on, and always on one
+    /// that shows every icon. The real one stays under the cover either way,
+    /// as live mode holds it for as long as the pill is there
+    /// (`PillsOffStandDown`). macOS's dot for the mic is above every cover.
+    /// The camera has no dot, so its pill always shows (Gab, 2026-12-24).
+    private func withholdSystemPill() {
+        let (off, waits) = micPill
+        let mic = appState?.micIsLive == true
+        for side in sides {
+            for mirror in side.mirrors where mirror.copy.system {
+                if mic { mirror.forMic = true }
+                mirror.hidden = off && mirror.forMic
+                mirror.withheld = waits && mirror.forMic && !side.showsAll && (!isOut(side) || comingOut.contains(side.id))
+            }
+        }
     }
 
     /// An off-by-default pill showing for the first time is turned off in
@@ -5100,13 +5176,15 @@ final class LiveMirror {
         for ms in [0, 20, 60, 120] {
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.enforceOrder("click +\(ms)ms") }
         }
-        guard !visible.isEmpty else {
+        // Only pills Settings keeps out of sight: the bar looks empty there.
+        let noneToDraw = !side.mirrors.isEmpty && side.mirrors.allSatisfy { $0.hidden || $0.withheld }
+        guard !visible.isEmpty || noneToDraw else {
             PelmetLog.log("livemirror: click at \(Int(point.x)),\(Int(point.y)) on display \(side.id) — no mirror yet, swallowed")
             return
         }
         guard let mirror = visible.first(where: { !$0.container.isHidden && $0.global!.insetBy(dx: -2, dy: -4).contains(point) }) else {
-            let span = visible.map { $0.global! }.reduce(visible[0].global!) { $0.union($1) }
-            PelmetLog.log("livemirror: click at \(Int(point.x)),\(Int(point.y)) on display \(side.id) — outside the mirrors (\(Int(span.minX))..\(Int(span.maxX))), an empty-bar click")
+            let span = visible.compactMap(\.global).reduce(NSRect.null) { $0.union($1) }
+            PelmetLog.log("livemirror: click at \(Int(point.x)),\(Int(point.y)) on display \(side.id) — outside the mirrors (\(span.isNull ? "none drawn" : "\(Int(span.minX))..\(Int(span.maxX))")), an empty-bar click")
             ConcealGhostOverlay.onHeldBarClick?(side.id, event.clickCount)
             return
         }
@@ -5309,7 +5387,7 @@ final class LiveMirror {
         // first frames, 0.12 s of fade made it worse); a short fade back,
         // Mission Control is moving everything itself.
         for side in sides {
-            for mirror in side.mirrors { present(mirror, !up && !mirror.dropped && mirror.base.contents != nil, move: up ? .pop : .fade(0.12)) }
+            for mirror in side.mirrors { present(mirror, !up && !mirror.dropped && !mirror.withheld && mirror.base.contents != nil, move: up ? .pop : .fade(0.12)) }
         }
     }
 

@@ -663,22 +663,32 @@ struct PelmetMenuPicker<Value: Hashable>: View {
 
     var body: some View {
         Menu {
-            // Toggles carry the native checkmark; a Label's symbol is
-            // dropped by macOS menus. Any pick writes, the checked one too:
-            // unchecking it wrote nothing, so a value shown as its nearest
-            // option could never be set to that option.
-            ForEach(options, id: \.0) { value, label in
-                Toggle(label, isOn: Binding(
-                    get: { selection == value },
-                    set: { _ in selection = value }
-                ))
-            }
+            MenuChoices(selection: $selection, options: options)
         } label: {
             Text(currentLabel)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
         .modifier(MenuPickerChrome(borderless: borderless, accent: accent))
+    }
+}
+
+/// One choice's options inside a menu, the current one checked.
+struct MenuChoices<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(Value, LocalizedStringKey)]
+
+    var body: some View {
+        // Toggles carry the native checkmark; a Label's symbol is
+        // dropped by macOS menus. Any pick writes, the checked one too:
+        // unchecking it wrote nothing, so a value shown as its nearest
+        // option could never be set to that option.
+        ForEach(options, id: \.0) { value, label in
+            Toggle(label, isOn: Binding(
+                get: { selection == value },
+                set: { _ in selection = value }
+            ))
+        }
     }
 }
 

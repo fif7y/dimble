@@ -2701,6 +2701,14 @@ final class AppState {
         return traits
     }()
 
+    /// macOS's camera and mic pill stays on the bar while icons are hidden:
+    /// from 27.3, unless this macOS has proved otherwise. For Settings, which
+    /// can't wait for a first camera session to know what to offer.
+    var cameraMicPillStays: Bool {
+        guard #available(macOS 27.3, *) else { return false }
+        return osTraits.value(.systemPillSurvivesAssertion)
+    }
+
     /// Records an observation about the running macOS, and logs the ones
     /// that move a trait. Safe to call from a tick: a repeat is silent.
     func learn(_ trait: OSTraits.Trait, _ answer: Bool, why: String) {
@@ -2718,6 +2726,16 @@ final class AppState {
         if on { learn(.systemPillSurvivesAssertion, true, why: "live mode is mirroring it") }
         extras?.systemPillChanged()
     }
+
+    /// The pill's settings changed under live mode: the Camera & mic item
+    /// stands in for a pill out of sight, and aside for one that shows.
+    func systemPillSettingChanged() { extras?.systemPillChanged() }
+
+    /// For live mode, which can keep macOS's pill out of sight for the mic
+    /// alone. A camera nobody can say is off counts as on.
+    var cameraIsLive: Bool { extras?.cameraIsLive ?? true }
+    var micIsLive: Bool { extras?.micIsLive ?? false }
+    func cameraOrMicChanged() { liveMirror.applyMicPill() }
 
     /// Live mode held the bar for its whole grace and no pill came at all.
     /// With the camera or mic live that is the 27.2 behaviour: the
@@ -4642,7 +4660,10 @@ final class AppState {
         // replica was the only camera indicator left. On 27.3 the pill stays
         // and live mode draws it, so keeping the replica too is the two
         // camera icons at once (Gab, 2026-11-06).
-        if liveMirrorsSystemPill { return true }
+        // Kept out of sight by its settings, it isn't the camera icon on the
+        // bar: Dimble's is, as up to 27.2 (#232). A reveal then has both,
+        // rather than move the bar under it.
+        if liveMirrorsSystemPill { return cameraIsLive || !settings.holdsBackMicPill }
         guard !transitions.liftKeepsCameraItem else { return false }
         // macOS 27.3 hosts Apple's pill as a pill, which the engine's walk
         // never reports, AND stopped taking it off the bar under an

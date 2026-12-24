@@ -398,12 +398,14 @@ final class ExtrasManager {
         } || (appState?.settings.showLiveActivities == true && ScreenRecordingAccess.isGranted)
         if needsCameraMonitor, cameraMicMonitor == nil {
             cameraMicMonitor = CameraMicMonitor { [weak self] in
+                self?.appState?.cameraOrMicChanged()
                 self?.applyCurrent()
                 self?.liveActivityChanged()
             }
             // `poll()` runs inside that init, before the property it is
             // assigned to exists: a camera already live at launch reads as
             // off there, so live mode is told here instead.
+            appState?.cameraOrMicChanged()
             liveActivityChanged()
         } else if !needsCameraMonitor {
             cameraMicMonitor?.stop()
@@ -1295,6 +1297,10 @@ final class ExtrasManager {
     var cameraOrMicIsLive: Bool {
         (cameraMicMonitor?.isActive ?? false) || (sharePlayStatus?.isLive ?? false)
     }
+
+    /// nil while nothing watches the hardware.
+    var cameraIsLive: Bool? { cameraMicMonitor?.cameraActive }
+    var micIsLive: Bool? { cameraMicMonitor?.micActive }
 
     /// macOS's own camera and mic pill is a pill like the rest on 27.3: live
     /// mode has to be running for it, or the held cover paints over the

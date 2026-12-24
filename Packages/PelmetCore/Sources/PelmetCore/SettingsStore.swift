@@ -573,6 +573,21 @@ public struct SettingsStore: Codable, Equatable, Sendable {
     /// outlives the activity that ran.
     public var hiddenLiveActivities: Set<String> = []
 
+    /// macOS 27.3 keeps its camera and mic pill on the bar while icons are
+    /// hidden, and live mode draws it there (#232). Off, it's left out like a
+    /// pill in `hiddenLiveActivities` while only the mic is on: macOS has a
+    /// dot by the clock for the mic and none for the camera, so with the
+    /// camera on the pill always shows. Not one of those: they go by the name
+    /// macOS gives, which nobody has before a first session.
+    public var showMicPill: Bool = true
+
+    /// The pill waits for a reveal, as it did up to 27.2. Mic only, too.
+    public var micPillOnReveal: Bool = false
+
+    /// The pill is out of sight while icons are hidden, either way. Only live
+    /// mode can do that, so not with Live Activities off.
+    public var holdsBackMicPill: Bool { showLiveActivities && (!showMicPill || micPillOnReveal) }
+
     /// Pills (AX identifiers) whose off-by-default was applied: turned off
     /// in `hiddenLiveActivities` once, the first time they showed
     /// (`LiveActivityDefaults`). From then on the switch is the user's.
@@ -679,7 +694,7 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         case notifyOnUpdates, barRightClickMenu, betaUpdates
         case statusIconStyle, statusIconAtRightEnd, iconRightOfButton
         case chevronMenu, notificationCenterHotkey, controlCenterHotkey
-        case showLiveActivities, hiddenLiveActivities, seededLiveActivityDefaults
+        case showLiveActivities, hiddenLiveActivities, seededLiveActivityDefaults, showMicPill, micPillOnReveal
         case orderEdits
         case hiddenIconsIn, panel
         case showRules
@@ -725,6 +740,8 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         controlCenterHotkey = c.field(HotkeySpec?.self, .controlCenterHotkey, defaults.controlCenterHotkey) ?? defaults.controlCenterHotkey
         showLiveActivities = c.field(Bool.self, .showLiveActivities, defaults.showLiveActivities)
         hiddenLiveActivities = c.field(Set<String>.self, .hiddenLiveActivities, defaults.hiddenLiveActivities)
+        showMicPill = c.field(Bool.self, .showMicPill, defaults.showMicPill)
+        micPillOnReveal = c.field(Bool.self, .micPillOnReveal, defaults.micPillOnReveal)
         seededLiveActivityDefaults = c.field(Set<String>.self, .seededLiveActivityDefaults, defaults.seededLiveActivityDefaults)
         orderEdits = c.field(OrderEdits.self, .orderEdits, defaults.orderEdits)
         hiddenIconsIn = c.field(RevealTarget.self, .hiddenIconsIn, defaults.hiddenIconsIn)

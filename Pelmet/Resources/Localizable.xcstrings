@@ -5761,6 +5761,134 @@
         }
       }
     },
+    "Apple's Now Playing, AirDrop, Focus and Timer stay hidden while Dimble's %@ are on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apples „Jetzt läuft“, AirDrop, Fokus und Timer bleiben ausgeblendet, solange Dimbles Elemente %@ eingeschaltet sind."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora suena, AirDrop, los modos de concentración y el Temporizador de Apple siguen ocultos mientras los elementos %@ de Dimble estén activados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture en cours, AirDrop, Concentration et Minuteur d’Apple restent masqués tant que les éléments %@ de Dimble sont activés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In riproduzione, AirDrop, Full immersion e Timer di Apple restano nascosti finché gli elementi %@ di Dimble sono attivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimbleの%@がオンの間、Appleの再生中、AirDrop、集中モード、タイマーは隠れたままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble의 %@ 항목이 켜져 있는 동안 Apple의 지금 재생 중, AirDrop, 집중 모드, 타이머는 숨겨진 채로 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu afgespeeld, AirDrop, Focus en Timer van Apple blijven verborgen zolang %@ van Dimble aan staan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocando agora, AirDrop, Foco e Timer da Apple continuam ocultos enquanto os itens %@ do Dimble estiverem ativados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Сейчас играет», AirDrop, Фокусирование и Таймер от Apple остаются скрытыми, пока включены элементы Dimble %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当 Dimble 的%@开启时，Apple 的现在播放、隔空投送、专注模式和计时器保持隐藏。"
+          }
+        }
+      }
+    },
+    "Apple's Now Playing, AirDrop, Focus and Timer stay hidden while Dimble's %@ is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apples „Jetzt läuft“, AirDrop, Fokus und Timer bleiben ausgeblendet, solange Dimbles Element %@ eingeschaltet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora suena, AirDrop, los modos de concentración y el Temporizador de Apple siguen ocultos mientras el elemento %@ de Dimble esté activado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture en cours, AirDrop, Concentration et Minuteur d’Apple restent masqués tant que l’élément %@ de Dimble est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In riproduzione, AirDrop, Full immersion e Timer di Apple restano nascosti finché l’elemento %@ di Dimble è attivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimbleの%@がオンの間、Appleの再生中、AirDrop、集中モード、タイマーは隠れたままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimble의 %@ 항목이 켜져 있는 동안 Apple의 지금 재생 중, AirDrop, 집중 모드, 타이머는 숨겨진 채로 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu afgespeeld, AirDrop, Focus en Timer van Apple blijven verborgen zolang %@ van Dimble aan staat."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocando agora, AirDrop, Foco e Timer da Apple continuam ocultos enquanto o item %@ do Dimble estiver ativado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Сейчас играет», AirDrop, Фокусирование и Таймер от Apple остаются скрытыми, пока включён элемент Dimble %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当 Dimble 的%@开启时，Apple 的现在播放、隔空投送、专注模式和计时器保持隐藏。"
+          }
+        }
+      }
+    },
     "Apple's Now Playing, camera controls, AirDrop, Focus and Timer stay hidden while Dimble's %@ are on.": {
       "localizations": {
         "de": {
@@ -8961,6 +9089,70 @@
         }
       }
     },
+    "Click": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klick"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clic"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clic"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클릭"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажатие"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按"
+          }
+        }
+      }
+    },
     "Click +, choose Dimble, then Override System Protections.": {
       "localizations": {
         "de": {
@@ -9277,70 +9469,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "点击后按下新快捷键。⌫ 关闭，⎋ 取消。"
-          }
-        }
-      }
-    },
-    "Click:": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klick:"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clic:"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clic :"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clic:"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "クリック："
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "클릭:"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klik:"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clique:"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нажатие:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点按："
           }
         }
       }
@@ -18689,6 +18817,70 @@
         }
       }
     },
+    "Microphone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Micrófono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfono"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイク"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이크"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfoon"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Микрофон"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风"
+          }
+        }
+      }
+    },
     "Middle-click reveals": {
       "localizations": {
         "de": {
@@ -18813,6 +19005,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "分钟"
+          }
+        }
+      }
+    },
+    "More options": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Optionen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más opciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d’options"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altre opzioni"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のオプション"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 옵션"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer opties"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais opções"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дополнительные параметры"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多选项"
           }
         }
       }
@@ -21181,6 +21437,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在播放"
+          }
+        }
+      }
+    },
+    "Now Playing, AirDrop, Focus, Timer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt läuft, AirDrop, Fokus, Timer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora suena, AirDrop, Modos de concentración, Temporizador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture en cours, AirDrop, Concentration, Minuteur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In riproduzione, AirDrop, Full immersion, Timer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生中、AirDrop、集中モード、タイマー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 재생 중, AirDrop, 집중 모드, 타이머"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu afgespeeld, AirDrop, Focus, Timer"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocando agora, AirDrop, Foco, Timer"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейчас играет, AirDrop, Фокусирование, Таймер"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在播放、隔空投送、专注模式、计时器"
           }
         }
       }
@@ -26941,6 +27261,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在运行的，以及“%@”和你已关闭的。"
+          }
+        }
+      }
+    },
+    "Running now, plus %@, %@ and any you've turned off.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was gerade läuft, plus %@, %@ und alles, was du ausgeschaltet hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En curso, más %@, %@ y las que has desactivado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cours, plus %@, %@ et celles que vous avez désactivées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In corso, più %@, %@ e quelle che hai disattivato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中のもの、%@、%@とオフにしたものも含みます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 실행 중인 항목, %@, %@ 및 끈 항목입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat nu actief is, plus %@, %@ en alles wat je hebt uitgezet."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em execução, mais %@, %@ e as que você desativou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Идут сейчас, плюс «%@», «%@» и выключенные вами."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在运行的，以及“%@”、“%@”和你已关闭的。"
           }
         }
       }
@@ -38465,66 +38849,66 @@
         }
       }
     },
-    "With nothing playing:": {
+    "With nothing playing": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn nichts läuft:"
+            "value": "Wenn nichts läuft"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si no suena nada:"
+            "value": "Si no suena nada"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si rien n’est en lecture :"
+            "value": "Si rien n’est en lecture"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se non è in riproduzione nulla:"
+            "value": "Se non è in riproduzione nulla"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "何も再生していないとき："
+            "value": "何も再生していないとき"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "재생 중인 것이 없을 때:"
+            "value": "재생 중인 것이 없을 때"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als er niets speelt:"
+            "value": "Als er niets speelt"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem nada tocando:"
+            "value": "Sem nada tocando"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если ничего не играет:"
+            "value": "Если ничего не играет"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有播放内容时："
+            "value": "没有播放内容时"
           }
         }
       }

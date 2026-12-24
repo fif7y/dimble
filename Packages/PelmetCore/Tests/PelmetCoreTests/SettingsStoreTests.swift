@@ -299,6 +299,23 @@ struct SettingsStoreTests {
         #expect(!SettingsTransfer.export(settings).contains("iconRightOfButton"))
     }
 
+    // The camera and mic pill shows unless asked (#232): a blob from before
+    // the settings and one that fails to decode both keep it on the bar.
+    @Test func theMicPillShowsByDefaultAndRoundTrips() throws {
+        for json in ["{}", #"{"showMicPill":"no","micPillOnReveal":"yes"}"#] {
+            let settings = try JSONDecoder().decode(SettingsStore.self, from: Data(json.utf8))
+            #expect(settings.showMicPill && !settings.micPillOnReveal && !settings.holdsBackMicPill)
+        }
+        var settings = SettingsStore()
+        settings.micPillOnReveal = true
+        #expect(settings.holdsBackMicPill)
+        settings.showMicPill = false
+        let back = try JSONDecoder().decode(SettingsStore.self, from: JSONEncoder().encode(settings))
+        #expect(!back.showMicPill && back.micPillOnReveal && back.holdsBackMicPill)
+        settings.showLiveActivities = false
+        #expect(!settings.holdsBackMicPill)
+    }
+
     // Nothing is turned off until the user says so, and the list survives a
     // save. A blob from before the field, or one with it unreadable, leaves
     // every pill drawn rather than hiding one nobody chose.
