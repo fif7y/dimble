@@ -42,10 +42,13 @@ nonisolated struct PillCopy: @unchecked Sendable {
     let element: AXUIElement
     /// CG global, top-left origin.
     let frame: CGRect
-    let text: String
+    /// Read on its own (`PillProbe.text`), for the copies that need it.
+    var text = ""
     let name: String
     /// Which of the agent's bars this copy came from (see `copies`).
     let bar: Int
+    /// From the agent's menu bar, which is the active display's.
+    let menuBar: Bool
     /// macOS's own pill, not an app's activity: mirrored like the rest, but
     /// never listed in Settings and never turned off there.
     var system = false
@@ -69,6 +72,8 @@ nonisolated struct PillNode: @unchecked Sendable {
     /// CG global.
     let frame: CGRect
     let isLeaf: Bool
+    /// How deep in the pill: 0 for its own children.
+    var level = 0
 }
 
 nonisolated struct PillTree: @unchecked Sendable {
@@ -81,6 +86,10 @@ nonisolated struct PillTree: @unchecked Sendable {
         node.isLeaf && node.role != "AXStaticText" && node.frame.width >= frame.width * 0.9 && node.frame.height >= frame.height * 0.9
     }
     var texts: [PillNode] { textNodes.sorted { $0.frame.minX < $1.frame.minX } }
+    /// What `PillProbe.text` reads, as deep as it reads.
+    var text: String {
+        nodes.filter { $0.role == "AXStaticText" && !$0.value.isEmpty && $0.level < PillProbe.textLevels }.map(\.value).joined(separator: " ")
+    }
     /// The texts in tree order (what the quick read walks).
     var textNodes: [PillNode] { nodes.filter { $0.role == "AXStaticText" && $0.frame.width > 0 } }
     /// The same tree with the texts' values replaced, in tree order: what a
@@ -91,7 +100,7 @@ nonisolated struct PillTree: @unchecked Sendable {
         let out = nodes.map { node -> PillNode in
             guard node.role == "AXStaticText", node.frame.width > 0, i < values.count else { return node }
             defer { i += 1 }
-            return PillNode(element: node.element, role: node.role, key: node.key, value: values[i], frame: node.frame, isLeaf: node.isLeaf)
+            return PillNode(element: node.element, role: node.role, key: node.key, value: values[i], frame: node.frame, isLeaf: node.isLeaf, level: node.level)
         }
         return PillTree(pill: pill, frame: frame, nodes: out)
     }
@@ -99,9 +108,21 @@ nonisolated struct PillTree: @unchecked Sendable {
     var images: [PillNode] {
         nodes.filter { $0.isLeaf && $0.role != "AXStaticText" && $0.frame.width > 0 && !isBackdrop($0) }.sorted { $0.frame.minX < $1.frame.minX }
     }
+    /// A part read nowhere near the pill. For a moment in a pill's first
+    /// seconds macOS has one at the screen's corner (about 1 reading in 10,
+    /// measured 2026-12-24).
+    func isStray(_ node: PillNode) -> Bool {
+        node.frame.width > 0 && !node.frame.intersects(frame.insetBy(dx: -60, dy: -20))
+    }
+    var hasStrayPart: Bool { nodes.contains(where: isStray) }
     /// What the pill looks like: its frame joined with the hit area's.
     var visual: CGRect {
-        nodes.filter(isBackdrop).reduce(frame) { $0.union($1.frame) }
+        nodes.filter { isBackdrop($0) && !isStray($0) }.reduce(frame) { $0.union($1.frame) }
+    }
+    /// What `PillSettle` watches: the pill's visual, and where each text sits in it.
+    var shape: [Double] {
+        let v = visual
+        return ([v.minX, v.width, v.height] + textNodes.flatMap { [$0.frame.minX - v.minX, $0.frame.width] }).map(Double.init)
     }
     /// What forces a new still: the image children and the pill's width.
     struct Look {
@@ -127,6 +148,79 @@ nonisolated struct PillTree: @unchecked Sendable {
     }
     var look: Look {
         Look(width: frame.width, items: images.map { ($0.key, CGRect(x: $0.frame.minX - frame.minX, y: $0.frame.minY - frame.minY, width: $0.frame.width, height: $0.frame.height)) })
+    }
+}
+
+/// What the readings before and after a still say of one pill in it.
+/// Where a display's cover starts. Every x can be below 0: a display left of
+/// the primary.
+nonisolated enum CoverStart {
+    /// No conceal measured yet (macOS's menu bar couldn't be read when Dimble
+    /// opened): the count of hidden icons is a guess too, 3 for 14, and the
+    /// cover came up 492 pt wide on every display (2026-12-24). It takes half
+    /// the display then. Not more: on a display that isn't the active one
+    /// the menus' end isn't known.
+    static func left(byCount: CGFloat, strip: CGFloat?, held: CGFloat?, middle: CGFloat, floor: CGFloat) -> CGFloat {
+        guard strip != nil || held != nil else { return max(min(byCount, middle), floor) }
+        return max([byCount, strip, held].compactMap { $0 }.min() ?? floor, floor)
+    }
+
+    /// For a pill left of the cover: past it, within the picture and right of
+    /// the menus.
+    static func left(ofPill pill: CGFloat, picture: CGFloat, menus: CGFloat?) -> CGFloat {
+        max(pill - 12, picture, menus.map { $0 + 4 } ?? picture)
+    }
+}
+
+/// When a display's pills are looked for again. By the clock, not by the
+/// loop's rounds: with three displays a round took up to 5 s, and a new
+/// activity was found on one display in 1.5 s and on the others in 13 and
+/// 20 (2026-12-24).
+nonisolated enum PillLook {
+    /// After an activity starts or ends: its pill came 2.4 s after the log line.
+    static let eager: TimeInterval = 6
+    static let rest: TimeInterval = 4
+
+    static func due(now: Date, last: Date, eagerUntil: Date) -> Bool {
+        now < eagerUntil || now.timeIntervalSince(last) >= rest
+    }
+}
+
+nonisolated enum StillCheck {
+    private static func near(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= 1 && abs(a.minY - b.minY) <= 1 && abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
+    }
+
+    /// It stood still: the picture goes with this reading.
+    case still(PillTree)
+    /// Its place or its texts moved: the picture is no good.
+    case moved(String)
+    /// It stood at one place while its art changed.
+    case artChanged(String)
+
+    static func of(_ before: PillTree, _ after: PillTree) -> StillCheck {
+        if abs(after.frame.minX - before.frame.minX) > 1.5 || abs(after.frame.minY - before.frame.minY) > 1.5 {
+            return .moved("moved \(Int(before.frame.minX)) → \(Int(after.frame.minX))")
+        }
+        // A part read at the screen's corner is a bad reading, no move, when
+        // the parts it has in place stand where the other one has them. The
+        // picture was cut for `before`, so what it covers must match too.
+        if before.hasStrayPart != after.hasStrayPart, abs(after.frame.width - before.frame.width) <= 1 {
+            let (bad, good) = before.hasStrayPart ? (before, after) : (after, before)
+            guard near(before.visual, after.visual) else { return .moved("its hit area had no place yet") }
+            for part in bad.images + bad.textNodes where !bad.isStray(part) {
+                guard (good.images + good.textNodes).contains(where: { $0.role == part.role && $0.key == part.key && near($0.frame, part.frame) })
+                else { return .artChanged("a part changed") }
+            }
+            return .still(good)
+        }
+        // A text with no place can't be blanked where it stands.
+        if before.textNodes.contains(where: before.isStray) { return .moved("a text has no place yet") }
+        // The capsule can stand still while its logos and numbers move
+        // inside it: the texts would be blanked where they no longer are.
+        let slid = !PillSettle.alike(after.shape, before.shape)
+        if let why = after.look.change(from: before.look) { return slid ? .moved(why) : .artChanged(why) }
+        return slid ? .moved("its texts or logos slid") : .still(before)
     }
 }
 
@@ -186,18 +280,18 @@ nonisolated struct ClockState {
 }
 
 nonisolated enum PillProbe {
-    static let identifierPrefix = "live-activity-pill-"
+    static let identifierPrefix = PillID.activity
     /// macOS 27.3 moved Apple's camera and mic pill onto this same machinery
     /// — `av-module-pill-<uuid>`, same shape, same lane — and stopped taking
     /// it off the bar under an assertion. Mirrored like any other pill, or
     /// the held cover paints over the privacy indicator until a reveal.
-    static let systemPillPrefix = "av-module-pill-"
+    static let systemPillPrefix = PillID.module
     /// Every distinct pill on a display, left to right: macOS shows one pill
     /// per running activity, each with its own AX element (and a copy per bar).
     /// `held`: the elements live mode's mirrors hold, so a slot's stack keeps
     /// the newcomer (`PillStack`).
     static func pills(in bounds: CGRect, held: [AXUIElement] = []) -> [PillCopy] {
-        let here = copies().filter { bounds.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        let here = copies(in: bounds).filter { bounds.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
         // Every bar holds its own element for the same pill, and they don't all
         // keep up: one bar window's copy opened a card macOS never drew, and
         // stayed 38 pt behind after a move, a second mirror for 9 s. The list
@@ -227,9 +321,19 @@ nonisolated enum PillProbe {
         return axCopyAttribute(element, name as CFString, &value) == .success ? value : nil
     }
 
+    /// Several attributes in one request (`axCopyAttributes`).
+    static func attributes(_ element: AXUIElement, _ names: [String]) -> [AnyObject?] {
+        AXUIElementSetMessagingTimeout(element, axTimeout)
+        return axCopyAttributes(element, names)
+    }
+
     static func frame(of element: AXUIElement) -> CGRect? {
-        guard let position = attribute(element, kAXPositionAttribute), let size = attribute(element, kAXSizeAttribute)
-        else { return nil }
+        let read = attributes(element, [kAXPositionAttribute, kAXSizeAttribute])
+        return frame(position: read[0], size: read[1])
+    }
+
+    private static func frame(position: AnyObject?, size: AnyObject?) -> CGRect? {
+        guard let position, let size else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
         AXValueGetValue(position as! AXValue, .cgPoint, &origin)
         AXValueGetValue(size as! AXValue, .cgSize, &extent)
@@ -237,13 +341,19 @@ nonisolated enum PillProbe {
     }
 
     /// The compact text the pill shows: its static texts, two levels down.
-    static func text(of element: AXUIElement, depth: Int = 4) -> String {
+    static let textLevels = 4
+    static func text(of element: AXUIElement) -> String {
+        text(in: (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [], depth: textLevels)
+    }
+
+    private static func text(in children: [AXUIElement], depth: Int) -> String {
         var parts: [String] = []
-        for child in (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
-            if (attribute(child, kAXRoleAttribute) as? String) == "AXStaticText" {
-                if let value = attribute(child, kAXValueAttribute) as? String { parts.append(value) }
+        for child in children {
+            let read = attributes(child, [kAXRoleAttribute, kAXValueAttribute] + (depth > 1 ? [kAXChildrenAttribute] : []))
+            if read[0] as? String == "AXStaticText" {
+                if let value = read[1] as? String, !value.isEmpty { parts.append(value) }
             } else if depth > 1 {
-                let inner = text(of: child, depth: depth - 1)
+                let inner = text(in: (read[2] as? [AXUIElement]) ?? [], depth: depth - 1)
                 if !inner.isEmpty { parts.append(inner) }
             }
         }
@@ -269,12 +379,6 @@ nonisolated enum PillProbe {
         return values == nodes.map(\.value) ? .same : .values(values)
     }
 
-    /// Frame and text of a copy already found; nil when it is gone.
-    static func read(_ element: AXUIElement) -> (frame: CGRect, text: String)? {
-        guard let frame = frame(of: element), frame.width > 0 else { return nil }
-        return (frame, text(of: element))
-    }
-
     /// Frames of every element with this identifier in the agent's tree
     /// (CG global): the clock, once per bar copy.
     static func frames(ofIdentifier wanted: String) -> [CGRect] {
@@ -284,11 +388,12 @@ nonisolated enum PillProbe {
         AXUIElementSetMessagingTimeout(app, 0.6)
         var found: [CGRect] = []
         func walk(_ element: AXUIElement, _ depth: Int) {
-            if let id = attribute(element, kAXIdentifierAttribute) as? String, id == wanted {
+            let id = attribute(element, kAXIdentifierAttribute) as? String
+            if id == wanted {
                 if let frame = frame(of: element), frame.width > 0 { found.append(frame) }
                 return
             }
-            guard depth > 0 else { return }
+            guard depth > 0, !PillID.isPill(id) else { return }
             for child in (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { walk(child, depth - 1) }
         }
         walk(app, 8)
@@ -383,7 +488,8 @@ nonisolated enum PillProbe {
     /// Presses the pill that sits in `bounds`, looked up fresh (the element
     /// in hand may be a copy the agent has since replaced); the one in hand
     /// is the fallback. Returns what happened, for the log, and the fresh copy.
-    static func press(in bounds: CGRect, named: String?, kept: AXUIElement?) -> (result: String, fresh: PillCopy?) {
+    /// `opens`: the press is there to open the card (`twins`).
+    static func press(in bounds: CGRect, named: String?, kept: AXUIElement?, opens: Bool) -> (result: String, fresh: PillCopy?) {
         let all = pills(in: bounds)
         // `named` is a mirror's key, so two activities of one app each press
         // their own pill; a bare description (an open card's owner is one)
@@ -397,7 +503,14 @@ nonisolated enum PillProbe {
         if let fresh {
             AXUIElementSetMessagingTimeout(fresh.element, axTimeout)
             let error = AXUIElementPerformAction(fresh.element, kAXPressAction as CFString)
-            if error == .success { return ("success (fresh pill)", fresh) }
+            if error == .success {
+                let more = opens ? twins(of: fresh, among: all, in: bounds) : []
+                for twin in more {
+                    AXUIElementSetMessagingTimeout(twin.element, axTimeout)
+                    AXUIElementPerformAction(twin.element, kAXPressAction as CFString)
+                }
+                return ("success (fresh pill\(more.isEmpty ? "" : ", \(more.count + 1) copies"))", fresh)
+            }
             notes.append("fresh pill error \(error.rawValue)")
         } else {
             notes.append("no pill found")
@@ -410,45 +523,58 @@ nonisolated enum PillProbe {
         return (notes.joined(separator: ", "), fresh)
     }
 
+    /// The same pill in the display's other bar windows, pressed with it. The
+    /// menu bar's copy opens the card, but only the active display has one.
+    /// The main display has two bar windows, and one of them takes a press
+    /// and opens nothing: with another display active its pills opened no
+    /// card at all (2026-12-24). Nothing tells which one it is, and pressing
+    /// both opens one card, 8 times in 8.
+    private static func twins(of pill: PillCopy, among pills: [PillCopy], in bounds: CGRect) -> [PillCopy] {
+        guard !pill.menuBar else { return [] }
+        let named = pills.filter { $0.name == pill.name }
+        guard let rank = named.firstIndex(where: { CFEqual($0.element, pill.element) }) else { return [] }
+        let others = copies(in: bounds).filter {
+            $0.name == pill.name && bounds.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
+        }
+        return Dictionary(grouping: others, by: \.bar).values.compactMap { bar in
+            // Another count of that name: which one it is would be a guess.
+            guard bar.count == named.count, !bar.contains(where: { CFEqual($0.element, pill.element) }) else { return nil }
+            return bar.sorted { $0.frame.minX < $1.frame.minX }[rank]
+        }
+    }
+
     static func readTree(_ pill: AXUIElement) -> PillTree? {
         guard let frame = frame(of: pill), frame.width > 0 else { return nil }
         var nodes: [PillNode] = []
         // A stalled agent answers each read after the timeout: the whole tree
         // gets 1.5 s, then it is read as unreadable (the loop must not hang).
         let deadline = Date().addingTimeInterval(1.5)
-        func walk(_ element: AXUIElement, _ depth: Int) {
-            for child in (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
-                guard Date() < deadline else { return }
-                let role = (attribute(child, kAXRoleAttribute) as? String) ?? ""
-                let id = (attribute(child, kAXIdentifierAttribute) as? String) ?? ""
-                let description = (attribute(child, kAXDescriptionAttribute) as? String) ?? ""
-                let value = role == "AXStaticText" ? ((attribute(child, kAXValueAttribute) as? String) ?? "") : ""
-                let kids = depth < 6 ? ((attribute(child, kAXChildrenAttribute) as? [AXUIElement]) ?? []) : []
-                nodes.append(PillNode(element: child, role: role, key: id.isEmpty ? description : id, value: value,
-                                      frame: self.frame(of: child) ?? .zero, isLeaf: kids.isEmpty))
-                if !kids.isEmpty { walkKids(kids, depth + 1) }
-            }
-        }
-        func walkKids(_ kids: [AXUIElement], _ depth: Int) {
+        // A node per element, each read in one request.
+        func walk(_ kids: [AXUIElement], _ depth: Int) {
             for child in kids {
                 guard Date() < deadline else { return }
-                let role = (attribute(child, kAXRoleAttribute) as? String) ?? ""
-                let id = (attribute(child, kAXIdentifierAttribute) as? String) ?? ""
-                let description = (attribute(child, kAXDescriptionAttribute) as? String) ?? ""
-                let value = role == "AXStaticText" ? ((attribute(child, kAXValueAttribute) as? String) ?? "") : ""
-                let sub = depth < 6 ? ((attribute(child, kAXChildrenAttribute) as? [AXUIElement]) ?? []) : []
-                nodes.append(PillNode(element: child, role: role, key: id.isEmpty ? description : id, value: value,
-                                      frame: self.frame(of: child) ?? .zero, isLeaf: sub.isEmpty))
-                if !sub.isEmpty { walkKids(sub, depth + 1) }
+                let read = attributes(child, [kAXRoleAttribute, kAXIdentifierAttribute, kAXDescriptionAttribute, kAXValueAttribute,
+                                              kAXPositionAttribute, kAXSizeAttribute] + (depth < 6 ? [kAXChildrenAttribute] : []))
+                let role = (read[0] as? String) ?? ""
+                let id = (read[1] as? String) ?? ""
+                let kids = depth < 6 ? (read[6] as? [AXUIElement]) ?? [] : []
+                nodes.append(PillNode(element: child, role: role, key: id.isEmpty ? (read[2] as? String) ?? "" : id,
+                                      value: role == "AXStaticText" ? (read[3] as? String) ?? "" : "",
+                                      frame: Self.frame(position: read[4], size: read[5]) ?? .zero, isLeaf: kids.isEmpty, level: depth))
+                walk(kids, depth + 1)
             }
         }
-        walk(pill, 0)
+        walk((attribute(pill, kAXChildrenAttribute) as? [AXUIElement]) ?? [], 0)
         if Date() >= deadline { return nil }
         return PillTree(pill: pill, frame: frame, nodes: nodes)
     }
 
     /// Every pill in the agent's tree.
-    static func copies() -> [PillCopy] {
+    /// `bounds`: only that display's bar windows (each one's frame says which
+    /// it is on), so its pills don't wait on every bar's items. The menu bar
+    /// is always read: its copy is the live one. Places and names only: what
+    /// a pill shows is slow to read (`PillID`).
+    static func copies(in bounds: CGRect? = nil) -> [PillCopy] {
         var found: [PillCopy] = []
         var index = 0
         for app in agentApps() {
@@ -456,14 +582,27 @@ nonisolated enum PillProbe {
             // The pills are the bars' own children (app > bar > item): the
             // items' own children are never read. The menu bar first: it's the
             // one the system keeps current, the bar windows are a copy each.
-            let bars = (attribute(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []
-            let isMenuBar = { (attribute($0, kAXRoleAttribute) as? String) == kAXMenuBarRole }
-            for bar in bars.filter(isMenuBar) + bars.filter({ !isMenuBar($0) }) {
+            let bars = ((attribute(app, kAXChildrenAttribute) as? [AXUIElement]) ?? []).map { bar in
+                let read = attributes(bar, [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute])
+                return (element: bar, isMenuBar: read[0] as? String == kAXMenuBarRole, frame: frame(position: read[1], size: read[2]))
+            }.filter { bar in
+                guard let bounds, !bar.isMenuBar, let frame = bar.frame, frame.width > 0 else { return true }
+                return frame.intersects(bounds)
+            }
+            for bar in bars.filter(\.isMenuBar) + bars.filter({ !$0.isMenuBar }) {
                 index += 1
-                collect(bar, bar: index, depth: 1, into: &found)
+                collect(bar.element, bar: index, menuBar: bar.isMenuBar, depth: 1, into: &found)
             }
         }
         return found
+    }
+
+    /// The pill whose column holds this point (CG global), from the bars of
+    /// that point's display.
+    static func pill(at point: CGPoint) -> PillCopy? {
+        var display = CGDirectDisplayID(), count: UInt32 = 0
+        guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count > 0 else { return nil }
+        return copies(in: CGDisplayBounds(display)).first { BarHit.pillHolds(point, pills: [$0.frame]) }
     }
 
     /// The item drawn at this place on the main display's bar: a bar's own
@@ -485,19 +624,21 @@ nonisolated enum PillProbe {
         return nil
     }
 
-    private static func collect(_ element: AXUIElement, bar: Int, depth: Int, into found: inout [PillCopy]) {
-        if let id = attribute(element, kAXIdentifierAttribute) as? String,
-           id.hasPrefix(identifierPrefix) || id.hasPrefix(systemPillPrefix) {
-            if let read = read(element) {
-                let name = (attribute(element, kAXDescriptionAttribute) as? String) ?? id
-                found.append(PillCopy(element: element, frame: read.frame, text: read.text, name: name,
-                                      bar: bar, system: id.hasPrefix(systemPillPrefix), identifier: id))
+    private static func collect(_ element: AXUIElement, bar: Int, menuBar: Bool, depth: Int, into found: inout [PillCopy]) {
+        // One request per element. An item's children are never asked for:
+        // they are its app's, and a hung app would answer in 0.6 s.
+        let read = attributes(element, [kAXIdentifierAttribute, kAXDescriptionAttribute, kAXPositionAttribute, kAXSizeAttribute]
+            + (depth > 0 ? [kAXChildrenAttribute] : []))
+        if let id = read[0] as? String, id.hasPrefix(identifierPrefix) || id.hasPrefix(systemPillPrefix) {
+            if let frame = frame(position: read[2], size: read[3]), frame.width > 0 {
+                found.append(PillCopy(element: element, frame: frame, name: (read[1] as? String) ?? id,
+                                      bar: bar, menuBar: menuBar, system: id.hasPrefix(systemPillPrefix), identifier: id))
             }
             return
         }
         guard depth > 0 else { return }
-        for child in (attribute(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
-            collect(child, bar: bar, depth: depth - 1, into: &found)
+        for child in (read[4] as? [AXUIElement]) ?? [] {
+            collect(child, bar: bar, menuBar: menuBar, depth: depth - 1, into: &found)
         }
     }
 }
@@ -597,6 +738,9 @@ final class LiveMirror {
         /// has no still: the first still waits until it has stood there 0.2 s,
         /// a pill still sliding in was caught half-way by the first capture.
         var placeCandidate: (frame: CGRect, since: Date, first: Date)?
+        /// Shown as it was while its art kept changing, a clean picture owed:
+        /// how many it has taken since. 0 for a pill with none owed.
+        var rough = 0
         /// A read is drawn once the pill stands still (`PillSettle`).
         var settle = PillSettle()
         var misses = 0
@@ -742,13 +886,18 @@ final class LiveMirror {
         var covers: [ConcealGhostOverlay.GhostSet] { [cover, patch?.set].compactMap { $0 } }
         var coverMinX: CGFloat = 0
         var coverMaxX: CGFloat = 0
-        /// The right edge of the frontmost app's menus on this display (0:
-        /// none shown): no cover starts left of it.
-        var menusRight: CGFloat = 0
+        /// The right edge of the frontmost app's menus on this display (nil:
+        /// none shown): no cover starts left of it. Below 0 on a display
+        /// left of the primary.
+        var menusRight: CGFloat?
         /// One mirror per running activity, in the order macOS shows the pills
         /// (left to right).
         var mirrors: [PillMirror] = []
         var needsDiscovery = false
+        /// When a graphic refresh was last asked for.
+        var refreshTriedAt = Date.distantPast
+        /// When its pills were last looked for.
+        var lookedAt = Date.distantPast
         /// The last pills kept off bar order by `PillMatch`, logged once.
         var offRankNote = ""
         var droppedNote = ""
@@ -938,6 +1087,7 @@ final class LiveMirror {
     /// pointer reaches their top (`watchStoodAside`).
     private var stoodAside: Set<CGDirectDisplayID> = []
     private var asideWatch: Task<Void, Never>?
+    private var outWatch: Task<Void, Never>?
     /// The left-out display whose top the pointer reached this run.
     private var asideHit: CGDirectDisplayID?
     /// The pointer this close to the top of a display brings a full-screen
@@ -1028,8 +1178,14 @@ final class LiveMirror {
     static let textSnapshotInterval: TimeInterval = 30
     /// How long a changed look must hold still before a new still is taken.
     static let lookSettle: TimeInterval = 0.45
+    /// The same with a part read at the screen's corner: mostly a bad reading
+    /// that is gone by the next, and each one took a picture (2026-12-24).
+    static let straySettle: TimeInterval = 3
     /// A pill with no still waits until it stands still this long.
     static let firstSettle: TimeInterval = 0.2
+    /// One shown as it was while its art kept changing: 2 s, then twice as
+    /// long each time, or art that never settles keeps the capture dot lit.
+    static func roughSettle(_ taken: Int) -> TimeInterval { min(60, pow(2, Double(taken))) }
     /// A pill with a graphic area (a ring, a bar, a logo) gets a new still at
     /// least this often even when nothing the AX tree shows has changed: a
     /// progress bar can move without a text. One capture (~0.28 s of the dot,
@@ -1175,7 +1331,7 @@ final class LiveMirror {
             if count > activityCount { retryNotBefore = .distantPast; noPillHold = false; emptyStrikes = 0; noPillStrikesAwake = 0; abortStrikes = 0 }
             activityCount = count
             allOffClock.reset()
-            lookEagerlyUntil = Date().addingTimeInterval(3)
+            lookEagerlyUntil = Date().addingTimeInterval(PillLook.eager)
         }
         // (Nothing runs and no loop: nothing to start, or to stop again.)
         if loop == nil, running { startLoop() }
@@ -1268,6 +1424,7 @@ final class LiveMirror {
         defer { comingOut.subtract(ids); withholdSystemPill() }
         if hiddenOut == nil { hiddenOut = HiddenOut(reason: reason, outSince: nil, displays: []) }
         hiddenOut?.displays.formUnion(ids)
+        watchHiddenOut()
         let started = Date()
         var fresh = true
         for side in targets {
@@ -1287,6 +1444,30 @@ final class LiveMirror {
             _ = buildCover(side, left: side.coverMinX, right: min(end, side.coverMaxX) - 1, why: "hidden out")
         }
         PelmetLog.log("livemirror: reveal(\(reason)) — Hidden out under live mode on display(s) \(targets.map(\.id).sorted()) in \(Int(-started.timeIntervalSinceNow * 1000))ms, the assertion stays down")
+    }
+
+    /// Hidden out under live mode goes back once the pointer has been off the
+    /// bar for the re-hide delay, with no button down (a ⌘-drag may pass
+    /// below the bar). Not in the loop: its round of pill reads takes 5 s
+    /// with two activities on three displays, and Hidden stayed out for 10
+    /// (2026-12-24).
+    private func watchHiddenOut() {
+        guard outWatch == nil else { return }
+        outWatch = Task { @MainActor [weak self] in
+            defer { self?.outWatch = nil }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, self.isActive, let out = self.hiddenOut, let appState = self.appState else { return }
+                guard !self.entering, !self.exiting, !self.handingOver else { continue }
+                if Self.pointerInBar() || NSEvent.pressedMouseButtons != 0 {
+                    self.hiddenOut?.outSince = nil
+                } else if let since = out.outSince {
+                    if Date().timeIntervalSince(since) >= max(0.2, appState.settings.rehideDelay) { await self.hideHidden("the pointer left the bar") }
+                } else {
+                    self.hiddenOut?.outSince = Date()
+                }
+            }
+        }
     }
 
     /// The covers reach the « again: Hidden is hidden.
@@ -1531,7 +1712,7 @@ final class LiveMirror {
     /// ("Sports #2"), which tells two activities of one app apart, or the
     /// bare AX description an open card reports as its owner, which cannot.
     @discardableResult
-    private func pressPill(_ why: String, side: Side? = nil, name: String? = nil) async -> String {
+    private func pressPill(_ why: String, side: Side? = nil, name: String? = nil, opens: Bool = false) async -> String {
         guard let side = side ?? sides.first(where: { !$0.mirrors.isEmpty }) ?? sides.first else { return "no display" }
         let bounds = side.bounds
         let mirror = side.mirrors.first { name == nil || $0.key == name }
@@ -1540,8 +1721,13 @@ final class LiveMirror {
         let kept = ElementBox(list: mirror.map { [$0.copy.element] } ?? [])
         let wanted = name ?? mirror?.key
         let started = Date()
-        let (result, fresh) = await Task.detached(priority: .userInitiated) { PillProbe.press(in: bounds, named: wanted, kept: kept.list.first) }.value
-        if let fresh, let mirror { mirror.copy = fresh }
+        let (result, fresh) = await Task.detached(priority: .userInitiated) { PillProbe.press(in: bounds, named: wanted, kept: kept.list.first, opens: opens) }.value
+        if let fresh, let mirror {
+            // Looked up without its text: the last one read stands.
+            var copy = fresh
+            copy.text = mirror.copy.text
+            mirror.copy = copy
+        }
         let text = "\(result) in \(Int(-started.timeIntervalSinceNow * 1000))ms"
         PelmetLog.log("livemirror: card — AX press on the pill \"\(wanted ?? "?")\" (\(why)) → \(text)")
         return text
@@ -1674,7 +1860,7 @@ final class LiveMirror {
     /// ready), otherwise the usual quarter second.
     private func nextPoll() -> Duration {
         guard isActive, !entering, !exiting, !handingOver else { return Self.pollInterval }
-        let waiting = sides.contains { $0.mirrors.contains { !$0.dropped && !$0.provisional && ($0.placeCandidate != nil || $0.lookCandidate != nil) } }
+        let waiting = sides.contains { $0.mirrors.contains { !$0.dropped && !$0.provisional && ($0.placeCandidate != nil && $0.rough == 0 || $0.lookCandidate != nil) } }
         return waiting ? .milliseconds(60) : Self.pollInterval
     }
 
@@ -2592,7 +2778,9 @@ final class LiveMirror {
         var found: [String: (said: String, frame: CGRect)] = [:]
         for window in children(app) {
             for group in children(window) {
-                for item in children(group) {
+                let read = axCopyAttributes(group, [kAXIdentifierAttribute, kAXChildrenAttribute])
+                guard !PillID.isPill(read[0] as? String) else { continue }
+                for item in read[1] as? [AXUIElement] ?? [] {
                     guard let id = value(item, kAXIdentifierAttribute) as? String, ids.contains(id), found[id] == nil,
                           let p = value(item, kAXPositionAttribute), let s = value(item, kAXSizeAttribute)
                     else { continue }
@@ -2762,21 +2950,20 @@ final class LiveMirror {
     }
 
     /// Where a cover may start: far enough left for the hidden icons the
-    /// last conceal measured (the estimate by count when none was) and the
-    /// pill beside them, right of the notch and right of the frontmost
-    /// app's menus (a menu under a picture is neither live nor clickable).
+    /// last conceal measured (`CoverStart`) and the pill beside them, right
+    /// of the notch and right of the frontmost app's menus (a menu under a
+    /// picture is neither live nor clickable).
     private func coverLeft(for side: Side, right: CGFloat) -> CGFloat {
-        let concealed = appState?.snapshot?.concealed.count ?? 0
-        var left = right - CGFloat(concealed) * 44 - 360
         let shift = side.screen.frame.maxX - primaryMaxX
-        if let t = appState?.transitions, let strip = t.lastConcealedStripRect {
-            left = min(left, min(strip.minX, t.widestStripMinX ?? strip.minX) + shift - 360)
-        }
-        // Under the anchor the hidden icons are out, and the pill and the
-        // extras coming back push them left: the cover reaches past them.
-        if let held = appState?.transitions.heldRunLeft { left = min(left, held + shift - 360) }
-        let floor = side.menusRight > 0 ? side.menusRight + 4 : side.screen.frame.minX + side.screen.frame.width * 0.3
-        left = max(left, floor)
+        let t = appState?.transitions
+        var left = CoverStart.left(
+            byCount: right - CGFloat(appState?.snapshot?.concealed.count ?? 0) * 44 - 360,
+            strip: t?.lastConcealedStripRect.map { min($0.minX, t?.widestStripMinX ?? $0.minX) + shift - 360 },
+            // Under the anchor the hidden icons are out, and the pill and the
+            // extras coming back push them left: the cover reaches past them.
+            held: t?.heldRunLeft.map { $0 + shift - 360 },
+            middle: side.screen.frame.midX,
+            floor: side.menusRight.map { $0 + 4 } ?? side.screen.frame.minX + side.screen.frame.width * 0.3)
         if let notch = side.screen.auxiliaryTopRightArea?.minX { left = max(left, notch + 2) }
         return left
     }
@@ -2794,9 +2981,9 @@ final class LiveMirror {
 
     /// The frontmost app's menus on `side`, read now.
     private func measureMenus(_ side: Side) async {
-        guard let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier else { side.menusRight = 0; return }
+        guard let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier else { side.menusRight = nil; return }
         let bounds = side.bounds
-        side.menusRight = await Task.detached(priority: .userInitiated) { PillProbe.menusRight(pid: pid, in: bounds) }.value ?? 0
+        side.menusRight = await Task.detached(priority: .userInitiated) { PillProbe.menusRight(pid: pid, in: bounds) }.value
     }
 
     /// Another app came to the front: its menus may reach under a cover.
@@ -2806,10 +2993,10 @@ final class LiveMirror {
         guard isActive, !entering, !exiting, !handingOver else { return }
         for side in sides {
             await measureMenus(side)
-            guard isActive, !entering, !exiting, !handingOver, side.menusRight > 0, side.menusRight + 4 > side.coverMinX,
-                  side.menusRight + 44 < side.coverMaxX else { continue }
-            PelmetLog.log("livemirror: display \(side.id) menus reach \(Int(side.menusRight)), under the cover from \(Int(side.coverMinX)) — it starts right of them")
-            buildCover(side, left: side.menusRight + 4, right: side.coverMaxX, why: "the frontmost app's menus")
+            guard isActive, !entering, !exiting, !handingOver, let menus = side.menusRight, menus + 4 > side.coverMinX,
+                  menus + 44 < side.coverMaxX else { continue }
+            PelmetLog.log("livemirror: display \(side.id) menus reach \(Int(menus)), under the cover from \(Int(side.coverMinX)) — it starts right of them")
+            buildCover(side, left: menus + 4, right: side.coverMaxX, why: "the frontmost app's menus")
         }
     }
 
@@ -2965,6 +3152,15 @@ final class LiveMirror {
                 try? await Task.sleep(for: .milliseconds(50))
                 guard let self, self.isActive, !self.stoodAside.isEmpty else { return }
                 guard !self.exiting, !self.handingOver else { continue }
+                // Its bar drawn again, and still there 0.3 s on: the loop
+                // sees that too, but only between two rounds of pill reads,
+                // 7 s later with three displays (2026-12-24).
+                let back = self.stoodAside.subtracting(self.barlessDisplays)
+                if !back.isEmpty, !self.entering, Date().timeIntervalSince(self.barsBackSince ?? .distantPast) > 0.3 {
+                    self.asideWatch = nil
+                    await self.exit("display \(Self.list(back))'s bar is drawn again, with no cover there")
+                    return
+                }
                 if let id = Self.pointerAtTop(NSEvent.mouseLocation, of: Self.frames(self.stoodAside), within: Self.barRevealEdge) {
                     if self.asideHit == nil {
                         self.retryNotBefore = Date().addingTimeInterval(Self.barBackQuietSettle)
@@ -3132,7 +3328,7 @@ final class LiveMirror {
         for side in sides {
             await measureMenus(side)
             if side.showsAll { await measureRunEdge(side) }
-            PelmetLog.log("livemirror: display \(side.id) menus end at \(side.menusRight > 0 ? "\(Int(side.menusRight))" : "- (none shown)"), cover may start at \(Int(coverLeft(for: side, right: coverEnd(chevron, on: side) - 1)))")
+            PelmetLog.log("livemirror: display \(side.id) menus end at \(side.menusRight.map { "\(Int($0))" } ?? "- (none shown)"), cover may start at \(Int(coverLeft(for: side, right: coverEnd(chevron, on: side) - 1)))")
         }
         if let issue = prepIssue() { await abort("\(issue) (before the picture)"); return }
         await goLive(chevron: chevron, started: started, retake: false)
@@ -3351,8 +3547,8 @@ final class LiveMirror {
             if let now = appState.hiddenLineFrame, abs(now.minX - seen.minX) > 0.5 {
                 seen = now; movedAt = Date()
             }
-            for side in sides where !real(side) || waiting(side) {
-                await discoverPills(side)
+            await onEverySide(sides.filter { !real($0) || waiting($0) }) { side in
+                await self.discoverPills(side)
                 if real(side) { firstPill = firstPill ?? ms() }
             }
             let still = Date().timeIntervalSince(movedAt) > 0.3
@@ -3390,7 +3586,7 @@ final class LiveMirror {
                 if side.showsAll { noteRun(side) }
             }
         }
-        for side in sides { await refreshSide(side, why: "enter") }
+        await onEverySide(sides) { await self.refreshSide($0, why: "enter") }
         PelmetLog.log("livemirror: live at \(ms())ms (assertion down \(dropped)ms)\(stoodAside.isEmpty ? "" : ", display \(Self.list(stoodAside)) left out")")
         // With the icon off the line is read off the bar, and only a walk
         // with the Hidden icons back on it shows for sure which icon it is:
@@ -3424,7 +3620,7 @@ final class LiveMirror {
                   now.timeIntervalSince(still.at) < (still.look.items.isEmpty ? 900 : Self.graphicRefresh) else { continue }
             // Its last texts: what tells its pill from another of the same name.
             let words = r.bits.map { $0.value }.joined(separator: " ")
-            let mirror = PillMirror(key: r.key, copy: PillCopy(element: AXUIElementCreateSystemWide(), frame: r.visual, text: words, name: r.name, bar: 0, system: r.system))
+            let mirror = PillMirror(key: r.key, copy: PillCopy(element: AXUIElementCreateSystemWide(), frame: r.visual, text: words, name: r.name, bar: 0, menuBar: false, system: r.system))
             mirror.provisional = true
             mirror.visual = r.visual
             mirror.base.contents = still.image
@@ -3925,6 +4121,9 @@ final class LiveMirror {
         if on {
             guard !mirror.shown else { return }
             mirror.shown = true
+            if let side = sides.first(where: { $0.mirrors.contains { $0 === mirror } }) {
+                PelmetLog.log("livemirror: display \(side.id) shows \"\(mirror.key)\"")
+            }
             let leaving = layer.animation(forKey: "pelmetOutFade") != nil
             let fromOpacity = leaving ? CGFloat(layer.presentation()?.opacity ?? 0) : 0
             let fromX = leaving ? translation(layer.presentation()) : nil
@@ -3990,7 +4189,11 @@ final class LiveMirror {
         let read = side.mirrors.filter { !$0.provisional }
         guard !read.isEmpty else { return }
         let box = ElementBox(list: read.map(\.copy.element))
-        let before = read.map(\.tree)
+        // A pill whose picture is owed is read in full: the quick read keeps
+        // its art as it was, and the picture was dropped for that again and
+        // again. So is one whose last reading was a bad one. One that isn't
+        // drawn (turned off, no room) is owed none.
+        let before = read.map { !$0.dropped && ($0.look == nil || $0.tree?.hasStrayPart == true) ? nil : $0.tree }
         let trees = await Task.detached(priority: .userInitiated) { () -> [PillTree?] in
             zip(box.list, before).map { element, was in
                 // The quick read (frame and texts) serves unless a full one is
@@ -4037,7 +4240,7 @@ final class LiveMirror {
             // jumping 68 → 178 pt and back. Such a read is not drawn; the
             // pill is read every tick until two reads agree.
             let wasMoving = mirror.settle.moving
-            guard mirror.settle.read(Self.shape(of: tree), now: readAt) else {
+            guard mirror.settle.read(tree.shape, now: readAt) else {
                 if !wasMoving { PelmetLog.log("livemirror: display \(side.id) \"\(mirror.key)\" is moving — drawn once it stands still") }
                 continue
             }
@@ -4059,7 +4262,7 @@ final class LiveMirror {
         }
         // Wider than the cover starts: the pill lies left of it.
         if let leftmost = live.map(\.tree.frame.minX).min(), leftmost < side.coverMinX + 4, let picture = side.picture {
-            let left = max(leftmost - 12, picture.windowFrame.minX + ConcealGhostOverlay.capturePadding, side.menusRight > 0 ? side.menusRight + 4 : 0)
+            let left = CoverStart.left(ofPill: leftmost, picture: picture.windowFrame.minX + ConcealGhostOverlay.capturePadding, menus: side.menusRight)
             PelmetLog.log("livemirror: re-measure — pill left \(Int(leftmost)) is outside the cover \(Int(side.coverMinX))")
             buildCover(side, left: left, right: side.coverMaxX, why: "pill left of the cover")
         }
@@ -4090,7 +4293,7 @@ final class LiveMirror {
             if let old = mirror.look, mirror.base.contents != nil {
                 if let change = look.change(from: old) {
                     if let candidate = mirror.lookCandidate, candidate.look.change(from: look) == nil {
-                        if Date().timeIntervalSince(candidate.since) >= Self.lookSettle { reasons.append(live.count > 1 ? "\(mirror.key) \(change)" : change) }
+                        if Date().timeIntervalSince(candidate.since) >= (tree.hasStrayPart ? Self.straySettle : Self.lookSettle) { reasons.append(live.count > 1 ? "\(mirror.key) \(change)" : change) }
                         else { settling = true }
                     } else {
                         mirror.lookCandidate = (look, Date())
@@ -4104,20 +4307,22 @@ final class LiveMirror {
                 // ~0.35 s after the assertion goes), so it must stand at one
                 // place twice, 0.2 s apart; two seconds of moving is enough
                 // waiting (a pill that animates for good).
-                let place = tree.frame, now = Date()
+                // One shown as it was waits longer, and holds up no other
+                // pill's picture meanwhile.
+                let place = tree.frame, now = Date(), owed = mirror.rough > 0
                 let tag = live.count > 1 ? "\(mirror.key) " : ""
                 if let c = mirror.placeCandidate {
                     if abs(c.frame.minX - place.minX) < 1.5, abs(c.frame.minY - place.minY) < 1.5 {
-                        if now.timeIntervalSince(c.since) >= Self.firstSettle { reasons.append("\(tag)first (\(why))") } else { settling = true }
-                    } else if now.timeIntervalSince(c.first) > 2 {
+                        if now.timeIntervalSince(c.since) >= (mirror.rough > 0 ? Self.roughSettle(mirror.rough) : Self.firstSettle) { reasons.append("\(tag)first (\(why))") } else { settling = settling || !owed }
+                    } else if mirror.rough == 0, now.timeIntervalSince(c.first) > 2 {
                         reasons.append("\(tag)first (\(why), still moving)")
                     } else {
                         mirror.placeCandidate = (place, now, c.first)
-                        settling = true
+                        settling = settling || !owed
                     }
                 } else {
                     mirror.placeCandidate = (place, now, now)
-                    settling = true
+                    settling = settling || !owed
                 }
             }
         }
@@ -4145,8 +4350,12 @@ final class LiveMirror {
         let quiet = !pictureOnly && !side.quietRefreshed
             && Date().timeIntervalSince(side.textMovedAt) >= Self.pictureOnlyRefresh
         let refreshAfter = pictureOnly || quiet ? Self.pictureOnlyRefresh : Self.graphicRefresh
-        if reasons.isEmpty, !settling, !side.snapping, Date().timeIntervalSince(side.lastSnapshotAt) >= refreshAfter,
+        // One tried and dropped counts: art that never stands still would be
+        // filmed on every pass.
+        if reasons.isEmpty, !settling, !side.snapping,
+           Date().timeIntervalSince(max(side.lastSnapshotAt, side.refreshTriedAt)) >= refreshAfter,
            live.contains(where: { !$0.tree.images.isEmpty && !$0.mirror.dropped && !$0.mirror.withheld }) {
+            side.refreshTriedAt = Date()
             if quiet { side.quietRefreshed = true }
             reasons.append(pictureOnly
                 ? "graphic refresh (\(Int(Self.pictureOnlyRefresh)) s, a picture with no text to change)"
@@ -4272,7 +4481,7 @@ final class LiveMirror {
     /// two pills do not double the capture indicator), cropped per pill with
     /// that pill's texts blanked out.
     private func snapshot(_ side: Side, _ entries: [(mirror: PillMirror, tree: PillTree)], reason: String) async -> Bool {
-        let shown = entries.filter { !$0.mirror.dropped }
+        var shown = entries.filter { !$0.mirror.dropped }
         guard let first = shown.first else { return false }
         // The capture rect sits on whole points: a fractional edge (a pill at
         // y 7.5) makes ScreenCaptureKit widen the source to its pixel grid and
@@ -4304,21 +4513,40 @@ final class LiveMirror {
         // (sliding in, the capture indicator) was caught half-way.
         let afterBox = ElementBox(list: shown.map(\.mirror.copy.element))
         let after = await Task.detached(priority: .userInitiated) { afterBox.list.map { PillProbe.readTree($0) } }.value
-        for ((mirror, tree), now) in zip(shown, after) {
+        // A pill that didn't stand still loses its own part of the picture,
+        // not the others theirs: one starting up threw away every picture on
+        // its display for 15 s (2026-12-24).
+        var restless = Set<Int>()
+        // Pills shown as they are for now, their picture still owed.
+        var rough = Set<Int>()
+        for (i, now) in after.enumerated() {
             guard let now else { continue }
-            let moved = abs(now.frame.minX - tree.frame.minX) > 1.5 || abs(now.frame.minY - tree.frame.minY) > 1.5
-            // The capsule can stand still while its logos and numbers move
-            // inside it: the texts would be blanked where they no longer are.
-            let slid = !PillSettle.alike(Self.shape(of: now), Self.shape(of: tree))
-            if let why = now.look.change(from: tree.look)
-                ?? (moved ? "moved \(Int(tree.frame.minX)) → \(Int(now.frame.minX))" : nil)
-                ?? (slid ? "its texts or logos slid" : nil) {
-                PelmetLog.log("livemirror: snapshot dropped — \"\(mirror.key)\" moved during the capture (\(why)), again once it stands still")
-                mirror.placeCandidate = (now.frame, Date(), mirror.placeCandidate?.first ?? Date())
-                mirror.lookCandidate = nil
-                return false
+            let mirror = shown[i].mirror
+            let since = mirror.placeCandidate?.first ?? Date()
+            let why: String
+            switch StillCheck.of(shown[i].tree, now) {
+            case .still(let tree):
+                shown[i].tree = tree
+                continue
+            case .artChanged(let change):
+                // Art that keeps changing would leave the pill out for as
+                // long as it does, or have it filmed again and again after a
+                // retake.
+                if mirror.look == nil, mirror.rough == 0, Date().timeIntervalSince(since) > 2.5 {
+                    PelmetLog.log("livemirror: display \(side.id) \"\(mirror.key)\" kept changing for 2.5 s (\(change)) — shown as it is for now")
+                    rough.insert(i)
+                    continue
+                }
+                why = change
+            case .moved(let change): why = change
             }
+            PelmetLog.log("livemirror: snapshot dropped — \"\(mirror.key)\" moved during the capture (\(why)), again once it stands still")
+            mirror.placeCandidate = (now.frame, Date(), since)
+            mirror.lookCandidate = nil
+            if mirror.rough > 0 { mirror.rough += 1 }
+            restless.insert(i)
         }
+        if restless.count == shown.count { return false }
         // AX has a pill at its new place at once while the screen slides it
         // there. For ~2.5 s after the pills come back at a relaunch macOS
         // rebuilds them, and a still taken in a slide passed every AX check
@@ -4332,10 +4560,14 @@ final class LiveMirror {
             // Logos and glyphs are left out too: Now Playing's waveform
             // moves for as long as it plays (#164). A slide still shows,
             // as the pill's black between and around them moving.
-            let holes = shown.flatMap { ($0.tree.texts + $0.tree.images).map { node in
-                CGRect(x: (node.frame.minX - union.minX) * scale, y: (node.frame.minY - union.minY) * scale,
-                       width: node.frame.width * scale, height: node.frame.height * scale).insetBy(dx: -3, dy: -3)
-            } }
+            // So is all of a pill whose part of the picture isn't used.
+            let holes = shown.indices.flatMap { i in
+                let tree = shown[i].tree
+                return restless.contains(i) || rough.contains(i) ? [tree.visual] : (tree.texts + tree.images).map(\.frame)
+            }.map { frame in
+                CGRect(x: (frame.minX - union.minX) * scale, y: (frame.minY - union.minY) * scale,
+                       width: frame.width * scale, height: frame.height * scale).insetBy(dx: -3, dy: -3)
+            }
             let changed = Self.changedPixels(image, again, outside: holes)
             if changed > Self.slidePixels {
                 let since = side.screenMovingSince ?? Date()
@@ -4382,7 +4614,7 @@ final class LiveMirror {
         side.activeAtSnapshot = Self.activeDisplayID() == side.id
         let scale = side.scale
         textSnapAt[side.id] = Date()
-        for (mirror, tree) in shown {
+        for (i, (mirror, tree)) in shown.enumerated() where !restless.contains(i) {
             let v = tree.visual
             let pixels = CGRect(x: (v.minX - union.minX) * scale, y: (v.minY - union.minY) * scale,
                                 width: v.width * scale, height: v.height * scale).integral
@@ -4409,14 +4641,16 @@ final class LiveMirror {
             }
             CATransaction.commit()
             let texts = tree.texts.map(\.value)
-            mirror.look = tree.look
+            // With no look, the next pass asks for a first picture again.
+            mirror.look = rough.contains(i) ? nil : tree.look
+            mirror.rough = rough.contains(i) ? 1 : 0
             mirror.snapTexts = texts
             mirror.lookCandidate = nil
             mirror.placeCandidate = nil
             // An open card's look is never kept: a return from a reveal would bring it back.
-            if !cardOpen { kept[keptKey(side, mirror)] = KeptStill(look: tree.look, image: blanked, at: Date(), texts: texts) }
+            if !cardOpen, !rough.contains(i) { kept[keptKey(side, mirror)] = KeptStill(look: tree.look, image: blanked, at: Date(), texts: texts) }
         }
-        PelmetLog.log("livemirror: snapshot #\(side.snapshots) — \(reason) [display \(side.id), \(image.width)×\(image.height)px, \(Int(-started.timeIntervalSinceNow * 1000))ms, \(excluded.count) window(s) left out, \(shown.count) pill(s)]")
+        PelmetLog.log("livemirror: snapshot #\(side.snapshots) — \(reason) [display \(side.id), \(image.width)×\(image.height)px, \(Int(-started.timeIntervalSinceNow * 1000))ms, \(excluded.count) window(s) left out, \(shown.count - restless.count) pill(s)]")
         // The capture indicator is lit already: the icons' picture is renewed with it.
         scheduleIcons(side)
         return true
@@ -4505,12 +4739,6 @@ final class LiveMirror {
             }
         }
         return context.makeImage() ?? image
-    }
-
-    /// What `PillSettle` watches: the pill's visual, and where each text sits in it.
-    nonisolated private static func shape(of tree: PillTree) -> [Double] {
-        let v = tree.visual
-        return ([v.minX, v.width, v.height] + tree.textNodes.flatMap { [$0.frame.minX - v.minX, $0.frame.width] }).map(Double.init)
     }
 
     /// One pill's texts, drawn by Dimble at their AX frames. A value that
@@ -4768,6 +4996,7 @@ final class LiveMirror {
     /// that do not find it. The net is read every 2 s.
     private func discoverPills(_ side: Side) async {
         side.needsDiscovery = false
+        side.lookedAt = Date()
         let bounds = side.bounds
         let heldBox = ElementBox(list: side.mirrors.map(\.copy.element))
         let found = await Task.detached(priority: .userInitiated) { PillProbe.pills(in: bounds, held: heldBox.list) }.value
@@ -4778,9 +5007,30 @@ final class LiveMirror {
         let unknown = found.filter { !known.contains($0.name) }
         let box = ElementBox(list: unknown.map(\.element))
         let trees = await Task.detached(priority: .userInitiated) { () -> [PillTree?] in box.list.map { PillProbe.readTree($0) } }.value
-        var usable = found.filter { known.contains($0.name) }
+        let seenBefore = found.filter { known.contains($0.name) }
+        // A text only tells pills of one name apart, and reading it is slow
+        // while the pill moves (2 s with three displays, 2026-12-24): the
+        // last tree has it, or the name is enough.
+        let inHand = side.mirrors.filter { !$0.provisional }
+        var usable = seenBefore.map { copy in
+            var copy = copy
+            copy.text = inHand.first { CFEqual($0.copy.element, copy.element) }?.tree?.text ?? ""
+            return copy
+        }
+        let shared = usable.indices.filter { i in
+            usable[i].text.isEmpty && !inHand.contains { CFEqual($0.copy.element, usable[i].element) }
+                && (found.filter { $0.name == usable[i].name }.count > 1 || inHand.filter { $0.copy.name == usable[i].name }.count > 1)
+        }
+        if !shared.isEmpty {
+            let box = ElementBox(list: shared.map { usable[$0].element })
+            let texts = await Task.detached(priority: .userInitiated) { box.list.map { PillProbe.text(of: $0) } }.value
+            for (i, text) in zip(shared, texts) { usable[i].text = text }
+        }
         for (copy, tree) in zip(unknown, trees) {
-            if let tree, !tree.texts.isEmpty || !tree.images.isEmpty { usable.append(copy) }
+            guard let tree, !tree.texts.isEmpty || !tree.images.isEmpty else { continue }
+            var copy = copy
+            copy.text = tree.text
+            usable.append(copy)
         }
         usable.sort { $0.frame.minX < $1.frame.minX }
         let before = side.mirrors.map(\.key)
@@ -4808,7 +5058,9 @@ final class LiveMirror {
             let mirror = held[match]
             seen.insert(mirror.key)
             if mirror.key != rank[i] { offRank.append("pill \(i + 1) of \(usable.count) (\"\(copy.text)\") stays \"\(mirror.key)\", not \"\(rank[i])\"") }
+            let last = mirror.copy.text
             mirror.copy = copy
+            if copy.text.isEmpty { mirror.copy.text = last }
             mirror.absent = 0
             if mirror.provisional {
                 mirror.provisional = false
@@ -5233,7 +5485,7 @@ final class LiveMirror {
                 }
                 if !closed { PelmetLog.log("livemirror: card \(probe.owners) still open 1.4s after — pressing \"\(mirror.key)\" anyway") }
             }
-            let result = await self.pressPill("mirror click", side: side, name: key)
+            let result = await self.pressPill("mirror click", side: side, name: key, opens: true)
             PelmetLog.log("livemirror: click — \"\(mirror.key)\" card open=false action=press result=\(result) (display \(id); \(probe.detail))")
             var last = probe
             for _ in 0..<12 {
@@ -5578,6 +5830,7 @@ final class LiveMirror {
             if let chevron = lastChevron { side.predictedRight = coverEnd(chevron, on: side) - 1 }
             for mirror in side.mirrors where !mirror.dropped {
                 mirror.provisional = true
+                mirror.rough = 0
                 mirror.look = nil
                 mirror.snapTexts = nil
                 mirror.lookCandidate = nil
@@ -5680,6 +5933,55 @@ final class LiveMirror {
 
     // MARK: Tick
 
+    /// Every display at once: one after another, a slow picture on one held
+    /// the others' for 7 s (2026-12-24).
+    private func onEverySide(_ sides: [Side], _ work: @escaping @MainActor (Side) async -> Void) async {
+        let passes = sides.map { side in Task { @MainActor in await work(side) } }
+        for pass in passes { await pass.value }
+    }
+
+    /// One display's part of a tick.
+    private func tickSide(_ side: Side, count: Int) async {
+        // The pills are looked for every 2 s (an activity starting or ending),
+        // read every 2 s too; while a text moves (a countdown) or a look
+        // settles they are read every tick, so the mirror skips no second.
+        let now = Date()
+        // A pill whose clock has a phase is read where it ticks (`clockLoop`),
+        // not here.
+        let moving = side.mirrors.contains { m in
+            guard !m.provisional else { return false }
+            return (m.clock.next == nil && (m.textChangedAt.map { now.timeIntervalSince($0) < 5 } ?? false)) || m.lookCandidate != nil || (m.placeCandidate != nil && m.rough == 0) || m.settle.moving
+        }
+        // Quick reads (the frame and the texts) every 2 s as the net, the
+        // pills looked for every 4 s, the whole tree read every 10 s.
+        let net = count % Self.fallbackEvery == 0
+        let discoverNet = count % (Self.fallbackEvery * 2) == 0
+        let deep = count % (Self.fallbackEvery * 5) == 0
+        // A patch follows its icon, and a bar that shows every icon is
+        // looked at for one that needs a patch (one walk can miss it).
+        if side.patch != nil || side.gapAttached != nil ? discoverNet : deep && side.showsAll {
+            await measureRunEdge(side, edge: false)
+            guard isActive, !entering, !exiting, !handingOver else { return }
+            coverStrays(side)
+        }
+        var looked = false
+        if !side.mirrors.contains(where: { !$0.provisional }) || side.needsDiscovery
+            || PillLook.due(now: now, last: side.lookedAt, eagerUntil: lookEagerlyUntil) {
+            await discoverPills(side)
+            looked = true
+        }
+        if side.mirrors.contains(where: { !$0.provisional }), moving || net || looked { await refreshSide(side, why: looked ? "found" : "poll", full: deep) }
+        // A first picture wants the pill at one place twice: the second look
+        // doesn't wait for the other displays. They wait for this one, so it
+        // has a second: 20 looks took 4.5 s at a pill that kept moving.
+        while Date().timeIntervalSince(now) < 1.2 {
+            guard isActive, !entering, !exiting, !handingOver, sides.contains(where: { $0 === side }),
+                  side.mirrors.contains(where: { !$0.dropped && !$0.provisional && $0.placeCandidate != nil && $0.base.contents == nil }) else { return }
+            try? await Task.sleep(for: .milliseconds(60))
+            await refreshSide(side, why: "poll")
+        }
+    }
+
     private func tick() async {
         guard let appState else { return }
         tickCount += 1
@@ -5725,51 +6027,12 @@ final class LiveMirror {
         if Date().timeIntervalSince(surfaceCheckedAt) >= 2, surfaceChanged() {
             Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the wallpaper or appearance changed") }
         }
-        for side in sides {
-            // The pills are looked for every 2 s (an activity starting or ending),
-            // read every 2 s too; while a text moves (a countdown) or a look
-            // settles they are read every tick, so the mirror skips no second.
-            let now = Date()
-            // A pill whose clock has a phase is read where it ticks (`clockLoop`),
-            // not here.
-            let moving = side.mirrors.contains { m in
-                guard !m.provisional else { return false }
-                return (m.clock.next == nil && (m.textChangedAt.map { now.timeIntervalSince($0) < 5 } ?? false)) || m.lookCandidate != nil || m.placeCandidate != nil || m.settle.moving
-            }
-            // Quick reads (the frame and the texts) every 2 s as the net, the
-            // pills looked for every 4 s, the whole tree read every 10 s.
-            let net = tickCount % Self.fallbackEvery == 0
-            let discoverNet = tickCount % (Self.fallbackEvery * 2) == 0
-            let deep = tickCount % (Self.fallbackEvery * 5) == 0
-            // A patch follows its icon, and a bar that shows every icon is
-            // looked at for one that needs a patch (one walk can miss it).
-            if side.patch != nil || side.gapAttached != nil ? discoverNet : deep && side.showsAll {
-                await measureRunEdge(side, edge: false)
-                guard isActive, !entering, !exiting, !handingOver else { return }
-                coverStrays(side)
-            }
-            var looked = false
-            if !side.mirrors.contains(where: { !$0.provisional }) || side.needsDiscovery || discoverNet || now < lookEagerlyUntil {
-                await discoverPills(side)
-                looked = true
-            }
-            if side.mirrors.contains(where: { !$0.provisional }), moving || net || looked { await refreshSide(side, why: looked ? "found" : "poll", full: deep) }
-        }
+        let count = tickCount
+        await onEverySide(sides) { await self.tickSide($0, count: count) }
+        guard isActive, !entering, !exiting, !handingOver else { return }
         for side in sides { for cover in side.covers { cover.keepUp(for: Self.coverSafety) } }
         for side in sides where side.aloneFresh || tickCount % 20 == 0 { await refreshAlone(side) }
         for side in sides where side.gap != nil && tickCount % 20 == 0 { await refreshGap(side) }
-        // Hidden out under live mode goes back once the pointer has been off
-        // the bar for the re-hide delay (the tick's quarter second at least),
-        // with no button down (a ⌘-drag may pass below the bar).
-        if let out = hiddenOut {
-            if Self.pointerInBar() || NSEvent.pressedMouseButtons != 0 {
-                hiddenOut?.outSince = nil
-            } else if let since = out.outSince {
-                if Date().timeIntervalSince(since) >= max(0.2, appState.settings.rehideDelay) { await hideHidden("the pointer left the bar") }
-            } else {
-                hiddenOut?.outSince = Date()
-            }
-        }
         // The assertion is down for the pill's sake: with no pill to mirror
         // (the log said an activity runs, the bar shows none) live mode has
         // nothing to do and leaves, and waits longer each time in a row. A
@@ -5930,7 +6193,7 @@ extension LiveMirror {
             return .failed(why)
         }
         let name = found.mirror.copy.name
-        let result = await pressPill("card hold", side: found.side, name: found.mirror.key)
+        let result = await pressPill("card hold", side: found.side, name: found.mirror.key, opens: true)
         for _ in 0..<12 {
             try? await Task.sleep(for: .milliseconds(100))
             if cardOpen(await cardProbe(), name: name) {

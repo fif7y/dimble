@@ -338,3 +338,89 @@ struct LiveStandAsideTests {
         #expect(LiveMirror.hiddenEdge([(1190, false), (1461, false)], always: sixAlways, showsAll: false) == 1190)
     }
 }
+
+/// A pill's part read at the screen's corner starts a still that is always
+/// dropped (2026-12-24): it is read again before the capture.
+struct PillStrayPartTests {
+    private func tree(_ parts: [CGRect], x: CGFloat = 1102, role: String = "AXImage") -> PillTree {
+        let element = AXUIElementCreateSystemWide()
+        return PillTree(pill: element, frame: CGRect(x: x, y: 7.5, width: 46, height: 24), nodes: parts.map {
+            PillNode(element: element, role: role, key: "", value: "", frame: $0, isLeaf: true)
+        })
+    }
+
+    @Test func aPartAtTheScreensCornerIsStray() {
+        #expect(tree([CGRect(x: 1109, y: 13, width: 14, height: 14), CGRect(x: 0, y: 1169, width: 17, height: 24)]).hasStrayPart)
+    }
+
+    @Test func aSettledPillHasNone() {
+        #expect(!tree([CGRect(x: 1109, y: 13, width: 14, height: 14)]).hasStrayPart)
+        // Its hit area is a little larger than the pill, and an empty part has no place.
+        #expect(!tree([CGRect(x: 1096, y: 0, width: 58, height: 39), .zero]).hasStrayPart)
+    }
+
+    // What a still's two readings say of a pill (2026-12-24).
+    private let art = CGRect(x: 1109, y: 13, width: 14, height: 14)
+    private let more = CGRect(x: 1126, y: 13, width: 14, height: 14)
+    private let corner = CGRect(x: 0, y: 1169, width: 17, height: 24)
+    private func parts(_ check: StillCheck) -> [CGRect]? {
+        if case .still(let tree) = check { return tree.nodes.map(\.frame) }
+        return nil
+    }
+
+    @Test func aBadReadingIsNoMove() {
+        #expect(parts(.of(tree([art]), tree([art, corner]))) == [art])
+        #expect(parts(.of(tree([art, corner]), tree([art]))) == [art])
+        #expect(parts(.of(tree([art]), tree([art]))) == [art])
+    }
+
+    /// No conceal measured yet: the count is a guess, half the display is room enough.
+    @Test func aCoverWithNothingMeasuredTakesHalfTheDisplay() {
+        #expect(CoverStart.left(byCount: 4592, strip: nil, held: nil, middle: 3520, floor: 2832) == 3520)
+        #expect(CoverStart.left(byCount: 4592, strip: nil, held: nil, middle: 3520, floor: 3900) == 3900)
+        #expect(CoverStart.left(byCount: 4592, strip: 4093, held: nil, middle: 3520, floor: 2832) == 4093)
+        #expect(CoverStart.left(byCount: 1152, strip: nil, held: 900, middle: 900, floor: 1012) == 1012)
+    }
+
+    /// Left of the primary every x is below 0: "no menus" is no edge at 0.
+    @Test func aPillLeftOfTheCoverOnALeftDisplay() {
+        #expect(CoverStart.left(ofPill: -763, picture: -800, menus: nil) == -775)
+        #expect(CoverStart.left(ofPill: -763, picture: -648, menus: nil) == -648)
+        #expect(CoverStart.left(ofPill: -763, picture: -800, menus: -700) == -696)
+    }
+
+    /// A slow round is no reason to miss a new activity.
+    @Test func pillsAreLookedForByTheClock() {
+        let start = Date(timeIntervalSince1970: 0), eager = start.addingTimeInterval(PillLook.eager)
+        #expect(PillLook.due(now: start.addingTimeInterval(5), last: start.addingTimeInterval(4.9), eagerUntil: eager))
+        #expect(!PillLook.due(now: start.addingTimeInterval(8), last: start.addingTimeInterval(5), eagerUntil: eager))
+        #expect(PillLook.due(now: start.addingTimeInterval(9.1), last: start.addingTimeInterval(5), eagerUntil: eager))
+    }
+
+    /// A bad reading vouches for nothing it can't show.
+    @Test func aBadReadingHidesNoChange() {
+        guard case .artChanged = StillCheck.of(tree([art]), tree([more, corner])) else { Issue.record("a change missed"); return }
+        // The picture was cut without the hit area: its texts would be blanked 12 px off.
+        let area = CGRect(x: 1096, y: 0, width: 58, height: 39), lost = CGRect(x: 0, y: 1169, width: 58, height: 39)
+        guard case .moved = StillCheck.of(tree([art, lost]), tree([art, area])) else { Issue.record("cut for another size"); return }
+    }
+
+    /// Art with no place yet is still in the picture; a text there can't be blanked.
+    @Test func aPartWithNoPlaceInBothReadings() {
+        #expect(parts(.of(tree([art, corner]), tree([art, corner]))) == [art, corner])
+        guard case .moved = StillCheck.of(tree([art, corner], role: "AXStaticText"), tree([art, corner], role: "AXStaticText")) else { Issue.record("a text with no place taken"); return }
+    }
+
+    @Test func aHitAreaAtTheCornerIsNotInThePicture() {
+        let pill = tree([CGRect(x: 0, y: 1169, width: 58, height: 39)])
+        #expect(pill.visual == pill.frame)
+        #expect(tree([CGRect(x: 1096, y: 0, width: 58, height: 39)]).visual == CGRect(x: 1096, y: 0, width: 58, height: 39))
+    }
+
+    @Test func artThatChangesIsToldFromAMove() {
+        guard case .artChanged = StillCheck.of(tree([art]), tree([art, more])) else { Issue.record("not told"); return }
+        guard case .moved = StillCheck.of(tree([art]), tree([art], x: 1110)) else { Issue.record("a move missed"); return }
+        // A bad reading doesn't hide a real move.
+        guard case .moved = StillCheck.of(tree([art]), tree([art, corner], x: 1110)) else { Issue.record("a move missed"); return }
+    }
+}

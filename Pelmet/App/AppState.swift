@@ -2624,7 +2624,7 @@ final class AppState {
         // the activity to its pill: press the pill only when there is one to
         // mean, rather than open the wrong app's card.
         if named == nil, PillProbe.pills(in: bounds).count != 1 { return "nothing names this one, and more than one pill is up" }
-        return PillProbe.press(in: bounds, named: named, kept: nil).result
+        return PillProbe.press(in: bounds, named: named, kept: nil, opens: true).result
     }
 
     /// The assertion was down and no pill came: what only came from before

@@ -214,7 +214,7 @@ enum AudioVideoPill {
             if let frame = frame(of: element), frame.width > 0 { pills.append((element, frame, key)) }
             return
         }
-        guard depth > 0 else { return }
+        guard depth > 0, !PillID.isPill(value as? String) else { return }
         var children: AnyObject?
         axCopyAttribute(element, kAXChildrenAttribute as CFString, &children)
         for child in (children as? [AXUIElement]) ?? [] { collect(child, depth: depth - 1, matching: keys, into: &pills) }

@@ -23,6 +23,9 @@ final class MenuBarBandMonitor {
     private var claimTakenAt: TimeInterval = 0
     private var claimPoint: NSPoint?
     private var claimTrailing: Task<Void, Never>?
+    private var claimPillRead: Task<Void, Never>?
+    /// A point asked for the pills while they were being read for another.
+    private var claimPillAgain = false
     private var clickMonitor: Any?
     private var dragMonitor: Any?
     private var hoverTimer: Timer?
@@ -751,7 +754,8 @@ final class MenuBarBandMonitor {
     /// right-click there can be swallowed before MenuBarAgent draws its own
     /// menu over the bar. The same three gates the click path runs, in the
     /// same order — this is that decision, taken early rather than late.
-    private func refreshRightClickClaim(at location: NSPoint, inBand: Bool, of screen: NSScreen?) {
+    /// `again`: the verdict for a point already asked about is taken anew.
+    private func refreshRightClickClaim(at location: NSPoint, inBand: Bool, of screen: NSScreen?, again: Bool = false) {
         guard let rightClickTap, let appState else { return }
         guard inBand, let screen, appState.settings.barRightClickMenuActive else {
             if claimPoint != nil { releaseRightClickClaim() }
@@ -759,7 +763,7 @@ final class MenuBarBandMonitor {
         }
         // Already held for this very point: a pointer at rest sends no more
         // moves, and its claim is the one the click will land on.
-        if let last = claimPoint, abs(last.x - location.x) < 2, abs(last.y - location.y) < 2 { return }
+        if !again, let last = claimPoint, abs(last.x - location.x) < 2, abs(last.y - location.y) < 2 { return }
         let now = ProcessInfo.processInfo.systemUptime
         // Throttled mid-sweep. The move that matters is the LAST one, where
         // the pointer comes to rest — and no event announces that — so a
@@ -775,14 +779,38 @@ final class MenuBarBandMonitor {
         claimTrailing = nil
         claimTakenAt = now
         claimPoint = location
-        if foreignOverlay(under: location, of: screen) == nil,
-           !isInPinnedRightZone(location, on: screen),
-           // Quietly: the click path's own hit-test owns the log line and
-           // `lastHitOwner`, and this runs while the pointer merely travels.
-           isEmptyMenuBarArea(location, on: screen, recordsHit: false) {
-            rightClickTap.claim(at: CGPoint(x: location.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - location.y))
-        } else {
+        guard foreignOverlay(under: location, of: screen) == nil,
+              !isInPinnedRightZone(location, on: screen) else {
             rightClickTap.release()
+            return
+        }
+        let claimed = CGPoint(x: location.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - location.y)
+        // Quietly: the click path's own hit-test owns the log line and
+        // `lastHitOwner`, and this runs while the pointer merely travels.
+        switch barAnswer(at: location, on: screen, recordsHit: false) {
+        case .empty: rightClickTap.claim(at: claimed)
+        case .taken: rightClickTap.release()
+        case .unlessPill(let point, _, _):
+            rightClickTap.release()
+            // Off the main thread: with a Live Activity moving on three
+            // displays the pills took 2 s to read here, and the hover that
+            // came with the same move waited (2026-12-24). One read at a
+            // time; a point asked about meanwhile gets its own after it.
+            guard claimPillRead == nil else {
+                claimPillAgain = true
+                return
+            }
+            claimPillAgain = false
+            claimPillRead = Task { @MainActor [weak self] in
+                let onPill = await Task.detached(priority: .userInitiated) { PillProbe.pill(at: point) != nil }.value
+                guard let self else { return }
+                self.claimPillRead = nil
+                if self.claimPoint == location {
+                    if !onPill { self.rightClickTap?.claim(at: claimed) }
+                } else if self.claimPillAgain {
+                    self.retakeClaim(again: true)
+                }
+            }
         }
     }
 
@@ -793,16 +821,22 @@ final class MenuBarBandMonitor {
             try? await Task.sleep(for: .seconds(AppTiming.barRightClickClaimRefresh))
             guard !Task.isCancelled, let self else { return }
             self.claimTrailing = nil
-            // Long enough ago now that the throttle lets it through.
-            self.claimTakenAt = 0
-            let location = NSEvent.mouseLocation
-            let geometry = self.screenGeometry(containing: location)
-            self.refreshRightClickClaim(
-                at: location,
-                inBand: geometry.map { self.isBarHover(location, of: $0) } ?? false,
-                of: geometry?.screen
-            )
+            self.retakeClaim()
         }
+    }
+
+    /// The verdict for where the pointer is now.
+    private func retakeClaim(again: Bool = false) {
+        // Long enough ago now that the throttle lets it through.
+        claimTakenAt = 0
+        let location = NSEvent.mouseLocation
+        let geometry = screenGeometry(containing: location)
+        refreshRightClickClaim(
+            at: location,
+            inBand: geometry.map { isBarHover(location, of: $0) } ?? false,
+            of: geometry?.screen,
+            again: again
+        )
     }
 
     /// The bar is about to move under the pointer: whatever was bare bar a
@@ -1234,11 +1268,15 @@ final class MenuBarBandMonitor {
         return point.x >= screen.frame.maxX - insetFromRight
     }
 
+    /// What a point of the bar holds. `unlessPill`: empty unless a Live
+    /// Activity pill stands there, which takes a read of the pills.
+    private enum BarAnswer { case empty, taken, unlessPill(CGPoint, role: String, owner: String) }
+
     /// `recordsHit: false` for the right-click claim, which asks the same
     /// question on the move path: it must not log a line per move, and
     /// `lastHitOwner` belongs to the click that reads it next (⌘-drag).
-    private func isEmptyMenuBarArea(_ point: NSPoint, on screen: NSScreen?, recordsHit: Bool = true) -> Bool {
-        guard let primary = NSScreen.screens.first else { return false }
+    private func barAnswer(at point: NSPoint, on screen: NSScreen?, recordsHit: Bool) -> BarAnswer {
+        guard let primary = NSScreen.screens.first else { return .taken }
         // Convert bottom-left mouse coords → top-left AX coords.
         let axPoint = CGPoint(x: point.x, y: primary.frame.maxY - point.y)
         // The bar's topmost row is MenuBarAgent's own window, and it shadows
@@ -1256,7 +1294,7 @@ final class MenuBarBandMonitor {
         guard AXUIElementCopyElementAtPosition(systemWide, Float(axPoint.x), Float(probeY), &element) == .success,
               let element else {
             // Nothing under the pointer at all — treat as empty bar.
-            return true
+            return .empty
         }
         var roleValue: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleValue)
@@ -1274,7 +1312,7 @@ final class MenuBarBandMonitor {
         // logs, 2026-09-18).
         if role == "AXMenuBar", pid == ProcessInfo.processInfo.processIdentifier, Self.isOwnExtrasBar(element) {
             if recordsHit { PelmetLog.log("band: hit-test role=AXMenuBar owner=\(owner) → own extras bar, not empty") }
-            return false
+            return .taken
         }
         // Other apps' icons lag the same way: for ~0.6s after a reveal moves
         // the icons, the point over an icon answers with a menu-bar-only
@@ -1289,7 +1327,7 @@ final class MenuBarBandMonitor {
            pid != NSWorkspace.shared.frontmostApplication?.processIdentifier,
            let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy != .regular {
             if recordsHit { PelmetLog.log("band: hit-test role=AXMenuBar owner=\(owner) → a menu-bar app's icon mid-move, not empty") }
-            return false
+            return .taken
         }
         // The corner left of the Apple menu is the Apple menu's, not empty
         // space: macOS opens it from the screen's very edge while the item's
@@ -1310,26 +1348,41 @@ final class MenuBarBandMonitor {
             if recordsHit {
                 PelmetLog.log("band: hit-test x=\(Int(point.x)) owner=\(owner) → the Apple menu's corner, not empty")
             }
-            return false
+            return .taken
         }
         // A Live Activity pill under the point owns the click (#226): the hit
         // test over one answers MenuBarAgent's bar-wide AXWindow. Asked only
         // on a window or group answer, since reading the pills costs a few
         // IPCs and the bare bar answers AXMenuBar.
-        let pill = role == "AXWindow" || role == "AXGroup"
-            ? PillProbe.copies().first { BarHit.pillHolds(CGPoint(x: axPoint.x, y: probeY), pills: [$0.frame]) }
-            : nil
+        if role == "AXWindow" || role == "AXGroup" {
+            if recordsHit { lastHitOwner = nil }
+            return .unlessPill(CGPoint(x: axPoint.x, y: probeY), role: role, owner: owner)
+        }
         // Items, buttons and app menus are not empty; the app's bare
         // AXMenuBar backdrop and the agent's window/group are (`BarHit`).
-        let empty = BarHit.isEmpty(role: role, ownerIsAgent: owner == PelmetBundle.agentID, onPill: pill != nil)
-        guard recordsHit else { return empty }
-        lastHitOwner = role == "AXMenuBarItem" && owner != "?" ? owner : nil
-        if let pill {
-            PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → on a Live Activity pill (\(pill.identifier)), not empty")
-        } else {
+        let empty = BarHit.isEmpty(role: role, ownerIsAgent: owner == PelmetBundle.agentID, onPill: false)
+        if recordsHit {
+            lastHitOwner = role == "AXMenuBarItem" && owner != "?" ? owner : nil
             PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → empty=\(empty)")
         }
-        return empty
+        return empty ? .empty : .taken
+    }
+
+    /// The click's answer, the pills read right here: a click waits for it.
+    private func isEmptyMenuBarArea(_ point: NSPoint, on screen: NSScreen?) -> Bool {
+        switch barAnswer(at: point, on: screen, recordsHit: true) {
+        case .empty: return true
+        case .taken: return false
+        case .unlessPill(let at, let role, let owner):
+            let pill = PillProbe.pill(at: at)
+            let empty = BarHit.isEmpty(role: role, ownerIsAgent: owner == PelmetBundle.agentID, onPill: pill != nil)
+            if let pill {
+                PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → on a Live Activity pill (\(pill.identifier)), not empty")
+            } else {
+                PelmetLog.log("band: hit-test role=\(role) owner=\(owner) → empty=\(empty)")
+            }
+            return empty
+        }
     }
 
     /// How far into the bar the hit test is asked, past MenuBarAgent's own

@@ -80,10 +80,8 @@ public actor ItemEnumerator {
         // display: read once per walk.
         var extrasByPID: [pid_t: StatusExtras] = [:]
         for window in windows {
-            guard role(of: window) == "AXWindow" else { continue }
-            guard let groups = copyAttribute(window, kAXChildrenAttribute) as? [AXUIElement] else {
-                continue
-            }
+            let bar = axCopyAttributes(window, [kAXRoleAttribute, kAXChildrenAttribute])
+            guard bar[0] as? String == "AXWindow", let groups = bar[1] as? [AXUIElement] else { continue }
             var described: [(item: RawItem, standIn: Bool, untitled: Bool)?] = []
             var standIns: [pid_t: [(slot: Int, group: StandIn)]] = [:]
             for group in groups {
@@ -342,13 +340,21 @@ public actor ItemEnumerator {
     }
 
     private func describeGroup(_ group: AXUIElement, extras cache: inout [pid_t: StatusExtras]) -> Described? {
-        guard let frame = frame(of: group) else {
+        let own = axCopyAttributes(group, ["AXFrame", kAXChildrenAttribute, kAXIdentifierAttribute])
+        // Not an item, and slow to look into.
+        if PillID.isPill(own[2] as? String) { return nil }
+        guard let frame = own[0].flatMap(rect(from:)) else {
             logDrop("no AXFrame", pid: nil, role: role(of: group))
             return nil
         }
-        let kids = children(of: group)
+        let kids = own[1] as? [AXUIElement] ?? []
         for child in kids {
-            switch role(of: child) {
+            // The agent's own children in one request with theirs. An app's
+            // is asked for its role alone: the rest of it is only read when
+            // that calls for it.
+            let agents = pid(of: child) == agentPID
+            let read = agents ? axCopyAttributes(child, [kAXRoleAttribute, kAXChildrenAttribute]) : []
+            switch agents ? read[0] as? String ?? "" : role(of: child) {
             case "AXApplication":
                 // A stand-in: the owning app nested in the tree, with its
                 // whole extras bar (every bar but the active display's).
@@ -366,10 +372,12 @@ public actor ItemEnumerator {
                 return .namedStandIn(standIn.item(titled: name))
             case "AXGroup":
                 // System item: AXGroup wrapping an AXMenuBarItem.
-                for leaf in children(of: child) where role(of: leaf) == "AXMenuBarItem" {
-                    guard let identifier = copyAttribute(leaf, kAXIdentifierAttribute) as? String else {
-                        continue
-                    }
+                let leaves = (agents ? read[1] as? [AXUIElement] ?? [] : children(of: child)).map { leaf in
+                    let values = axCopyAttributes(leaf, [kAXRoleAttribute, kAXIdentifierAttribute, kAXDescriptionAttribute])
+                    return (element: leaf, role: values[0] as? String ?? "", identifier: values[1] as? String, name: values[2] as? String)
+                }
+                for leaf in leaves where leaf.role == "AXMenuBarItem" {
+                    guard let identifier = leaf.identifier else { continue }
                     return .item(RawItem(
                         id: .status(bundle: Self.agentBundleID, title: identifier),
                         frame: frame,
@@ -380,13 +388,10 @@ public actor ItemEnumerator {
                 }
                 // A Control Center control pinned to the bar: the agent's own
                 // button or checkbox, wrapped in a hosting view.
-                for leaf in children(of: child) {
-                    var pid: pid_t = 0
-                    AXUIElementGetPid(leaf, &pid)
-                    let identifier = copyAttribute(leaf, kAXIdentifierAttribute) as? String
-                    guard Self.isControl(role: role(of: leaf), identifier: identifier, ownedByAgent: pid == agentPID),
-                          let identifier else { continue }
-                    let name = copyAttribute(leaf, kAXDescriptionAttribute) as? String
+                for leaf in leaves {
+                    guard Self.isControl(role: leaf.role, identifier: leaf.identifier, ownedByAgent: pid(of: leaf.element) == agentPID),
+                          let identifier = leaf.identifier else { continue }
+                    let name = leaf.name
                     lastControls.append(BarControl(identifier: identifier, name: name, frame: frame))
                     logOnce("enumerate: Control Center control \(name ?? identifier) — not an item, macOS hides it under every hide", pid: nil)
                     return nil
@@ -768,8 +773,11 @@ public actor ItemEnumerator {
     }
 
     private func frame(of element: AXUIElement) -> CGRect? {
-        guard let value = copyAttribute(element, "AXFrame"),
-              CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        copyAttribute(element, "AXFrame").flatMap(rect(from:))
+    }
+
+    private func rect(from value: CFTypeRef) -> CGRect? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var rect = CGRect.zero
         guard AXValueGetValue(value as! AXValue, .cgRect, &rect) else { return nil }
         return rect

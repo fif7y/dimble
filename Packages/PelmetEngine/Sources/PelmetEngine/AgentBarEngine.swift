@@ -1306,7 +1306,13 @@ public actor AgentBarEngine: MenuBarEngine {
         activeSystemAllow = nil
     }
 
+    private let walks = SharedWalk<EngineSnapshot>()
+
     private func refreshSnapshot() async -> EngineSnapshot {
+        await walks.run { await self.walkBar() }
+    }
+
+    private func walkBar() async -> EngineSnapshot {
         let started = Date()
         let raw = await enumerator.snapshotItems()
         let previousIDs = lastSnapshot.map { Set($0.items.map(\.id)) }

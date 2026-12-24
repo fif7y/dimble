@@ -31,3 +31,24 @@ public func axCopyAttribute(_ element: AXUIElement, _ name: CFString, _ value: i
     value = read
     return error
 }
+
+/// Several attributes of one element in one request, nil for each it doesn't
+/// have. MenuBarAgent answers between the frames it draws: with a Live
+/// Activity moving on three displays a request can wait a whole frame, and a
+/// walk asked for one attribute at a time made about 600 of them (1.3 s a
+/// walk against 0.6 s this way, measured 2026-12-24). Same thread rule as
+/// `axCopyAttribute`.
+public func axCopyAttributes(_ element: AXUIElement, _ names: [String]) -> [CFTypeRef?] {
+    var pid: pid_t = 0
+    AXUIElementGetPid(element, &pid)
+    nonisolated(unsafe) let target = element
+    nonisolated(unsafe) var read: CFArray?
+    let copy = { @Sendable in AXUIElementCopyMultipleAttributeValues(target, names as CFArray, [], &read) }
+    let error = pid == getpid() && !Thread.isMainThread ? DispatchQueue.main.sync(execute: copy) : copy()
+    guard error == .success, let values = read as? [CFTypeRef], values.count == names.count else { return names.map { _ in nil } }
+    // An attribute the element lacks comes back as an error value (or null) in its place.
+    return values.map { value in
+        let type = CFGetTypeID(value)
+        return type == CFNullGetTypeID() || type == AXValueGetTypeID() && AXValueGetType(value as! AXValue) == .axError ? nil : value
+    }
+}
