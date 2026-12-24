@@ -301,19 +301,25 @@ struct SettingsStoreTests {
 
     // The camera and mic pill shows unless asked (#232): a blob from before
     // the settings and one that fails to decode both keep it on the bar.
-    @Test func theMicPillShowsByDefaultAndRoundTrips() throws {
-        for json in ["{}", #"{"showMicPill":"no","micPillOnReveal":"yes"}"#] {
+    @Test func theCameraAndMicPillShowsByDefaultAndRoundTrips() throws {
+        for json in ["{}", #"{"showMicPill":"no","micPillOnReveal":"yes","showCameraPill":"no","cameraPillOnReveal":"yes"}"#] {
             let settings = try JSONDecoder().decode(SettingsStore.self, from: Data(json.utf8))
-            #expect(settings.showMicPill && !settings.micPillOnReveal && !settings.holdsBackMicPill)
+            #expect(!settings.holdsBackPill(.mic) && !settings.holdsBackPill(.camera))
         }
+        // Each one on its own.
         var settings = SettingsStore()
         settings.micPillOnReveal = true
-        #expect(settings.holdsBackMicPill)
-        settings.showMicPill = false
+        #expect(settings.holdsBackPill(.mic) && !settings.holdsBackPill(.camera))
+        settings.micPillOnReveal = false
+        settings.cameraPillOnReveal = true
+        #expect(!settings.holdsBackPill(.mic) && settings.holdsBackPill(.camera))
+        #expect(settings.capturePill(.camera) == (off: false, waits: true))
+        // Turned off outranks "Show while revealed".
+        settings.showCameraPill = false
         let back = try JSONDecoder().decode(SettingsStore.self, from: JSONEncoder().encode(settings))
-        #expect(!back.showMicPill && back.micPillOnReveal && back.holdsBackMicPill)
+        #expect(back.capturePill(.camera) == (off: true, waits: false) && back.capturePill(.mic) == (off: false, waits: false))
         settings.showLiveActivities = false
-        #expect(!settings.holdsBackMicPill)
+        #expect(!settings.holdsBackPill(.camera))
     }
 
     // Nothing is turned off until the user says so, and the list survives a

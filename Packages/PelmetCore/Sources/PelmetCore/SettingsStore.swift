@@ -575,18 +575,32 @@ public struct SettingsStore: Codable, Equatable, Sendable {
 
     /// macOS 27.3 keeps its camera and mic pill on the bar while icons are
     /// hidden, and live mode draws it there (#232). Off, it's left out like a
-    /// pill in `hiddenLiveActivities` while only the mic is on: macOS has a
-    /// dot by the clock for the mic and none for the camera, so with the
-    /// camera on the pill always shows. Not one of those: they go by the name
+    /// pill in `hiddenLiveActivities`. Not one of those: they go by the name
     /// macOS gives, which nobody has before a first session.
     public var showMicPill: Bool = true
-
-    /// The pill waits for a reveal, as it did up to 27.2. Mic only, too.
+    /// The pill waits for a reveal, as it did up to 27.2.
     public var micPillOnReveal: Bool = false
+
+    /// The same two for the camera, which decides whenever it's on: macOS
+    /// has one pill for both. It has a dot by the clock for the mic and none
+    /// for the camera (27.3), so this hides all macOS shows on screen.
+    public var showCameraPill: Bool = true
+    public var cameraPillOnReveal: Bool = false
+
+    public enum CaptureSource: Sendable { case camera, mic }
+
+    /// How the pill is kept out of sight: never drawn, or until a reveal.
+    public func capturePill(_ source: CaptureSource) -> (off: Bool, waits: Bool) {
+        let (shows, onReveal) = source == .camera ? (showCameraPill, cameraPillOnReveal) : (showMicPill, micPillOnReveal)
+        return (!shows, shows && onReveal)
+    }
 
     /// The pill is out of sight while icons are hidden, either way. Only live
     /// mode can do that, so not with Live Activities off.
-    public var holdsBackMicPill: Bool { showLiveActivities && (!showMicPill || micPillOnReveal) }
+    public func holdsBackPill(_ source: CaptureSource) -> Bool {
+        let pill = capturePill(source)
+        return showLiveActivities && (pill.off || pill.waits)
+    }
 
     /// Pills (AX identifiers) whose off-by-default was applied: turned off
     /// in `hiddenLiveActivities` once, the first time they showed
@@ -694,7 +708,7 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         case notifyOnUpdates, barRightClickMenu, betaUpdates
         case statusIconStyle, statusIconAtRightEnd, iconRightOfButton
         case chevronMenu, notificationCenterHotkey, controlCenterHotkey
-        case showLiveActivities, hiddenLiveActivities, seededLiveActivityDefaults, showMicPill, micPillOnReveal
+        case showLiveActivities, hiddenLiveActivities, seededLiveActivityDefaults, showMicPill, micPillOnReveal, showCameraPill, cameraPillOnReveal
         case orderEdits
         case hiddenIconsIn, panel
         case showRules
@@ -742,6 +756,8 @@ public struct SettingsStore: Codable, Equatable, Sendable {
         hiddenLiveActivities = c.field(Set<String>.self, .hiddenLiveActivities, defaults.hiddenLiveActivities)
         showMicPill = c.field(Bool.self, .showMicPill, defaults.showMicPill)
         micPillOnReveal = c.field(Bool.self, .micPillOnReveal, defaults.micPillOnReveal)
+        showCameraPill = c.field(Bool.self, .showCameraPill, defaults.showCameraPill)
+        cameraPillOnReveal = c.field(Bool.self, .cameraPillOnReveal, defaults.cameraPillOnReveal)
         seededLiveActivityDefaults = c.field(Set<String>.self, .seededLiveActivityDefaults, defaults.seededLiveActivityDefaults)
         orderEdits = c.field(OrderEdits.self, .orderEdits, defaults.orderEdits)
         hiddenIconsIn = c.field(RevealTarget.self, .hiddenIconsIn, defaults.hiddenIconsIn)

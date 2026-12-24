@@ -197,6 +197,9 @@ enum AppTiming {
     /// A link's or an action's second pass: a separator just made was read
     /// twice, and as behind the «, for 3s after it was hosted (2026-11-24).
     static let automationRetryWait: Duration = .seconds(2)
+    /// macOS's camera and mic pill outlasts its session by 0.6s at most
+    /// (2026-12-24). Up this long after, it is there for something else.
+    static let capturePillLinger: Duration = .seconds(4)
     /// `Automation.onceNoPrompt`: how long a Shortcuts prompt is waited for,
     /// and how long the app after it takes the keyboard once it is in front
     /// (up to 0.42s measured, 2026-11-24).

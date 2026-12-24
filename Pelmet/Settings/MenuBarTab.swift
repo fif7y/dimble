@@ -2043,25 +2043,25 @@ struct LiveActivitiesCard: View {
         )
     }
 
-    private var offersMic: Bool { appState.cameraMicPillStays }
+    private var offersCameraMic: Bool { appState.cameraMicPillStays }
 
-    private func micPill(_ setting: WritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
+    private func setting(_ path: WritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
         Binding(
-            get: { appState.settings[keyPath: setting] },
+            get: { appState.settings[keyPath: path] },
             set: {
-                appState.settings[keyPath: setting] = $0
+                appState.settings[keyPath: path] = $0
                 appState.settingsChanged()
             }
         )
     }
 
     private var listCaption: LocalizedStringKey {
-        if offersMic {
-            let mic = String(localized: "Microphone")
+        if offersCameraMic {
+            let camera = String(localized: "Camera"), mic = String(localized: "Microphone")
             guard let nowPlaying = appState.nowPlayingPillName else {
-                return "Running now, plus \(mic) and any you've turned off."
+                return "Running now, plus \(camera), \(mic) and any you've turned off."
             }
-            return "Running now, plus \(nowPlaying), \(mic) and any you've turned off."
+            return "Running now, plus \(nowPlaying), \(camera), \(mic) and any you've turned off."
         }
         if let nowPlaying = appState.nowPlayingPillName {
             return "Running now, plus \(nowPlaying) and any you've turned off."
@@ -2076,6 +2076,27 @@ struct LiveActivitiesCard: View {
                 .lineLimit(1)
             Spacer(minLength: 8)
             SettingSwitch(isOn: shown(name))
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// macOS's camera and mic pill: a switch, and when it shows.
+    private func captureRow(
+        _ title: LocalizedStringKey, shows: WritableKeyPath<SettingsStore, Bool>, onReveal: WritableKeyPath<SettingsStore, Bool>
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.callout)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if appState.settings[keyPath: shows] {
+                PelmetMenuPicker(
+                    selection: setting(onReveal),
+                    options: [(false, "Always shows"), (true, "Show while revealed")],
+                    borderless: true
+                )
+            }
+            SettingSwitch(isOn: setting(shows))
         }
         .padding(.vertical, 2)
     }
@@ -2136,26 +2157,13 @@ struct LiveActivitiesCard: View {
                         Text(listCaption)
                             .font(.caption)
                             .foregroundStyle(.tertiary)
-                        // The two that are always listed first, then what runs.
+                        // The ones that are always listed first, then what runs.
                         let names = names
                         let pinned = names.prefix { $0 == appState.nowPlayingPillName }
                         ForEach(pinned, id: \.self) { row($0) }
-                        if offersMic {
-                            HStack(spacing: 8) {
-                                Text("Microphone")
-                                    .font(.callout)
-                                    .lineLimit(1)
-                                Spacer(minLength: 8)
-                                if appState.settings.showMicPill {
-                                    PelmetMenuPicker(
-                                        selection: micPill(\.micPillOnReveal),
-                                        options: [(false, "Always shows"), (true, "Show while revealed")],
-                                        borderless: true
-                                    )
-                                }
-                                SettingSwitch(isOn: micPill(\.showMicPill))
-                            }
-                            .padding(.vertical, 2)
+                        if offersCameraMic {
+                            captureRow("Camera", shows: \.showCameraPill, onReveal: \.cameraPillOnReveal)
+                            captureRow("Microphone", shows: \.showMicPill, onReveal: \.micPillOnReveal)
                         }
                         ForEach(names.dropFirst(pinned.count), id: \.self) { row($0) }
                     }

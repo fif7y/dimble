@@ -610,12 +610,12 @@ final class LiveMirror {
         /// way except the count of pills there are to mirror.
         var hidden = false
         /// macOS's camera and mic pill, left out until Hidden comes out
-        /// (`micPillOnReveal`). Not drawn, but filmed: a reveal shows it at
-        /// once.
+        /// (`SettingsStore.capturePill`). Not drawn, but filmed: a reveal
+        /// shows it at once.
         var withheld = false
-        /// macOS's pill was up for the mic. It outlasts the session by a
-        /// moment, and one that never had the mic (a shared screen) shows.
-        var forMic = false
+        /// What macOS's pill was last up for. It outlasts the session by a
+        /// moment, and one that had neither (a shared screen) shows.
+        var source: SettingsStore.CaptureSource?
         let firstSeen = Date()
         let container = CALayer()
         let base = CALayer()
@@ -898,8 +898,11 @@ final class LiveMirror {
     /// The hide list as the mirrors last took it, so a settings change that
     /// left it alone costs no layout pass.
     private var appliedHidden: Set<String> = []
-    /// What keeps macOS's pill out of sight, as last applied (`applyMicPill`).
-    private var appliedMicPill = [false, false, false]
+    /// What keeps macOS's pill out of sight, as last applied (`applyCapturePill`).
+    /// All of it: a pill outlasts its session, and its setting can change then.
+    private var appliedCapturePill: (source: SettingsStore.CaptureSource?, settings: [Bool]) = (nil, [])
+    /// Clears a finished session's hold on the pill (`applyCapturePill`).
+    private var captureEnd: Task<Void, Never>?
     /// Displays whose Hidden icons were asked for and still being measured:
     /// a withheld pill waits for them, not for the asking.
     private var comingOut: Set<CGDirectDisplayID> = []
@@ -1127,7 +1130,7 @@ final class LiveMirror {
             applyHiddenActivities()
             if isActive { for side in sides { layoutMirrors(side) } }
         }
-        applyMicPill()
+        applyCapturePill()
         // Smooth just chosen with live mode up: the icons are filmed for
         // it now, not at the next cover.
         if isActive, case .slide = AnimationRecipe.recipe(for: appState?.settings.revealAnimation ?? .smooth).entrance {
@@ -4867,41 +4870,50 @@ final class LiveMirror {
         })
     }
 
-    /// The mic pill's settings, with the camera on or off: neither counts
-    /// while it's on.
-    private var micPill: (off: Bool, waits: Bool) {
-        guard let appState, !appState.cameraIsLive else { return (false, false) }
-        let off = !appState.settings.showMicPill
-        return (off, !off && appState.settings.micPillOnReveal)
-    }
-
     /// A setting changed, or the camera or mic went on or off.
-    func applyMicPill() {
-        let (off, waits) = micPill
-        let now = [off, waits, (off || waits) && appState?.micIsLive == true]
-        guard now != appliedMicPill else { return }
-        appliedMicPill = now
-        PelmetLog.log("livemirror: macOS's own pill \(off ? "is turned off for the mic" : waits ? "stays out until a reveal for the mic" : "always shows")")
+    func applyCapturePill() {
+        let source = appState?.captureSource
+        guard let settings = appState?.settings else { return }
+        let camera = settings.capturePill(.camera), mic = settings.capturePill(.mic)
+        let now = [camera.off, camera.waits, mic.off, mic.waits]
+        guard (source, now) != appliedCapturePill else { return }
+        appliedCapturePill = (source, now)
+        captureEnd?.cancel()
+        // Still up well after the camera and mic went off, the pill is for
+        // something else (a shared screen), and that one always shows.
+        captureEnd = source != nil ? nil : Task { [weak self] in
+            try? await Task.sleep(for: AppTiming.capturePillLinger)
+            guard let self, !Task.isCancelled else { return }
+            let left = sides.flatMap(\.mirrors).filter { $0.copy.system && $0.source != nil }
+            guard !left.isEmpty else { return }
+            for mirror in left { mirror.source = nil }
+            PelmetLog.log("livemirror: macOS's own pill is up with the camera and mic off — it shows")
+            withholdSystemPill()
+            if isActive { for side in sides { layoutMirrors(side) } }
+        }
+        let pill = source.map(settings.capturePill) ?? (off: false, waits: false)
+        PelmetLog.log("livemirror: macOS's own pill (\(source.map { "\($0)" } ?? "nothing on")) \(pill.off ? "is turned off" : pill.waits ? "stays out until a reveal" : "shows")")
         withholdSystemPill()
         if isActive { for side in sides { layoutMirrors(side) } }
         appState?.systemPillSettingChanged()
     }
 
-    /// macOS's camera and mic pill by its own settings (#232), for the mic
-    /// alone. Turned off, it is never drawn. "Show while revealed" has it out
-    /// with the Hidden icons, on the bars they are out on, and always on one
-    /// that shows every icon. The real one stays under the cover either way,
-    /// as live mode holds it for as long as the pill is there
-    /// (`PillsOffStandDown`). macOS's dot for the mic is above every cover.
-    /// The camera has no dot, so its pill always shows (Gab, 2026-12-24).
+    /// macOS's camera and mic pill by its own settings (#232), the camera's
+    /// while it's on. Turned off, it is never drawn. "Show while revealed"
+    /// has it out with the Hidden icons, on the bars they are out on, and
+    /// always on one that shows every icon. The real one stays under the
+    /// cover either way, as live mode holds it for as long as the pill is
+    /// there (`PillsOffStandDown`). macOS's dot for the mic is above every
+    /// cover.
     private func withholdSystemPill() {
-        let (off, waits) = micPill
-        let mic = appState?.micIsLive == true
+        guard let appState else { return }
+        let source = appState.captureSource
         for side in sides {
             for mirror in side.mirrors where mirror.copy.system {
-                if mic { mirror.forMic = true }
-                mirror.hidden = off && mirror.forMic
-                mirror.withheld = waits && mirror.forMic && !side.showsAll && (!isOut(side) || comingOut.contains(side.id))
+                mirror.source = source ?? mirror.source
+                let pill = mirror.source.map(appState.settings.capturePill) ?? (off: false, waits: false)
+                mirror.hidden = pill.off
+                mirror.withheld = pill.waits && !side.showsAll && (!isOut(side) || comingOut.contains(side.id))
             }
         }
     }
