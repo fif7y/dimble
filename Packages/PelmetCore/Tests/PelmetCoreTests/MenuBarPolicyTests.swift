@@ -262,4 +262,16 @@ struct MenuBarPolicyTests {
         #expect(!MenuBarPolicy.runsFromApplications(NSHomeDirectory() + "/Applications/SwiftBar.app"))
         #expect(!MenuBarPolicy.runsFromApplications("/Users/someone/Library/Developer/Xcode/DerivedData/cmux/Build/Products/Debug/cmux.app"))
     }
+
+    /// Measured on 27.3, 2026-12-24: OpenClip Dev in ~/Applications left the
+    /// bar with every icon out, the same kind of app in /Applications stayed.
+    @Test func anAppInAHomeFolderIsDroppedWhenHiding() {
+        #expect(MenuBarPolicy.isDroppedWhenHiding("/Users/someone/Applications/OpenClip Dev.app"))
+        #expect(MenuBarPolicy.isDroppedWhenHiding("/Users/Shared/Example.app"))
+        #expect(MenuBarPolicy.isDroppedWhenHiding("/Users/someone/Library/Application Support/iStat Menus/Helper.app"))
+        #expect(!MenuBarPolicy.isDroppedWhenHiding("/Applications/Setapp/Example.app"))
+        #expect(!MenuBarPolicy.isDroppedWhenHiding("/System/Library/CoreServices/MenuBarAgent.app"))
+        // Not measured, so not claimed: Apply still moves its icon.
+        #expect(!MenuBarPolicy.isDroppedWhenHiding("/Library/Application Support/Vendor/Agent.app"))
+    }
 }

@@ -2027,7 +2027,7 @@ final class LiveMirror {
         let model = appState.settings.sectionModel
         let bounds = side.bounds
         let alone = await appState.engine.itemsShownAlone()
-        var hiddenAt: [(x: CGFloat, held: Bool)] = [], visible: CGFloat?
+        var hiddenAt: [(x: CGFloat, held: Bool)] = [], droppedAt: [CGFloat] = [], visible: CGFloat?
         var always: ClosedRange<CGFloat>?
         var drawn: [CGRect] = []
         var drawnIDs: [ItemID] = []
@@ -2053,6 +2053,7 @@ final class LiveMirror {
             }
             walked.append((id, r))
             switch model.section(of: id) {
+            case .hidden where appState.isDroppedWhenHiding(id): droppedAt.append(r.minX)
             case .hidden: hiddenAt.append((r.minX, held != nil))
             case .visible: visible = min(visible ?? r.minX, r.minX)
             case .alwaysHidden:
@@ -2064,7 +2065,7 @@ final class LiveMirror {
                 if held == nil, !alone.contains(id), !alone.contains(id.sectionKey) { drawn.append(r); drawnIDs.append(id) }
             }
         }
-        let hidden = Self.hiddenEdge(hiddenAt, always: drawn, showsAll: side.showsAll)
+        let hidden = Self.hiddenEdge(hiddenAt, dropped: droppedAt, always: drawn, showsAll: side.showsAll)
         // An unreadable bar tells nothing: what was read stands. (On a bar
         // that shows every icon no edge is the «: a cover over every Hidden
         // icon, and the picture now reaches that far.)
@@ -2095,6 +2096,16 @@ final class LiveMirror {
     /// drawn: a hover ended the cover at that « and left their whole width
     /// blank (OpenClip at the «, 243 pt to Fizz, 2026-12-23). A bar that shows
     /// every icon keeps the « in reach.
+    /// `dropped`: Hidden icons no other reveal shows (`isDroppedWhenHiding`).
+    /// Apply can't move them, so one with Always Hidden icons between it and
+    /// the rest stays covered, on every bar: a hover showed it with their
+    /// width blank beside it (OpenClip Dev, 217 pt, 2026-12-24).
+    nonisolated static func hiddenEdge(_ hidden: [(x: CGFloat, held: Bool)], dropped: [CGFloat], always: [CGRect], showsAll: Bool) -> CGFloat? {
+        let edge = hiddenEdge(hidden, always: always, showsAll: showsAll)
+        let beside = dropped.filter { x in !always.contains { $0.midX > x && $0.midX < edge ?? .infinity } }.min()
+        return [edge, beside].compactMap { $0 }.min()
+    }
+
     nonisolated static func hiddenEdge(_ hidden: [(x: CGFloat, held: Bool)], always: [CGRect], showsAll: Bool) -> CGFloat? {
         guard let first = hidden.map(\.x).min(), !showsAll,
               let drawn = hidden.filter({ !$0.held }).map(\.x).min(), first < drawn,

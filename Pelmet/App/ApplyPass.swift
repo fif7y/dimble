@@ -124,7 +124,7 @@ enum ApplyPass {
             frames, trapped: trappedKeys(in: frames, drawn: appState.drawnNow(in: snap)),
             pinned: { MenuBarPolicy.isPinnedAppleHost($0.bundleID) || MenuBarPolicy.isPinnedSystemItem($0) },
             section: { model.section(of: $0) }
-        ).filter { !appState.isImmovable($0) }
+        ).filter { !appState.isImmovable($0) && !appState.isDroppedWhenHiding($0) }
     }
 
     /// Drawn entries the plan skipped as notOnScreen that are not on the bar
@@ -175,7 +175,7 @@ enum ApplyPass {
         let revealed = appState.revealedSectionsForExtras
         let roster = appState.settings.sectionModel.roster
         var frames = primaryFrames(snap, appState: appState).filter { key, _ in
-            guard MenuBarPolicy.isPelmetExtraID(key) else { return true }
+            guard MenuBarPolicy.isPelmetExtraID(key) else { return !appState.isDroppedWhenHiding(key) }
             let section = roster.section(of: key)
             return section == .visible || revealed.contains(section)
         }
@@ -196,7 +196,7 @@ enum ApplyPass {
             // Apply (Vorssaint listed and remembered at 1597, 2026-10-13
             // 22:47:02). Own extras keep their rule above.
             if live.contains(key), frames[key] != nil || MenuBarPolicy.isPelmetExtraID(key) { continue }
-            guard var f = appState.rememberedFrames[key] else { continue }
+            guard !appState.isDroppedWhenHiding(key), var f = appState.rememberedFrames[key] else { continue }
             // Concealed icons slide with the chevron: re-anchor the frame
             // to where the chevron is now (AppState.rememberedChevronMidX).
             if let now = chevronNow, let then = appState.rememberedChevronMidX[key] {
@@ -244,7 +244,10 @@ enum ApplyPass {
         // a Visible stray (2026-10-22 09:13), and once moved past the
         // chevron it lit Apply for the icon it sat before. Only a pass that
         // names it sees it (`AppState.placeRecordingPill`).
-        let bar = barOrder(frames).filter { !MenuBarPolicy.isSectionlessSystemIcon($0) || named.contains($0) }
+        // Nor one macOS drops under every pass (`isDroppedWhenHiding`).
+        let bar = barOrder(frames).filter {
+            (!MenuBarPolicy.isSectionlessSystemIcon($0) || named.contains($0)) && !appState.isDroppedWhenHiding($0)
+        }
         let chevron = appState.pelmetChevronItem(in: snap)?.id.sectionKey
         // The trailing system cluster only pins while it IS the cluster:
         // right of the chevron. A system item the user parked left of it

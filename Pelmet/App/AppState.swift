@@ -774,6 +774,7 @@ final class AppState {
             // list.
             let now = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
             Task { [engine = self?.engine] in await engine?.setRunningBundles(now) }
+            Task { @MainActor [weak self] in self?.droppedWhenHiding = [:] }
             if let capture = (change.newValue ?? []).first(where: { $0.bundleIdentifier == MenuBarPolicy.screenCaptureUIID }) {
                 Task { @MainActor [weak self] in self?.watchRecordingPill(capture) }
             }
@@ -4473,7 +4474,7 @@ final class AppState {
             return
         }
         let frames = ApplyPass.rememberedFrames(snap, appState: self)
-        let known = snap.items.map(\.id.sectionKey) + snap.concealed.map(\.sectionKey)
+        let known = (snap.items.map(\.id.sectionKey) + snap.concealed.map(\.sectionKey)).filter { !isDroppedWhenHiding($0) }
         guard !known.isEmpty, known.allSatisfy({ frames[$0] != nil }) else { return }
         let bar = ApplyPass.barOrder(frames)
         var edits = settings.orderEdits
@@ -4507,15 +4508,7 @@ final class AppState {
     private func pruneSettledOrderEdits() {
         // A walk that read nothing matches anything.
         guard let snapshot, !snapshot.items.isEmpty, !settings.orderEdits.isEmpty else { return }
-        let bar = ApplyPass.barOrder(ApplyPass.rememberedFrames(snapshot, appState: self))
-        // Extras that are not idle are on the bar even while their section
-        // hides them (out of the walk and the concealed set alike).
-        let ownExtras = Set((extras?.managedItemIDs ?? []).filter { extras?.wouldShow($0) == true }.map(\.sectionKey))
-        let settled = OrderEditSettle.settledSections(
-            settings.orderEdits, bar: bar, live: Set(snapshot.items.map(\.id)), concealed: snapshot.concealed,
-            ownBehindOverflow: ownItemsBehindOverflow, ownExtras: ownExtras,
-            itemsAtRest: snapshot.itemsAtRest, roster: settings.sectionModel.roster
-        )
+        let settled = settledSections(in: snapshot)
         guard !settled.isEmpty else { return }
         var edits = settings.orderEdits
         let cleared = Set(settled.flatMap { edits.order[$0] ?? [] })
@@ -4530,6 +4523,23 @@ final class AppState {
             report.skipped.removeAll { cleared.contains($0.item.sectionKey) }
             if report != applyReport { applyReport = report }
         }
+    }
+
+    /// The drawn sections `snap` already reads as drawn.
+    func settledSections(in snap: EngineSnapshot) -> Set<PelmetCore.Section> {
+        let bar = ApplyPass.barOrder(ApplyPass.rememberedFrames(snap, appState: self))
+        // Extras that are not idle are on the bar even while their section
+        // hides them (out of the walk and the concealed set alike).
+        let ownExtras = Set((extras?.managedItemIDs ?? []).filter { extras?.wouldShow($0) == true }.map(\.sectionKey))
+        // One macOS drops counts as off the bar: nothing ever places it, and
+        // an edit beside it stayed pending.
+        return OrderEditSettle.settledSections(
+            settings.orderEdits, bar: bar,
+            live: Set(snap.items.map(\.id).filter { !isDroppedWhenHiding($0) }),
+            concealed: snap.concealed.filter { !isDroppedWhenHiding($0) },
+            ownBehindOverflow: ownItemsBehindOverflow, ownExtras: ownExtras,
+            itemsAtRest: snap.itemsAtRest, roster: settings.sectionModel.roster
+        )
     }
 
     private func pruneOrderEditsForRemovedOwnItems() {
@@ -4631,8 +4641,10 @@ final class AppState {
     /// An icon the bar took down although Pelmet allowed it — the editor
     /// badges it exactly like one that refused to hide: either way Pelmet
     /// can't manage it, and a launcher is the way out. See CollateralTracker.
+    /// One the bar is known to take down (`isDroppedWhenHiding`) says so at
+    /// once: with live mode up nothing is hidden, so nothing is observed.
     func isDestroyedHost(_ id: ItemID) -> Bool {
-        destroyedKeys.contains(id.sectionKey)
+        destroyedKeys.contains(id.sectionKey) || isDroppedWhenHiding(id)
     }
 
     /// The app's running copy lives where macOS can't match it to the
@@ -4643,6 +4655,27 @@ final class AppState {
         else { return false }
         return !MenuBarPolicy.runsFromApplications(path)
     }
+
+    /// An icon macOS takes off the bar whenever Dimble hides, out or not
+    /// (`MenuBarPolicy.isDroppedWhenHiding`). Live mode holds no assertion,
+    /// so it shows there, wherever macOS put it, and no pass can move it:
+    /// Apply's reveal takes it off again. It has no slot: read in one,
+    /// Apply (1) came back after every pass (OpenClip Dev, 2026-12-24).
+    /// Not with extras left alone (that reveal holds no assertion), nor on
+    /// 27.4, which hides by switches.
+    func isDroppedWhenHiding(_ id: ItemID) -> Bool {
+        guard settings.effectiveHideSystemExtras,
+              let bundle = id.bundleID, !PelmetBundle.ownIDs.contains(bundle) else { return false }
+        if let known = droppedWhenHiding[bundle] { return known }
+        guard let path = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.bundleURL?.path
+        else { return false }
+        let dropped = !MenuBarSwitches.fallbackAllowed && MenuBarPolicy.isDroppedWhenHiding(path)
+        droppedWhenHiding[bundle] = dropped
+        return dropped
+    }
+    /// Per bundle, until an app opens or quits: the Apply count asks for
+    /// every icon at every render.
+    @ObservationIgnored var droppedWhenHiding: [String: Bool] = [:]
 
     // MARK: - Effects
 

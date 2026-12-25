@@ -337,6 +337,24 @@ struct LiveStandAsideTests {
         // Out of place but on the bar: it shows, the strays are patched (`gapPlan`).
         #expect(LiveMirror.hiddenEdge([(1190, false), (1461, false)], always: sixAlways, showsAll: false) == 1190)
     }
+
+    /// Gab's bar, 2026-12-24: OpenClip Dev runs from ~/Applications, so only
+    /// live mode shows it, and Apply can't bring it to the others.
+    @Test func anIconMacOSDropsLeavesNoBlankBesideIt() {
+        for showsAll in [false, true] {
+            #expect(LiveMirror.hiddenEdge([(1461, false), (1491, false)], dropped: [1190], always: sixAlways, showsAll: showsAll) == 1461)
+        }
+    }
+
+    @Test func anIconMacOSDropsShowsBesideTheOthers() {
+        #expect(LiveMirror.hiddenEdge([(1461, false)], dropped: [1430], always: [], showsAll: false) == 1430)
+        #expect(LiveMirror.hiddenEdge([(1461, false)], dropped: [1500], always: sixAlways, showsAll: false) == 1461)
+        // One beside them, one past the Always Hidden icons.
+        #expect(LiveMirror.hiddenEdge([(1480, false)], dropped: [1190, 1452], always: sixAlways, showsAll: false) == 1452)
+        #expect(LiveMirror.hiddenEdge([], dropped: [1190], always: [], showsAll: false) == 1190)
+        // The only Hidden icon, the blank beside it all the same: covered.
+        #expect(LiveMirror.hiddenEdge([], dropped: [1190], always: sixAlways, showsAll: false) == nil)
+    }
 }
 
 /// A pill's part read at the screen's corner starts a still that is always

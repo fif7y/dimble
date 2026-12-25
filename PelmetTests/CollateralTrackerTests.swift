@@ -7,6 +7,7 @@
 import Foundation
 import Testing
 import PelmetCore
+import PelmetEngine
 @testable import Pelmet
 
 struct CollateralTrackerTests {
@@ -103,5 +104,82 @@ struct CollateralRowsTests {
     /// one of them needs a name there.
     @Test func everyReplicaIsNamed() {
         #expect(Set(ExtraKind.collateralRows.map(\.kind)) == ExtraKind.collateralReplicas)
+    }
+}
+
+/// An icon the bar takes off whenever Dimble hides (`AppState.isDroppedWhenHiding`).
+@MainActor
+struct DroppedIconPlanTests {
+    /// Live mode shows OpenClip Dev, run from ~/Applications, left of the
+    /// Always Hidden icons; the editor has it between two Hidden ones. Apply
+    /// reveals a bar without it: counted, Apply (1) never went (2026-12-24).
+    @Test(arguments: [true, false]) func anIconMacOSDropsIsNoMove(remembered: Bool) {
+        let appState = AppState()
+        let clip = ItemID(rawValue: "bundle:com.example.clip"), away = ItemID(rawValue: "bundle:com.example.away")
+        let one = ItemID(rawValue: "bundle:com.example.one"), two = ItemID(rawValue: "bundle:com.example.two")
+        appState.settings.hideSystemExtras = true
+        appState.settings.orderEdits = OrderEdits()
+        appState.settings.sectionModel = SectionModel(
+            assignments: [clip: .hidden, one: .hidden, two: .hidden, away: .alwaysHidden],
+            order: [.hidden: [one, clip, two], .alwaysHidden: [away]]
+        )
+        let bar = EngineSnapshot(
+            items: [(clip, 300), (away, 340), (one, 400), (two, 440)].map { id, x in
+                ObservedItem(id: id, frame: CGRect(x: x, y: 0, width: 30, height: 24), appName: nil)
+            },
+            concealed: [], takenAt: .now
+        )
+        func moves() -> [ItemID] { ApplyPass.plan(for: appState, snapshot: bar, remembered: remembered).moves.map(\.item) }
+        appState.droppedWhenHiding[clip.bundleID!] = false
+        #expect(moves() == [clip])
+        appState.droppedWhenHiding[clip.bundleID!] = true
+        #expect(moves() == [])
+        // Extras left alone: Apply's reveal holds nothing back, so it can move it.
+        appState.settings.hideSystemExtras = false
+        appState.settings.extraItems = []
+        #expect(moves() == [clip])
+    }
+
+    /// X dropped after the icon macOS drops, and landed where the bar has it:
+    /// no walk places that icon, and waiting for it kept a plain Apply lit.
+    @Test(arguments: [true, false]) func anEditBesideAnIconMacOSDropsSettles(liveMode: Bool) {
+        let appState = AppState()
+        let clip = ItemID(rawValue: "bundle:com.example.clip"), x = ItemID(rawValue: "bundle:com.example.x")
+        let one = ItemID(rawValue: "bundle:com.example.one"), two = ItemID(rawValue: "bundle:com.example.two")
+        appState.settings.hideSystemExtras = true
+        appState.settings.sectionModel = SectionModel(
+            assignments: [clip: .hidden, one: .hidden, two: .hidden, x: .hidden], order: [.hidden: [one, clip, x, two]]
+        )
+        appState.settings.orderEdits = OrderEdits(
+            order: [.hidden: [one, clip, x, two]], previousOrder: [.hidden: [one, x, clip, two]], dropped: [x]
+        )
+        appState.droppedWhenHiding[clip.bundleID!] = true
+        let placed: [(ItemID, CGFloat)] = (liveMode ? [(clip, 300)] : []) + [(one, 400), (x, 440), (two, 480)]
+        let bar = EngineSnapshot(
+            items: placed.map { ObservedItem(id: $0.0, frame: CGRect(x: $0.1, y: 0, width: 30, height: 24), appName: nil) },
+            concealed: liveMode ? [] : [clip], takenAt: .now
+        )
+        #expect(appState.settledSections(in: bar) == [.hidden])
+    }
+
+    /// Behind macOS's « in live mode, it is no icon Apply can bring out.
+    @Test func anIconMacOSDropsIsNotLeftToApplyBehindTheOverflow() {
+        let appState = AppState()
+        let clip = ItemID(rawValue: "bundle:com.example.clip"), away = ItemID(rawValue: "bundle:com.example.away")
+        let one = ItemID(rawValue: "bundle:com.example.one"), two = ItemID(rawValue: "bundle:com.example.two")
+        appState.settings.hideSystemExtras = true
+        appState.settings.sectionModel = SectionModel(
+            assignments: [clip: .hidden, one: .hidden, two: .hidden, away: .alwaysHidden], order: [.hidden: [one, clip, two]]
+        )
+        let bar = EngineSnapshot(
+            items: [(clip, 300), (one, 304), (away, 380), (two, 440)].map { id, x in
+                ObservedItem(id: id, frame: CGRect(x: x, y: 0, width: 30, height: 24), appName: nil)
+            },
+            concealed: [], takenAt: .now
+        )
+        appState.droppedWhenHiding[clip.bundleID!] = false
+        #expect(ApplyPass.hiddenBehindOverflow(bar, appState: appState) == [clip, one])
+        appState.droppedWhenHiding[clip.bundleID!] = true
+        #expect(ApplyPass.hiddenBehindOverflow(bar, appState: appState) == [one])
     }
 }

@@ -150,6 +150,15 @@ public enum MenuBarPolicy {
     public static func runsFromApplications(_ path: String) -> Bool {
         ["/Applications/", "/System/Applications/"].contains { path.hasPrefix($0) }
     }
+    /// Whether the icon of an app run from `path` leaves the bar whenever
+    /// Dimble hides anything, in a full reveal too. Measured on 27.3
+    /// (2026-12-24): the same signed app stayed from /Applications and its
+    /// subfolders and went from ~/Applications, a build folder and
+    /// /Users/Shared, with a link to it in /Applications too. Places nobody
+    /// measured (/Library's agents) aren't claimed.
+    public static func isDroppedWhenHiding(_ path: String) -> Bool {
+        path.hasPrefix("/Users/")
+    }
     private static let systemAgentRegistry = LockedSet()
     /// Apps that live in CoreServices but whose icon is their own, one the
     /// user switches on: Apple's Script menu (Script Editor › Settings ›
