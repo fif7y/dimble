@@ -49,7 +49,7 @@ enum InstanceGuard {
     }
 
     /// nil when the process is gone.
-    private static func copy(_ pid: pid_t) -> SingleInstance.Copy? {
+    static func copy(_ pid: pid_t) -> SingleInstance.Copy? {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
         var mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]

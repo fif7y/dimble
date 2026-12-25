@@ -78,7 +78,34 @@ public struct LiveActivities: Equatable, Sendable {
     public struct Saved: Codable, Equatable, Sendable {
         public var active: [LiveActivity] = []
         public var ended: [String: Date] = [:]
+        /// Until when the stream had delivered every line, so the next launch
+        /// reads the log from there only. Nil: it can't vouch for the list,
+        /// and all of it is read.
+        public var seenUntil: Date?
         public init() {}
+
+        /// Lets go of what an agent before the running one announced: its end
+        /// lines are older than what a launch reads, and after a restart the
+        /// new agent can have the old one's pid. What still runs it announces
+        /// again.
+        public mutating func drop(announcedBefore agentStarted: Date) {
+            active.removeAll { $0.startedAt < agentStarted.addingTimeInterval(-LiveActivities.margin) }
+        }
+    }
+
+    /// For lines the stream still had to deliver, and a clock set after the
+    /// agent started. Reading a line twice changes nothing.
+    static let margin: TimeInterval = 60
+
+    /// From when a launch has to read the log. Eight hours of it took 19 to
+    /// 47 s after a day of builds, the last minute under one (2026-12-24).
+    /// Nothing the running MenuBarAgent shows is older than itself, which
+    /// makes it short after a restart too.
+    public static func replayStart(_ saved: Saved, agentStarted: Date?, now: Date) -> Date {
+        var from = now.addingTimeInterval(-lifetime)
+        if let seen = saved.seenUntil, seen <= now { from = max(from, seen.addingTimeInterval(-margin)) }
+        if let started = agentStarted, started <= now { from = max(from, started.addingTimeInterval(-margin)) }
+        return from
     }
 
     public var saved: Saved {

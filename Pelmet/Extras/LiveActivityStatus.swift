@@ -6,9 +6,10 @@
 // (the session and chrono services check private entitlements). The agent
 // does narrate each one's start and end to the unified log, naming the app
 // (`LiveActivities`), so one `log stream` child follows those lines the way
-// FocusStatus follows donotdisturbd, and `log show` replays the last eight
-// hours at boot: no activity runs longer. The replay can miss lines the stream
-// delivered, so what the stream saw is saved and folded into it
+// FocusStatus follows donotdisturbd, and `log show` replays at boot what was
+// logged since the last launch's stream (`LiveActivities.replayStart`), the last
+// eight hours at most: no activity runs longer. The replay can miss lines the
+// stream delivered, so what the stream saw is saved and folded into it
 // (`LiveActivities.Saved`). What's left over from before this launch is checked
 // against the bar (`noPillFound`).
 
@@ -52,7 +53,7 @@ enum LiveActivityNames {
 final class LiveActivityStatus {
     private(set) var activities = LiveActivities() {
         didSet {
-            if activities.saved != oldValue.saved { Self.save(activities.saved) }
+            if activities.saved != oldValue.saved { save() }
             guard activities.active != oldValue.active else { return }
             onChange?()
             scheduleExpiry()
@@ -67,8 +68,16 @@ final class LiveActivityStatus {
     private var stopped = false
     /// Live lines that land while the replay is still reading the log: they
     /// are newer than it, so they fold in on top of it.
-    private var recovering = false
+    private var recovering: Bool { replays > 0 }
+    /// Replays still reading: the boot's can still be when the stream ends
+    /// and the gap's starts, and the list is whole once both are in.
+    private var replays = 0
     private var pending: [Entry] = []
+    /// The bar's verdict took something off the list (`noPillFound`): the
+    /// next launch asks the whole log again.
+    private var doubted = false
+    /// The list has every line up to now: the replay is in, the stream up.
+    private var vouched: Bool { stream != nil && !recovering && !doubted }
     /// The growing wait between reopening the stream, reset by a stream
     /// that stayed up (`StreamRestartBackoff`).
     private var backoff = StreamRestartBackoff()
@@ -106,6 +115,7 @@ final class LiveActivityStatus {
     }
 
     func stop() {
+        if vouched { save() }
         stopped = true
         pending = []
         expiry?.cancel()
@@ -128,36 +138,47 @@ final class LiveActivityStatus {
 
     // MARK: Boot
 
-    /// Replays the last eight hours, then lets go of what the running agent
-    /// can't still be showing: one past its lifetime, one a MenuBarAgent
-    /// that has since gone announced (the Mac restarted, the agent died
-    /// before its end lines). This Mac's log kept these lines ~21 hours
-    /// (2026-10-27), so eight is always on record; reading them took 2.1s.
+    /// Folds what was logged since the last launch's stream into the list it
+    /// saved, then lets go of what the running agent can't still be showing:
+    /// one past its lifetime, one a MenuBarAgent that has since gone
+    /// announced (the Mac restarted, the agent died before its end lines).
+    /// Without a list to go on it reads the last eight hours, always on
+    /// record: this Mac's log kept these lines ~21 hours (2026-10-27).
     /// With `since` (a stream that ended and is being reopened) only the
     /// lines from then are read, folded into what is known: an end line the
-    /// gap swallowed is all the replay is for. It runs at background QoS:
-    /// the eight hours measured 2.7s, 0.7s of CPU and 379 MB at peak
-    /// (2026-10-28).
+    /// gap swallowed is all the replay is for. It runs at utility QoS: eight
+    /// hours took 46 s at background and 10.5 s at utility after a day of
+    /// builds (2026-12-24), and 379 MB at peak (2026-10-28).
     private func recover(since: Date?) {
-        recovering = true
-        let window = since.map { "\(min(8 * 60 * 60, Int(Date().timeIntervalSince($0)) + 5))s" } ?? "8h"
-        Task.detached(priority: .background) { [weak self] in
+        replays += 1
+        var last = since == nil ? Self.loadSaved() : LiveActivities.Saved()
+        let agentStarted = Self.agentPID().flatMap(InstanceGuard.copy).map { Date(timeIntervalSince1970: $0.startedAt) }
+        if let agentStarted { last.drop(announcedBefore: agentStarted) }
+        let saved = last
+        let opened = Date()
+        let from = since?.addingTimeInterval(-5) ?? LiveActivities.replayStart(saved, agentStarted: agentStarted, now: opened)
+        let window = "\(min(Int(LiveActivities.lifetime), Int(opened.timeIntervalSince(from)) + 1))s"
+        Task.detached(priority: .utility) { [weak self] in
             let entries = FocusStatus.run(["show", "--last", window, "--style", "ndjson", "--predicate", Self.predicate],
-                                          qualityOfService: .background)
+                                          qualityOfService: .utility)
                 .compactMap(Self.entry(in:))
+            let took = String(format: "%.1f", Date().timeIntervalSince(opened))
             await MainActor.run { [weak self] in
                 guard let self, !self.stopped else { return }
                 var replayed = since == nil ? LiveActivities() : self.activities
+                // Under the replay, whose lines can be about what it holds,
+                // and on top of it, for what the log lost.
+                replayed.merge(saved)
                 for entry in entries { replayed.read(entry.message, at: entry.date, agent: entry.agent) }
                 // A stream gap can have swallowed an end the store lost too.
-                replayed.merge(since == nil ? Self.loadSaved() : LiveActivities.Saved())
+                replayed.merge(saved)
                 let dropped = replayed.prune(now: Date(), agent: Self.agentPID())
                 for entry in self.pending { replayed.read(entry.message, at: entry.date, agent: entry.agent) }
-                self.pending = []
-                self.recovering = false
+                self.replays -= 1
+                if !self.recovering { self.pending = [] }
                 if since == nil {
                     Self.addDebugActivity(to: &replayed)
-                    PelmetLog.log("liveactivity: boot \(Self.describe(replayed))\(dropped ? " (ended ones the log never closed dropped)" : "")\(entries.isEmpty ? ", nothing on record" : "")")
+                    PelmetLog.log("liveactivity: boot \(Self.describe(replayed))\(dropped ? " (ended ones the log never closed dropped)" : "") (\(entries.count) line(s) of the last \(window), read in \(took)s)")
                 } else {
                     PelmetLog.log("liveactivity: replayed the last \(window) after the stream ended — \(Self.describe(replayed))\(dropped ? " (ended ones the log never closed dropped)" : "")")
                 }
@@ -170,6 +191,7 @@ final class LiveActivityStatus {
     func noPillFound() {
         var next = activities
         guard next.dropFromBefore() else { return }
+        doubted = true
         PelmetLog.log("liveactivity: no pill for what came from before this launch — \(Self.describe(next))")
         activities = next
     }
@@ -180,9 +202,11 @@ final class LiveActivityStatus {
         debugHost == nil && (UserDefaults.standard.string(forKey: "pelmet.debug.fakeLiveActivity") ?? "").isEmpty
     }
 
-    private static func save(_ saved: LiveActivities.Saved) {
-        guard savesState, let data = try? JSONEncoder().encode(saved) else { return }
-        UserDefaults.standard.set(data, forKey: savedKey)
+    private func save() {
+        var saved = activities.saved
+        saved.seenUntil = vouched ? Date() : nil
+        guard Self.savesState, let data = try? JSONEncoder().encode(saved) else { return }
+        UserDefaults.standard.set(data, forKey: Self.savedKey)
     }
 
     private static func loadSaved() -> LiveActivities.Saved {

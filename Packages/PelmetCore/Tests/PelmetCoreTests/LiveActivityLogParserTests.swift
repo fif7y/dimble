@@ -305,6 +305,68 @@ struct LiveActivityLogParserTests {
         #expect(learned.isEmpty)
     }
 
+    // MARK: How much of the log a launch reads
+
+    private static func saved(until: Date?) -> LiveActivities.Saved {
+        var saved = LiveActivities.Saved()
+        saved.seenUntil = until
+        return saved
+    }
+
+    @Test func aLaunchReadsOnFromWhereTheLastOneStopped() {
+        let now = Self.t0
+        let from = LiveActivities.replayStart(Self.saved(until: now.addingTimeInterval(-10)), agentStarted: nil, now: now)
+        #expect(now.timeIntervalSince(from) == 70)
+    }
+
+    @Test func aListNothingVouchesForReadsItAll() {
+        let now = Self.t0
+        for seen in [nil, now.addingTimeInterval(60), now.addingTimeInterval(-20 * 3600)] as [Date?] {
+            let from = LiveActivities.replayStart(Self.saved(until: seen), agentStarted: nil, now: now)
+            #expect(now.timeIntervalSince(from) == LiveActivities.lifetime)
+        }
+    }
+
+    @Test func nothingBeforeTheRunningAgentIsRead() {
+        // The first launch after a restart, the last one hours before it.
+        let now = Self.t0
+        let from = LiveActivities.replayStart(Self.saved(until: now.addingTimeInterval(-5 * 3600)),
+                                              agentStarted: now.addingTimeInterval(-20), now: now)
+        #expect(now.timeIntervalSince(from) == 80)
+    }
+
+    @Test func anActivityFromBeforeARestartIsNotTakenOver() {
+        // The new agent can have the old one's pid, and the end lines are too old to be read.
+        var last = Self.saved([Self.created])
+        last.drop(announcedBefore: Self.t0.addingTimeInterval(-3600))
+        #expect(last.active.count == 1)
+        last.drop(announcedBefore: Self.t0.addingTimeInterval(3600))
+        #expect(last.active.isEmpty)
+    }
+
+    /// The launch's order: the saved list, the lines since, the list again.
+    private static func launch(_ last: LiveActivities.Saved, _ lines: [String]) -> LiveActivities {
+        var next = LiveActivities()
+        next.merge(last)
+        _ = read(lines, into: &next, at: t0.addingTimeInterval(60))
+        next.merge(last)
+        return next
+    }
+
+    @Test func whatHappenedBetweenTwoLaunchesCounts() {
+        let last = Self.saved([Self.descriptor, Self.created])
+        #expect(Self.launch(last, []).active.map(\.id) == ["A1B2C3D4"])
+        #expect(Self.launch(last, [Self.departed]).active.isEmpty)
+        #expect(Self.launch(last, ["Create client element for Live Activity: B1B2C3D4"]).active.map(\.id) == ["A1B2C3D4", "B1B2C3D4"])
+        // Refused outright: that line names the app and no id, so only a list that knows the app can take it off.
+        #expect(Self.launch(last, ["Not showing remote live activity from com.example.orders: state=denied"]).active.isEmpty)
+    }
+
+    @Test func aListFromBeforeSeenUntilStillReads() throws {
+        let old = Data(#"{"active":[],"ended":{}}"#.utf8)
+        #expect(try JSONDecoder().decode(LiveActivities.Saved.self, from: old).seenUntil == nil)
+    }
+
     @Test func savedStateSurvivesCoding() throws {
         let saved = Self.saved([Self.descriptor, Self.created])
         let data = try JSONEncoder().encode(saved)
