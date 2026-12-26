@@ -5816,7 +5816,7 @@ final class LiveMirror {
             guard let self else { return }
             self.dimRetake = nil
             self.backdropGeneration += 1
-            await self.backdropMayHaveChanged("the bar's dim changed")
+            await self.backdropMayHaveChanged("the bar's dim changed", sparesCard: true)
         }
     }
 
@@ -5951,10 +5951,14 @@ final class LiveMirror {
         alone.contents = side.shade?.over(clean, at: x...(x + alone.bounds.width)) ?? clean
     }
 
-    private func backdropMayHaveChanged(_ reason: String) async {
+    /// `sparesCard`: a retake closes an open card, so it waits for the card to
+    /// close. For the dim: it changes as a display becomes the active one, and
+    /// the next click there is often on a pill, whose card was gone in a second.
+    private func backdropMayHaveChanged(_ reason: String, sparesCard: Bool = false) async {
         try? await Task.sleep(for: .milliseconds(300))
         guard isActive, !handingOver, !entering, !exiting else { return }
         // A full-screen app took a bar: the loop's next turn leaves, there is
+        while sparesCard, isActive, await cardProbe().open { try? await Task.sleep(for: .milliseconds(500)) }
         // nothing to film.
         guard barGoneWhy(maxAge: 0) == nil else { return }
         PelmetLog.log("livemirror: cover retake — \(reason)")
