@@ -391,26 +391,7 @@ final class ExtrasManager {
             status.stop()
             sharePlayStatus = nil
         }
-        // Live mode mirrors macOS's camera and mic pill too, so it needs the
-        // same edge even when neither item is on the bar.
-        let needsCameraMonitor = newSpecs.contains {
-            $0.kind == .cameraMicIndicator || $0.kind == .mediaControls
-        } || (appState?.settings.showLiveActivities == true && ScreenRecordingAccess.isGranted)
-        if needsCameraMonitor, cameraMicMonitor == nil {
-            cameraMicMonitor = CameraMicMonitor { [weak self] in
-                self?.appState?.cameraOrMicChanged()
-                self?.applyCurrent()
-                self?.liveActivityChanged()
-            }
-            // `poll()` runs inside that init, before the property it is
-            // assigned to exists: a camera already live at launch reads as
-            // off there, so live mode is told here instead.
-            appState?.cameraOrMicChanged()
-            liveActivityChanged()
-        } else if !needsCameraMonitor {
-            cameraMicMonitor?.stop()
-            cameraMicMonitor = nil
-        }
+        syncCameraMonitor()
         applyCurrent()
     }
 
@@ -1278,6 +1259,33 @@ final class ExtrasManager {
 
     func screenRecordingChanged() {
         syncLiveActivityWatcher()
+        syncCameraMonitor()
+        // A camera or mic on all along sends no edge of its own now, and
+        // live mode stayed off until it went off and on again (#233).
+        if ScreenRecordingAccess.isGranted { liveActivityChanged() }
+    }
+
+    private func syncCameraMonitor() {
+        // Live mode mirrors macOS's camera and mic pill too, so it needs the
+        // same edge even when neither item is on the bar.
+        let needsCameraMonitor = specs.values.contains {
+            $0.kind == .cameraMicIndicator || $0.kind == .mediaControls
+        } || (appState?.settings.showLiveActivities == true && ScreenRecordingAccess.isGranted)
+        if needsCameraMonitor, cameraMicMonitor == nil {
+            cameraMicMonitor = CameraMicMonitor { [weak self] in
+                self?.appState?.cameraOrMicChanged()
+                self?.applyCurrent()
+                self?.liveActivityChanged()
+            }
+            // `poll()` runs inside that init, before the property it is
+            // assigned to exists: a camera already live at launch reads as
+            // off there, so live mode is told here instead.
+            appState?.cameraOrMicChanged()
+            liveActivityChanged()
+        } else if !needsCameraMonitor {
+            cameraMicMonitor?.stop()
+            cameraMicMonitor = nil
+        }
     }
 
     /// Live mode started or stopped mirroring macOS's own pill. The Camera

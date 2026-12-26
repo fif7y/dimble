@@ -407,6 +407,15 @@ struct PillStrayPartTests {
         #expect(CoverStart.left(ofPill: -763, picture: -800, menus: -700) == -696)
     }
 
+    /// At the picture's end the cover can't start any further left: the one
+    /// up stays. It was built again at every read (2026-12-26, display 4).
+    @Test func aCoverThatCannotGrowIsNotBuiltAgain() {
+        let stuck = CoverStart.left(ofPill: -829, picture: -824, menus: nil)
+        #expect(!CoverStart.grows(from: -824, to: stuck))
+        #expect(!CoverStart.grows(from: -824, to: CoverStart.left(ofPill: -829, picture: -900, menus: -820)))
+        #expect(CoverStart.grows(from: -648, to: CoverStart.left(ofPill: -763, picture: -800, menus: nil)))
+    }
+
     /// A slow round is no reason to miss a new activity.
     @Test func pillsAreLookedForByTheClock() {
         let start = Date(timeIntervalSince1970: 0), eager = start.addingTimeInterval(PillLook.eager)

@@ -114,6 +114,24 @@ struct EmptiedPictureTests {
         #expect(!ConcealGhostOverlay.sameBar(snap(frame, width: 20, pattern), as: picture, leftOf: 1011))
     }
 
+    /// A cover on each display is no transition, one over another is.
+    @Test func coversOnSeparateDisplaysDoNotStack() {
+        let one = CGRect(x: 1012, y: 1081, width: 632, height: 38), left = CGRect(x: -982, y: 1407, width: 780, height: 30)
+        let past = CGRect(x: 1644, y: 1081, width: 40, height: 38)
+        #expect(!ConcealGhostOverlay.stacked([one, left, past]))
+        #expect(ConcealGhostOverlay.stacked([one, left, one.insetBy(dx: 100, dy: 0)]))
+        #expect(!ConcealGhostOverlay.stacked([]))
+    }
+
+    @Test func anIconStillSlidingIsNotInBothFilms() {
+        let bar: (Int) -> UInt8 = { UInt8($0 * 5) }
+        func icon(at x: Int) -> ConcealGhostOverlay.BarSnapshot { snap(frame) { (x..<x + 8).contains($0) ? 255 : bar($0) } }
+        #expect(!ConcealGhostOverlay.sameIcons(icon(at: 4), icon(at: 10), leftOf: 1020), "half way out")
+        #expect(!ConcealGhostOverlay.sameIcons(snap(frame, bar), icon(at: 4), leftOf: 1020), "gone in the next")
+        #expect(ConcealGhostOverlay.sameIcons(icon(at: 4), icon(at: 4), leftOf: 1020), "one that stays")
+        #expect(ConcealGhostOverlay.sameIcons(icon(at: 28), snap(frame, bar), leftOf: 1013), "macOS's pill, right of it")
+    }
+
     @Test func aFilmOfAnotherStretchIsRefused() {
         let picture = snap(frame) { _ in 9 }
         #expect(ConcealGhostOverlay.emptied(picture, from: 1011, with: snap(frame.offsetBy(dx: 2, dy: 0)) { _ in 200 }) == nil)

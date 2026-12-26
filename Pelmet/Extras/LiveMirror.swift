@@ -170,6 +170,12 @@ nonisolated enum CoverStart {
     static func left(ofPill pill: CGFloat, picture: CGFloat, menus: CGFloat?) -> CGFloat {
         max(pill - 12, picture, menus.map { $0 + 4 } ?? picture)
     }
+
+    /// Whether a new cover from `left` would reach further than the one up. At
+    /// the picture's end or the menus' it can't, and the same cover was built
+    /// again at every read, 22 times a minute, for as long as the pill stood
+    /// there (2026-12-26).
+    static func grows(from cover: CGFloat, to left: CGFloat) -> Bool { left < cover - 0.5 }
 }
 
 /// When a display's pills are looked for again. By the clock, not by the
@@ -2796,16 +2802,19 @@ final class LiveMirror {
     /// drew at 1480), and a wrong edge would smear real icons away.
     private func measureSystemPill(_ side: Side, left: CGFloat, right: CGFloat) async {
         side.systemPillEdge = nil
-        guard appState != nil, !side.showsAll else { return }
+        // (Under the anchor a display that shows every icon is filmed bare.)
+        guard appState != nil, !side.showsAll || !underAnchor else { return }
         let bounds = side.bounds
+        // This display's own copies, where they stand on it. Moved over by its
+        // offset from the main one, none was ever inside a side display's
+        // cover, and its picture kept the pill.
         let found = await Task.detached(priority: .userInitiated) {
             PillProbe.pills(in: bounds).filter(\.system)
         }.value
-        let shift = side.screen.frame.maxX - primaryMaxX
-        guard let edge = found.map({ $0.frame.minX + shift }).filter({ $0 > left + 8 && $0 < right }).min()
+        guard let edge = found.map(\.frame.minX).filter({ $0 > left + 8 && $0 < right }).min()
         else {
             if !found.isEmpty {
-                PelmetLog.log("livemirror: display \(side.id) macOS's own pill reads at \(found.map { Int($0.frame.minX + shift) }) — outside the cover \(Int(left))..\(Int(right)), the picture keeps it")
+                PelmetLog.log("livemirror: display \(side.id) macOS's own pill reads at \(found.map { Int($0.frame.minX) }) — outside the cover \(Int(left))..\(Int(right)), the picture keeps it")
             }
             return
         }
@@ -3221,6 +3230,16 @@ final class LiveMirror {
                     await self.exit("display \(Self.list(back))'s bar is drawn again, with no cover there")
                     return
                 }
+                // A retake is on (leaving full screen changes the Space too) and
+                // calls itself off, but only once its stand-ins are up: 3 s
+                // with every icon on that bar. Hidden again now, under the
+                // covers the others have.
+                if !back.isEmpty, self.retaking, self.assertionDropped, Date().timeIntervalSince(self.barsBackSince ?? .distantPast) > 0.3 {
+                    PelmetLog.log("livemirror: display \(Self.list(back))'s bar is drawn again during a retake — the assertion comes back now")
+                    self.assertionDropped = false
+                    self.patchesLeave()
+                    await self.appState?.engine.holdLift(false)
+                }
                 if let id = Self.pointerAtTop(NSEvent.mouseLocation, of: Self.frames(self.stoodAside), within: Self.barRevealEdge) {
                     if self.asideHit == nil {
                         self.retryNotBefore = Date().addingTimeInterval(Self.barBackQuietSettle)
@@ -3420,6 +3439,36 @@ final class LiveMirror {
         return nil
     }
 
+    /// The Hidden icons slide out of the bar for a moment after the assertion
+    /// is up, and nothing on AX says so: a picture taken then held them half
+    /// way, over one another, for as long as live mode ran (at launch, with a
+    /// Live Activity on). Filmed again until two films in a row show the same,
+    /// while the bar settles anyway. An icon that stays is in both. `swap`:
+    /// the assertion's change the first one was taken under; after another
+    /// the bar may hold every icon, standing still.
+    private func filmUntilStill(_ side: Side, of rect: CGRect?, since swap: Date?, right: CGFloat) async {
+        guard let appState, let rect else { return }
+        let left = rect.minX + side.screen.frame.maxX - primaryMaxX
+        for _ in 0..<4 {
+            guard let was = side.picture, let now = await ConcealGhostOverlay.snapshotSet(
+                of: rect, excludingOwnWindows: true, displays: [side.id], bare: false, liveMirror: true).first,
+                await appState.engine.lastSwap == swap, startStands(side) else { return }
+            let clear = [right, side.aloneRun?.lowerBound, side.systemPillEdge.map { $0 - 4 }].compactMap { $0 }.min()!
+            if ConcealGhostOverlay.sameIcons(now, was, leftOf: clear) { return }
+            PelmetLog.log("livemirror: display \(side.id) the bar still moved in its picture — filmed again")
+            side.picture = now
+            side.pictureAt = Date()
+            if side.aloneRun != nil { await measureAlone(side, left: left, right: right) }
+            await measureSystemPill(side, left: left, right: right)
+        }
+    }
+
+    /// Whether the start `side` belongs to still goes on: a start called off
+    /// drops its sides, a reveal is about to.
+    private func startStands(_ side: Side) -> Bool {
+        !standDown && pendingReveal == nil && sides.contains { $0 === side }
+    }
+
     private func barChangedUnderPicture(since swap: Date, _ side: Side) async -> Bool {
         guard let appState, !underAnchor, await appState.engine.lastSwap != swap else { return false }
         PelmetLog.log("livemirror: display \(side.id) the bar changed while its picture was taken — again")
@@ -3446,6 +3495,7 @@ final class LiveMirror {
         var fresh: Set<CGDirectDisplayID> = []
         // What each picture was taken of, and which are the empty bar already.
         var filmed: [CGDirectDisplayID: CGRect] = [:]
+        var filmedSince: [CGDirectDisplayID: Date] = [:]
         var bare: Set<CGDirectDisplayID> = []
         for side in sides {
             // A retake comes back to a bar whose Hidden icons may have moved.
@@ -3493,6 +3543,7 @@ final class LiveMirror {
                 let reach = side.showsAll && underAnchor ? max(right, chevronMinX(chevron, on: side) - 1) : right
                 let rect = CGRect(x: left - shift, y: 0, width: reach - left, height: 40)
                 filmed[side.id] = rect
+                filmedSince[side.id] = swap
                 let isBare = underAnchor
                 if isBare { bare.insert(side.id) } else { bare.remove(side.id) }
                 // Under the anchor the hidden icons are out on the bar: the bare
@@ -3519,9 +3570,12 @@ final class LiveMirror {
         defer { shading.cancel() }
         // The same stretch with no icon on it, to put where a picture caught
         // what it mustn't keep (below).
+        let line = chevron
         let emptying = Task { @MainActor in
             var empty: [CGDirectDisplayID: ConcealGhostOverlay.BarSnapshot] = [:]
             await onEverySide(sides.filter { fresh.contains($0.id) && !bare.contains($0.id) }) { side in
+                await self.filmUntilStill(side, of: filmed[side.id], since: filmedSince[side.id], right: self.coverEnd(line, on: side) - 1)
+                guard self.startStands(side) else { return }
                 empty[side.id] = await ConcealGhostOverlay.snapshotSet(
                     of: filmed[side.id], excludingOwnWindows: true, displays: [side.id], bare: true, liveMirror: true).first
             }
@@ -3663,6 +3717,9 @@ final class LiveMirror {
         // A full-screen app took a bar while the pills came back: a cover
         // built now would sit over it.
         if let gone = barGoneWhy(maxAge: 0) { await abort("\(gone) (settled)"); return }
+        // `watchStoodAside` brought it back under a retake, and the bar it was
+        // for is gone again: nothing would let it go a second time.
+        guard assertionDropped else { await abort("the assertion came back (settled)"); return }
         unreadRoom()
         if await leaveIfNoRoom() { return }
         // 4. The cover shrinks to the « where it is now; the pill is drawn.
@@ -4361,8 +4418,10 @@ final class LiveMirror {
         // Wider than the cover starts: the pill lies left of it.
         if let leftmost = live.map(\.tree.frame.minX).min(), leftmost < side.coverMinX + 4, let picture = side.picture {
             let left = CoverStart.left(ofPill: leftmost, picture: picture.windowFrame.minX + ConcealGhostOverlay.capturePadding, menus: side.menusRight)
-            PelmetLog.log("livemirror: re-measure — pill left \(Int(leftmost)) is outside the cover \(Int(side.coverMinX))")
-            buildCover(side, left: left, right: side.coverMaxX, why: "pill left of the cover")
+            if CoverStart.grows(from: side.coverMinX, to: left) {
+                PelmetLog.log("livemirror: re-measure — pill left \(Int(leftmost)) is outside the cover \(Int(side.coverMinX))")
+                buildCover(side, left: left, right: side.coverMaxX, why: "pill left of the cover")
+            }
         }
         layoutMirrors(side)
         // A kept still of the same look stands in for a capture.
@@ -5668,7 +5727,8 @@ final class LiveMirror {
         }
     }
 
-    /// Covers are checked about every second, every 50ms while a transition
+    /// Covers are checked about every second, every 0.25 s while the user is
+    /// at the Mac (Sconce opens over them), every 50ms while a transition
     /// runs. Mission Control is watched on its own, faster rest (`keeperRest`).
     private func startOrderKeeper() {
         guard orderKeeper == nil else { return }
@@ -5677,9 +5737,9 @@ final class LiveMirror {
             var lastEnforce = Date.distantPast
             while !Task.isCancelled {
                 guard let self else { return }
-                let busy = ConcealGhostOverlay.coverCount > 1 || self.entering || self.exiting || self.handingOver
+                let busy = ConcealGhostOverlay.coversStack || self.entering || self.exiting || self.handingOver
                 if self.isActive { self.watchMissionControl() }
-                let every: TimeInterval = busy ? 0.05 : (self.isActive ? 1.2 : 1.0)
+                let every: TimeInterval = busy ? 0.05 : !self.isActive ? 1.0 : Self.secondsSinceInput() < 3 ? 0.25 : 1.2
                 if ConcealGhostOverlay.coverCount > 0, Date().timeIntervalSince(lastEnforce) >= every - 0.01,
                    !self.coverLifted || ConcealGhostOverlay.coverCount > 1 {
                     lastEnforce = Date()
@@ -6092,7 +6152,6 @@ final class LiveMirror {
         // wait that lifts a cover) the pictures are taken, the old cover
         // staying up until the new one is.
         assertionDropped = false
-        standDown = false
         patchesLeave()
         await appState.engine.holdLift(false)
         PelmetLog.log("livemirror: retake — assertion back at \(ms())ms")
@@ -6104,6 +6163,16 @@ final class LiveMirror {
         await appState.waitUntilQuiesced(interval: 0.15, deadline: 1, poll: .milliseconds(30))
         PelmetLog.log("livemirror: retake — bar bare at \(ms())ms")
         await readLine()
+        // With the icon off the line is a Visible icon off the walk, and one
+        // that caught the bar mid-slide has none: walked again, a few times at
+        // most. Called off here, live mode was away for 5s and a whole start.
+        var walks = 0
+        while appState.lineIsAnIcon, appState.hiddenLineFrame == nil, walks < 3, desired, !standDown, pendingReveal == nil {
+            walks += 1
+            try? await Task.sleep(for: .milliseconds(300))
+            await readLine()
+        }
+        if walks > 0 { PelmetLog.log("livemirror: retake — the line \(appState.hiddenLineFrame == nil ? "is missing" : "came back") after \(walks) more walk(s)") }
         guard desired else { return }
         if let issue = prepIssue() { await abort("\(issue) (retake)"); return }
         guard let chevron = appState.hiddenLineFrame,

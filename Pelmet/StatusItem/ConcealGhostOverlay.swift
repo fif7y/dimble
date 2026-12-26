@@ -1130,6 +1130,23 @@ final class ConcealGhostOverlay {
         return off <= count * 3
     }
 
+    /// Whether two films of one stretch show the same icons left of `x`: one
+    /// that was sliding away in the first is elsewhere in the next, or gone.
+    static func sameIcons(_ a: BarSnapshot, _ b: BarSnapshot, leftOf x: CGFloat) -> Bool {
+        let w = a.image.width, h = a.image.height
+        guard a.windowFrame == b.windowFrame, b.image.width == w, b.image.height == h,
+              let p = rgba(a.image, width: w, height: h), let q = rgba(b.image, width: w, height: h) else { return true }
+        let end = min(w, Int((x - a.windowFrame.minX) * CGFloat(w) / a.windowFrame.width))
+        var moved = 0
+        for cx in 0..<max(0, end) where (0..<h).contains(where: { y in
+            (0..<3).reduce(0) { $0 + abs(Int(p.pointer[y * p.stride + cx * 4 + $1]) - Int(q.pointer[y * q.stride + cx * 4 + $1])) } > 90
+        }) {
+            moved += 1
+            if moved > 4 { return false }
+        }
+        return true
+    }
+
     /// The nearest column at or left of `x` that is bar background, within
     /// `limit` pixels. The bar's top rows are background wherever a cover
     /// reaches — a pill's capsule is inset a few points from the bar's top
@@ -1597,6 +1614,15 @@ final class ConcealGhostOverlay {
     /// once and again shortly after, not at its next idle tick.
     static var onNewCover: (() -> Void)?
     static var coverCount: Int { registry.allObjects.filter { !$0.finished }.count }
+    /// One cover over another: a transition is on. A cover on each display is
+    /// none, though counted as one it had the window list read 20 times a
+    /// second for as long as live mode ran, 6% of a core (2026-12-26).
+    static var coversStack: Bool { stacked(registry.allObjects.filter { !$0.finished }.map(\.window.frame)) }
+    nonisolated static func stacked(_ frames: [CGRect]) -> Bool {
+        frames.indices.contains { i in
+            frames[(i + 1)...].contains { let over = $0.intersection(frames[i]); return over.width > 1 && over.height > 1 }
+        }
+    }
 
     /// Puts every cover that sits above a foreign surface back below it;
     /// says which it moved.
