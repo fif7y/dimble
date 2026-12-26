@@ -69,6 +69,7 @@ final class TransitionCoordinator {
 
     private func backdropSignal() {
         backdropMayHaveChanged()
+        appState?.liveMirror.windowsMayHaveMoved()
         // Anchored, also a bar back from full screen with nothing held.
         if anchored || !held.isEmpty { refreshHeldOnceSettled() }
     }

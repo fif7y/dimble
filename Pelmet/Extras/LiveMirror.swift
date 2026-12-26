@@ -821,7 +821,7 @@ final class LiveMirror {
         /// cover's end, which an always-show bar doesn't re-measure each
         /// tick (a Hidden app quitting slides the icons, not the end).
         var drawnHiddenEdge: CGFloat?
-        var patch:(set: ConcealGhostOverlay.GhostSet, spans: [ClosedRange<CGFloat>], pictureAt: Date)?
+        var patch:(set: ConcealGhostOverlay.GhostSet, spans: [ClosedRange<CGFloat>], drawnAt: Date)?
         var strayNote = ""
         /// Every icon the last walk read on this bar, and how many walks
         /// there have been: the keeper hears each one once (`coverStrays`).
@@ -914,7 +914,16 @@ final class LiveMirror {
         /// moves (an extra coming or going), and the mirrors stand left of
         /// them, where macOS puts the pills.
         var aloneRun: ClosedRange<CGFloat>?
-        var alone: CALayer?
+        var alone: CALayer? {
+            didSet {
+                aloneClean = alone?.contents.map { $0 as! CGImage }
+                aloneShaded = nil
+            }
+        }
+        /// `alone` as it was cut, with no window's shade on it, and which
+        /// shade its contents have, for where on the bar.
+        var aloneClean: CGImage?
+        var aloneShaded: (at: Date, x: CGFloat)?
         var aloneAttached = false
         /// The icons in that run: their AX identifier, where the layer has
         /// them (x from the run's left end, points) and what they said. A
@@ -930,6 +939,18 @@ final class LiveMirror {
         var systemPillEdge: CGFloat?
         /// When the picture was taken, and under which backdrop.
         var pictureAt = Date()
+        /// What the windows under this bar cast on it now, drawn over the
+        /// picture wherever it is shown (`followShade`), and for which.
+        var shade: WindowShade?
+        var shadeKey: ShadeKey?
+        var shadeAt = Date.distantPast
+        var shading = false
+        /// When it was last filmed, at most `shadeFilmsMost` in `shadeFilmsSpan`.
+        var shadeFilms: [Date] = []
+        /// The cover may still be on the move: no other in its place yet.
+        var moves = Date.distantPast
+        /// When what is on screen from the picture was last another.
+        var drawnAt: Date { max(pictureAt, shadeAt) }
         var pictureGeneration = 0
         /// The last still of any kind: the slow graphic refresh counts from it.
         var lastSnapshotAt = Date()
@@ -1120,7 +1141,10 @@ final class LiveMirror {
 
     /// Counts what makes a picture of the bare bar untrue (a Space, the
     /// appearance, the displays), also while live mode is off.
-    private var backdropGeneration = 0
+    private var backdropGeneration = 0 {
+        // Over a wallpaper too dark to show a shade, none was found.
+        didSet { shades = [:] }
+    }
     /// The wallpaper and appearance (`ConcealGhostOverlay.surfaceSignature`)
     /// at the last look. The bar is translucent, so a picture taken over one
     /// wallpaper is a lighter or darker band over another, and macOS sends
@@ -2345,7 +2369,7 @@ final class LiveMirror {
         }
         let shift = side.screen.frame.maxX - primaryMaxX
         var pieces: [ConcealGhostOverlay.BarSnapshot] = []
-        if let picture = side.picture {
+        if let picture = side.picture.map({ side.shade?.over($0) ?? $0 }) {
             pieces = spans.flatMap { span in
                 coverSpan(left: span.lowerBound, right: span.upperBound, shift: shift)
                     .map { ConcealGhostOverlay.cropped([picture], toPrimaryX: $0) } ?? []
@@ -2359,11 +2383,11 @@ final class LiveMirror {
         side.strayNote = note
         if pieces.isEmpty { spans = [] }
         let old = side.patch
-        if let old, !spans.isEmpty, old.pictureAt == side.pictureAt, old.spans.count == spans.count,
+        if let old, !spans.isEmpty, old.drawnAt == side.drawnAt, old.spans.count == spans.count,
            zip(old.spans, spans).allSatisfy({ abs($0.lowerBound - $1.lowerBound) < 0.5 && abs($0.upperBound - $1.upperBound) < 0.5 }) { return }
         side.patch = nil
         if !spans.isEmpty, let set = ConcealGhostOverlay.begin(from: pieces, safety: Self.coverSafety, holdsBar: true) {
-            side.patch = (set, spans, side.pictureAt)
+            side.patch = (set, spans, side.drawnAt)
             for overlay in set.members {
                 overlay.isLiveCover = true
                 overlay.setClickHook { [weak self, weak side] point, event in
@@ -3461,11 +3485,15 @@ final class LiveMirror {
         }
         keptPictures = [:]
         PelmetLog.log("livemirror: pictures at \(ms())ms\(captured ? "" : " (kept)")")
+        // The windows' shade while the bar settles: the covers come up with it.
+        let shading = Task { @MainActor in await onEverySide(sides) { await self.readyShade($0) } }
+        defer { shading.cancel() }
         if captured {
             try? await Task.sleep(for: .milliseconds(350))
             await readLine()
             if let issue = prepIssue() { await abort("\(issue) (after the picture)"); return }
         }
+        await shading.value
         let before = chevron
         chevron = appState.hiddenLineFrame ?? chevron
         lastChevron = chevron
@@ -3691,20 +3719,24 @@ final class LiveMirror {
     /// and it needs none of the settling the proper picture waits for. Our
     /// own windows are left out too, so the cover standing over the bar
     /// doesn't film itself. If it doesn't come, the old cover stays up and
-    /// the retake runs as it did before.
+    /// the retake runs as it did before. It holds the windows' shade as it is
+    /// now (#234), so it gets none drawn over it and is never kept.
     private func standInPicture(_ side: Side) async {
         guard let old = side.picture else { return }
         let shift = side.screen.frame.maxX - primaryMaxX
         let rect = CGRect(x: old.windowFrame.minX - shift, y: 0, width: old.windowFrame.width, height: 40)
         guard let fresh = await ConcealGhostOverlay.snapshotSet(
-            of: rect, excludingOwnWindows: true, displays: [side.id], bare: true, liveMirror: true
+            of: rect, excludingOwnWindows: true, displays: [side.id], bare: true, liveMirror: true, withWindows: true
         ).first else {
             PelmetLog.log("livemirror: display \(side.id) has no stand-in picture — the old cover stays up for the retake")
             return
         }
         side.picture = fresh
         side.pictureAt = Date()
-        side.pictureGeneration = backdropGeneration
+        side.pictureGeneration = -1
+        side.shade = nil
+        side.shadeKey = nil
+        side.shadeAt = Date()
         PelmetLog.log("livemirror: display \(side.id) stand-in picture \(Int(fresh.windowFrame.minX))..\(Int(fresh.windowFrame.maxX))")
     }
 
@@ -3800,7 +3832,7 @@ final class LiveMirror {
             PelmetLog.log("livemirror: cover on display \(side.id) can't be built for \(Int(left))..\(Int(right)) (\(why)) — too narrow")
             return false
         }
-        guard let cropped = ConcealGhostOverlay.cropped([picture], toPrimaryX: span).first,
+        guard let cropped = ConcealGhostOverlay.cropped([side.shade?.over(picture) ?? picture], toPrimaryX: span).first,
               let cover = ConcealGhostOverlay.begin(from: [cropped], safety: Self.coverSafety, holdsBar: true),
               let overlay = cover.members.first
         else {
@@ -3875,18 +3907,20 @@ final class LiveMirror {
             side.aloneAttached = false
             side.gapAttached = nil
             layoutMirrors(side, shift: ride ?? (why == "hidden back" ? (0, Self.exitCurve) : nil))
-        } else if let alone = side.alone, let run = side.aloneRun {
+        } else if let alone = side.alone, let clean = side.aloneClean, let run = side.aloneRun {
             // The icons out on their own leave with the mirrors: this cover
             // holds a copy where the picture had them, where the « is back
             // once the extras are gone.
             let copy = CALayer()
-            copy.contents = alone.contents
+            copy.contents = side.shade?.over(clean, at: run) ?? clean
             copy.contentsScale = alone.contentsScale
             copy.frame = CGRect(x: run.lowerBound - overlay.windowFrame.minX, y: 0, width: alone.bounds.width, height: overlay.windowFrame.height)
             overlay.addLayer(copy)
         }
         if why != "enter" { PelmetLog.log("livemirror: cover #\(overlay.id) on display \(side.id) \(Int(side.coverMinX))..\(Int(side.coverMaxX)) (\(why))") }
-        if why != "exit" { scheduleIcons(side) }
+        // (Another shade is no other bar: the icons' film stays good.)
+        if why != "exit", why != "shade" { scheduleIcons(side) }
+        if why != "shade" { side.moves = Date().addingTimeInterval(Self.coverMoves) }
         if coverLifted { overlay.setShown(false) } else { logOrder(overlay, why: "cover \(why)") }
         // The old cover stays until the new one is on screen: taken off at
         // once, the real pills showed for three frames (55 ms, measured on a
@@ -4894,6 +4928,7 @@ final class LiveMirror {
                 alone.isHidden = !beside
                 alone.frame = CGRect(x: right - alone.bounds.width - window.minX, y: 0, width: alone.bounds.width, height: window.height)
             }
+            shadeAlone(side, at: alone.frame.minX + window.minX)
             CATransaction.commit()
             if beside { right -= alone.bounds.width }
             besideIcon = beside
@@ -5740,6 +5775,129 @@ final class LiveMirror {
         Task { await backdropMayHaveChanged("Show Desktop") }
     }
 
+    // MARK: The windows' shade (#234)
+
+    /// The windows near a bar, as far as their shadow on it goes. `frame` is
+    /// the picture's where one of them ends under it: no other stretch of
+    /// the bar has that shade.
+    fileprivate struct ShadeKey: Hashable { let display: CGDirectDisplayID, dark: Bool, windows: [[Int]], frame: NSRect? }
+    /// Each shade measured, nil where the windows cast none: going back and
+    /// forth between two apps films the bar once for each.
+    private var shades: [ShadeKey: WindowShade?] = [:]
+    private var shadeCheckedAt = Date.distantPast
+    /// A window that never stands still must not have the bar filmed for as
+    /// long as it moves.
+    private static let shadeFilmsMost = 3, shadeFilmsSpan: TimeInterval = 30
+    /// The longest a cover's mirrors, icons and end take to arrive.
+    private static let coverMoves: TimeInterval = 0.6
+
+    /// The picture is the bar with no window under it, and stays up for
+    /// minutes. A window right under the bar shades the real one beside it,
+    /// so the cover stood out as a lighter block (#234). Checked where a
+    /// window's move ends (`BackdropWatch`) and once a second.
+    func windowsMayHaveMoved() {
+        guard isActive else { return }
+        shadeCheckedAt = Date()
+        let list = ConcealGhostOverlay.onScreenWindows()
+        for side in sides {
+            guard canShade(side), !side.shading, let key = shadeKey(side, in: list), key != side.shadeKey else { continue }
+            side.shading = true
+            Task { @MainActor [weak self, weak side] in
+                guard let self, let side else { return }
+                await self.followShade(side, key)
+                side.shading = false
+            }
+        }
+    }
+
+    private func canShade(_ side: Side) -> Bool {
+        isActive && !entering && !exiting && !handingOver && !retaking && !missionControlUp && !coverLifted
+            // (-1: a stand-in, the windows' shade is in it.)
+            && side.cover != nil && side.pictureGeneration != -1 && max(side.endArrives ?? .distantPast, side.moves) <= Date()
+    }
+
+    private func shadeKey(_ side: Side, in list: [[String: Any]]? = ConcealGhostOverlay.onScreenWindows()) -> ShadeKey? {
+        guard let list, let picture = side.picture else { return nil }
+        let me = ProcessInfo.processInfo.processIdentifier
+        let frames = list.compactMap { w -> CGRect? in
+            guard let layer = w[kCGWindowLayer as String] as? Int, (0..<20).contains(layer),
+                  w[kCGWindowOwnerPID as String] as? Int32 != me, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let bounds = w[kCGWindowBounds as String] as? NSDictionary else { return nil }
+            return CGRect(dictionaryRepresentation: bounds)
+        }
+        let f = picture.windowFrame
+        let band = CGRect(x: f.minX, y: side.bounds.minY, width: f.width, height: f.height)
+        // An opaque bar takes no shadow.
+        let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || ConcealGhostOverlay.barHasBackground
+        let near = BarShade.windows(opaque ? [] : frames, near: band, reach: ConcealGhostOverlay.backdropReach)
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return ShadeKey(display: side.id, dark: dark, windows: near.key, frame: near.uniform ? nil : f)
+    }
+
+    /// Whether `shades` has `key` now. Two films (~0.3 s) the first time.
+    /// `capped`: not when the bar was filmed for it often enough lately. A
+    /// start or a retake asks once, and films the bar anyway.
+    private func measureShade(_ side: Side, _ key: ShadeKey, capped: Bool) async -> Bool {
+        if key.windows.isEmpty || shades[key] != nil { return true }
+        let started = Date()
+        side.shadeFilms.removeAll { started.timeIntervalSince($0) > Self.shadeFilmsSpan }
+        guard let picture = side.picture, !capped || side.shadeFilms.count < Self.shadeFilmsMost else { return false }
+        if capped { side.shadeFilms.append(started) }
+        let generation = backdropGeneration
+        let f = picture.windowFrame
+        let rect = CGRect(x: f.minX - (side.screen.frame.maxX - primaryMaxX), y: 0, width: f.width, height: 40)
+        guard case .shade(let shade) = await WindowShade.measure(over: rect, display: side.id, uniform: key.frame == nil) else {
+            PelmetLog.log("livemirror: display \(side.id) the windows' shade couldn't be filmed")
+            return false
+        }
+        // What moved while filmed is in one film and not the other.
+        guard shadeKey(side) == key, generation == backdropGeneration, !missionControlUp, !coverLifted else { return false }
+        if shades.count >= 24 { shades = [:] }
+        shades.updateValue(shade, forKey: key)
+        PelmetLog.log("livemirror: display \(side.id) shade of \(key.windows.count) window(s) measured in \(Int(-started.timeIntervalSinceNow * 1000))ms — \(shade.map { "\($0.shade.alphas.max() ?? 0) of 255 at most" } ?? "none")")
+        return true
+    }
+
+    /// Before the covers go up: they start with the shade the bar has.
+    private func readyShade(_ side: Side) async {
+        let key = shadeKey(side)
+        let measured: Bool
+        if let key { measured = await measureShade(side, key, capped: false) } else { measured = false }
+        guard !Task.isCancelled else { return }
+        side.shadeKey = measured ? key : nil
+        side.shade = measured ? key.flatMap { shades[$0] ?? nil } : nil
+        side.shadeAt = Date()
+    }
+
+    private func followShade(_ side: Side, _ first: ShadeKey) async {
+        // Filmed at rest: a window opens and closes over ~0.25 s, and one
+        // being dragged is somewhere else by then.
+        var key = first, looks = 0
+        while shades[key] == nil, !key.windows.isEmpty {
+            try? await Task.sleep(for: .milliseconds(250))
+            looks += 1
+            guard canShade(side), looks < 8, let now = shadeKey(side) else { return }
+            if now == key { break }
+            key = now
+        }
+        guard await measureShade(side, key, capped: true), canShade(side), sides.contains(where: { $0 === side }) else { return }
+        side.shadeKey = key
+        let shade = shades[key] ?? nil
+        guard shade?.shade != side.shade?.shade || shade?.frame != side.shade?.frame && shade?.shade.width != 1 else { return }
+        side.shade = shade
+        side.shadeAt = Date()
+        _ = buildCover(side, left: side.coverMinX, right: side.coverMaxX, why: "shade")
+    }
+
+    /// The icons out on their own are a cut of the picture in a layer of
+    /// their own, standing at `x` on the bar.
+    private func shadeAlone(_ side: Side, at x: CGFloat) {
+        guard let alone = side.alone, let clean = side.aloneClean else { return }
+        if let was = side.aloneShaded, was.at == side.shadeAt, abs(was.x - x) < 0.25 || (side.shade?.shade.width ?? 1) == 1 { return }
+        side.aloneShaded = (side.shadeAt, x)
+        alone.contents = side.shade?.over(clean, at: x...(x + alone.bounds.width)) ?? clean
+    }
+
     private func backdropMayHaveChanged(_ reason: String) async {
         try? await Task.sleep(for: .milliseconds(300))
         guard isActive, !handingOver, !entering, !exiting else { return }
@@ -6040,6 +6198,8 @@ final class LiveMirror {
         if Date().timeIntervalSince(surfaceCheckedAt) >= 2, surfaceChanged() {
             Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the wallpaper or appearance changed") }
         }
+        // A window opened, closed or moved by a script signals nothing.
+        if Date().timeIntervalSince(shadeCheckedAt) >= 1 { windowsMayHaveMoved() }
         let count = tickCount
         await onEverySide(sides) { await self.tickSide($0, count: count) }
         guard isActive, !entering, !exiting, !handingOver else { return }

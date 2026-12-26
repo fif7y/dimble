@@ -496,7 +496,7 @@ final class ConcealGhostOverlay {
 
     static func snapshotSet(
         of rect: CGRect?, excludingOwnWindows: Bool = false, ownWindows: [SCWindow]? = nil, primaryOnly: Bool = false,
-        displays: Set<CGDirectDisplayID>? = nil, bare: Bool = false, liveMirror: Bool = false
+        displays: Set<CGDirectDisplayID>? = nil, bare: Bool = false, liveMirror: Bool = false, withWindows: Bool = false
     ) async -> [BarSnapshot] {
         guard !Task.isCancelled, let rect, rect.width > 8 else { return [] }
         if liveModeBlocksCaptures, !liveMirror { return [] }
@@ -623,10 +623,11 @@ final class ConcealGhostOverlay {
                     sayLeftOut(Set(foreign.map(\.id)), display: displayID, bandHeight: bandHeight, in: windowList)
                 }
             }
-            if liveMirror {
+            if liveMirror, !withWindows {
                 // A cover that stays up for minutes must not hold a window's
                 // edge or the shadow it casts into the bar's last rows: the
                 // picture is the bar over the wallpaper, no window in it.
+                // What they cast now is drawn over it (`WindowShade`, #234).
                 if content == nil {
                     content = try? await ScreenCaptures.windows()
                 }
@@ -635,6 +636,14 @@ final class ConcealGhostOverlay {
                     excluded += ordinary
                     PelmetLog.log("livemirror: picture leaves out \(ordinary.count) ordinary window(s) and every shadow")
                 }
+            }
+            if liveMirror, withWindows {
+                // A card, a menu or a banner under the bar is gone in a
+                // moment, and its shadow with it.
+                if content == nil { content = try? await ScreenCaptures.windows() }
+                excluded += content?.windows.filter {
+                    $0.windowLayer >= 20 && $0.frame.minY >= bounds.minY + bandHeight - 0.5 && $0.frame.intersects(bounds)
+                } ?? []
             }
             // The display's own scale — a hardcoded ×2 half-sized the strip
             // on 1× externals.
@@ -652,7 +661,7 @@ final class ConcealGhostOverlay {
             }
             let filter = SCContentFilter(display: display, excludingWindows: excluded)
             let config = SCStreamConfiguration()
-            if liveMirror { config.ignoreShadowsDisplay = true }
+            if liveMirror, !withWindows { config.ignoreShadowsDisplay = true }
             config.sourceRect = capture
             config.width = Int(capture.width * scale)
             config.height = Int(capture.height * scale)
