@@ -63,3 +63,60 @@ struct BarSnapshotCropTests {
         #expect(ConcealGhostOverlay.cropColumns(span: 1100...1300, frame: frame, imageWidth: 0) == nil)
     }
 }
+
+/// Live mode's picture where it caught macOS's own pill: the empty bar goes
+/// over it, wallpaper and all, never one column repeated.
+struct EmptiedPictureTests {
+    let frame = NSRect(x: 1000, y: 900, width: 20, height: 4)
+
+    /// 2x: 40×8 px, each its own grey.
+    func snap(_ frame: NSRect, width: Int = 40, _ grey: (Int) -> UInt8) -> ConcealGhostOverlay.BarSnapshot {
+        let ctx = CGContext(
+            data: nil, width: width, height: 8, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        for y in 0..<8 { for x in 0..<width { for c in 0..<4 { px[(y * width + x) * 4 + c] = c == 3 ? 255 : grey(x) } } }
+        return .init(image: ctx.makeImage()!, windowFrame: frame, takenAt: Date(timeIntervalSince1970: 0))
+    }
+
+    func row(_ image: CGImage) -> [UInt8] {
+        let w = image.width
+        let ctx = CGContext(
+            data: nil, width: w, height: image.height, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: image.height))
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<w).map { px[(3 * w + $0) * 4] }
+    }
+
+    @Test func thePatternGoesOnBehindThePill() throws {
+        let pattern: (Int) -> UInt8 = { UInt8($0 * 5) }
+        // The pill from pixel 24 on, over the same pattern.
+        let picture = snap(frame) { $0 < 24 ? pattern($0) : 0 }
+        let out = try #require(ConcealGhostOverlay.emptied(picture, from: 1011, with: snap(frame, pattern)))
+        #expect(row(out.image) == (0..<40).map(pattern))
+        #expect(out.windowFrame == frame && out.takenAt == picture.takenAt)
+    }
+
+    @Test func leftOfItThePictureStays() throws {
+        let out = try #require(ConcealGhostOverlay.emptied(snap(frame) { _ in 9 }, from: 1011, with: snap(frame) { _ in 200 }))
+        #expect(row(out.image) == Array(repeating: 9, count: 22) + Array(repeating: 200, count: 18))
+    }
+
+    @Test func onlyAFilmOfTheSameBarWillDo() {
+        let pattern: (Int) -> UInt8 = { UInt8($0 * 5) }
+        let picture = snap(frame) { $0 < 24 ? pattern($0) : 0 }
+        #expect(ConcealGhostOverlay.sameBar(snap(frame, pattern), as: picture, leftOf: 1011))
+        #expect(ConcealGhostOverlay.sameBar(snap(frame) { pattern($0) + 2 }, as: picture, leftOf: 1011), "a rounding apart")
+        #expect(!ConcealGhostOverlay.sameBar(snap(frame) { pattern($0) + 7 }, as: picture, leftOf: 1011), "the wallpaper with no blur")
+        #expect(!ConcealGhostOverlay.sameBar(snap(frame, width: 20, pattern), as: picture, leftOf: 1011))
+    }
+
+    @Test func aFilmOfAnotherStretchIsRefused() {
+        let picture = snap(frame) { _ in 9 }
+        #expect(ConcealGhostOverlay.emptied(picture, from: 1011, with: snap(frame.offsetBy(dx: 2, dy: 0)) { _ in 200 }) == nil)
+        #expect(ConcealGhostOverlay.emptied(picture, from: 1011, with: snap(frame, width: 20) { _ in 200 }) == nil)
+    }
+}

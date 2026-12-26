@@ -924,6 +924,9 @@ final class LiveMirror {
         /// `alone` as it was cut, with no window's shade on it, and which
         /// shade its contents have, for where on the bar.
         var aloneClean: CGImage?
+        /// `alone` holds the icons' ink and nothing of the bar under them:
+        /// the cover's own shade shows through it.
+        var aloneInk = false
         var aloneShaded: (at: Date, x: CGFloat)?
         var aloneAttached = false
         /// The icons in that run: their AX identifier, where the layer has
@@ -1069,10 +1072,10 @@ final class LiveMirror {
     /// The hide list as the mirrors last took it, so a settings change that
     /// left it alone costs no layout pass.
     private var appliedHidden: Set<String> = []
+    private var appliedSetting: Bool?
     /// What keeps macOS's pill out of sight, as last applied (`applyCapturePill`).
     /// All of it: a pill outlasts its session, and its setting can change then.
     private var appliedCapturePill: (source: SettingsStore.CaptureSource?, settings: [Bool]) = (nil, [])
-    private var appliedSetting: Bool?
     /// Clears a finished session's hold on the pill (`applyCapturePill`).
     private var captureEnd: Task<Void, Never>?
     /// Displays whose Hidden icons were asked for and still being measured:
@@ -1172,10 +1175,10 @@ final class LiveMirror {
     private struct Remembered {
         var key: String
         var name: String
+        var identifier: String
         var system: Bool
         var visual: CGRect
         var bits: [(value: String, rel: CGRect)]
-        var identifier: String
         var clock: ClockState
     }
     private struct Memory { var chevronMinX: CGFloat; var pills: [Remembered] }
@@ -2704,6 +2707,18 @@ final class LiveMirror {
         return rider
     }
 
+    /// `rider` cut where the icons out on their own begin: it slides out
+    /// from behind them, and through their ink it would show.
+    private func besideAlone(_ side: Side, _ rider: CALayer, on overlay: ConcealGhostOverlay) -> CALayer {
+        guard side.aloneInk, let start = aloneStart(side) else { return rider }
+        let window = overlay.windowFrame
+        let held = CALayer()
+        held.frame = CGRect(x: 0, y: 0, width: max(0, start - window.minX), height: window.height)
+        held.masksToBounds = true
+        held.addSublayer(rider)
+        return held
+    }
+
     /// The slid icons fading out on `overlay` (Hidden going back), beneath
     /// the mirrors that move over them.
     private func fadeGapOut(_ gap: (plan: GapPlan, layer: CALayer, filmedAt: Date), on overlay: ConcealGhostOverlay,
@@ -2793,7 +2808,7 @@ final class LiveMirror {
             return
         }
         side.systemPillEdge = edge
-        PelmetLog.log("livemirror: display \(side.id) macOS's own pill is on the bare bar at \(Int(edge)) — smeared out of the picture, the mirror draws it")
+        PelmetLog.log("livemirror: display \(side.id) macOS's own pill is on the bare bar at \(Int(edge)) — left out of the picture, the mirror draws it")
     }
 
     /// The AX identifier a bar item's id ends with (`…::com.apple.menuextra.battery`).
@@ -2900,7 +2915,8 @@ final class LiveMirror {
              width: Int((live[i].width * scale).rounded()))
         }
         // The picture is bar background only from the run on to its right end.
-        let column = picture.image.cropping(to: CGRect(x: picture.image.width - 1, y: 0, width: 1, height: picture.image.height))
+        let column = side.aloneInk ? Self.clearColumn(height: seen.height, space: seen.colorSpace)
+            : picture.image.cropping(to: CGRect(x: picture.image.width - 1, y: 0, width: 1, height: picture.image.height))
         guard lower < run.upperBound - 8, let column,
               let image = Self.aloneImage(column: column, width: Int(((run.upperBound - lower) * scale).rounded()),
                                           seen: seen, glyphs: glyphs, slots: slots)
@@ -3426,6 +3442,9 @@ final class LiveMirror {
         // one it was taken on: no capture, no indicator, no wait.
         var captured = false
         var fresh: Set<CGDirectDisplayID> = []
+        // What each picture was taken of, and which are the empty bar already.
+        var filmed: [CGDirectDisplayID: CGRect] = [:]
+        var bare: Set<CGDirectDisplayID> = []
         for side in sides {
             // A retake comes back to a bar whose Hidden icons may have moved.
             if side.showsAll, retake { await measureRunEdge(side) }
@@ -3471,6 +3490,9 @@ final class LiveMirror {
                 // what goes over an Always Hidden icon among the Hidden ones.
                 let reach = side.showsAll && underAnchor ? max(right, chevronMinX(chevron, on: side) - 1) : right
                 let rect = CGRect(x: left - shift, y: 0, width: reach - left, height: 40)
+                filmed[side.id] = rect
+                let isBare = underAnchor
+                if isBare { bare.insert(side.id) } else { bare.remove(side.id) }
                 // Under the anchor the hidden icons are out on the bar: the bare
                 // bar (the system's bar window left out) is the concealed bar.
                 // Dimble's own windows are left out: a retake keeps the old cover
@@ -3478,7 +3500,7 @@ final class LiveMirror {
                 // (a Battery a rule just took back) and the old mirror (a slice of
                 // pill once the « moved) came back in the new one.
                 side.picture = await ConcealGhostOverlay.snapshotSet(
-                    of: rect, excludingOwnWindows: true, displays: [side.id], bare: underAnchor, liveMirror: true
+                    of: rect, excludingOwnWindows: true, displays: [side.id], bare: isBare, liveMirror: true
                 ).first
             } while await barChangedUnderPicture(since: swap, side)
             guard let picture = side.picture else { await abort("no picture of display \(side.id)", holdOff: true); return }
@@ -3493,12 +3515,24 @@ final class LiveMirror {
         // The windows' shade while the bar settles: the covers come up with it.
         let shading = Task { @MainActor in await onEverySide(sides) { await self.readyShade($0) } }
         defer { shading.cancel() }
+        // The same stretch with no icon on it, to put where a picture caught
+        // what it mustn't keep (below).
+        let emptying = Task { @MainActor in
+            var empty: [CGDirectDisplayID: ConcealGhostOverlay.BarSnapshot] = [:]
+            await onEverySide(sides.filter { fresh.contains($0.id) && !bare.contains($0.id) }) { side in
+                empty[side.id] = await ConcealGhostOverlay.snapshotSet(
+                    of: filmed[side.id], excludingOwnWindows: true, displays: [side.id], bare: true, liveMirror: true).first
+            }
+            return empty
+        }
+        defer { emptying.cancel() }
         if captured {
             try? await Task.sleep(for: .milliseconds(350))
             await readLine()
             if let issue = prepIssue() { await abort("\(issue) (after the picture)"); return }
         }
         await shading.value
+        let empty = await emptying.value
         let before = chevron
         chevron = appState.hiddenLineFrame ?? chevron
         lastChevron = chevron
@@ -3515,7 +3549,13 @@ final class LiveMirror {
             // The icons out on their own beside the « are cut out of it the
             // same way, into the layer laid out against the « (`layoutMirrors`).
             if fresh.contains(side.id), let picture = side.picture {
-                side.alone = side.aloneRun.flatMap { Self.cut(picture, run: $0, contentsScale: side.scale) }
+                // Their ink alone where the empty bar was filmed: they stand
+                // beside the « wherever it goes, the wallpaper stays put.
+                let clear = [right, side.aloneRun?.lowerBound, side.systemPillEdge.map { $0 - 4 }].compactMap { $0 }.min()!
+                let empty = empty[side.id].flatMap { ConcealGhostOverlay.sameBar($0, as: picture, leftOf: clear) ? $0 : nil }
+                let ink = side.aloneRun == nil ? nil : empty.flatMap { ConcealGhostOverlay.iconsOnly([picture], background: [$0])?.first }
+                side.alone = side.aloneRun.flatMap { Self.cut(ink ?? picture, run: $0, contentsScale: side.scale) }
+                side.aloneInk = ink != nil
                 side.aloneAttached = false
                 var smearFrom = side.alone == nil ? right : min(right, side.aloneRun?.lowerBound ?? right)
                 // macOS's own pill stayed on the bare bar: smear from its
@@ -3527,9 +3567,11 @@ final class LiveMirror {
                 if let edge = side.systemPillEdge, side.aloneRun == nil || side.alone != nil {
                     smearFrom = min(smearFrom, edge - 4)
                 }
-                // (Bare to the « on a display that shows every icon, with
-                // nothing in it to smear.)
-                if !(side.showsAll && underAnchor) { side.picture = ConcealGhostOverlay.smeared(picture, from: smearFrom) }
+                if !bare.contains(side.id) {
+                    let emptied = empty.flatMap { ConcealGhostOverlay.emptied(picture, from: smearFrom, with: $0) }
+                    if emptied == nil { PelmetLog.log("livemirror: display \(side.id) no film of the empty bar — one column repeated from \(Int(smearFrom))") }
+                    side.picture = emptied ?? ConcealGhostOverlay.smeared(picture, from: smearFrom)
+                }
             }
             guard buildCover(side, left: coverLeft(for: side, right: right), right: right, why: "enter") else {
                 if barlessDisplays.contains(side.id) { await abort("no bar drawn on display \(side.id) (cover)"); return }
@@ -3784,10 +3826,11 @@ final class LiveMirror {
                     // bar's own do, and the cover ends once it has arrived.
                     if let icons = iconsLayer(side, from: closed.map { $0.plan.run.lowerBound - 1 } ?? right, to: aloneStart(side) ?? side.coverMaxX, on: current) {
                         let rider = closed.map { riding(icons, gap: $0, on: current) } ?? icons
-                        current.insertLayer(rider)
+                        let held = besideAlone(side, rider, on: current)
+                        current.insertLayer(held)
                         rider.add(animation("position.x", from: rider.position.x + dx, to: rider.position.x, whole, end.curve), forKey: "pelmetIn")
                         rider.add(animation("opacity", from: 0, to: 1, min(whole, 0.14), end.curve), forKey: "pelmetInFade")
-                        current.clip(toMaxX: right, after: whole, removing: rider)
+                        current.clip(toMaxX: right, after: whole, removing: held)
                         // The cover's own slid icons show once the ride has arrived.
                         if closed != nil {
                             let until = Date().addingTimeInterval(whole)
@@ -3858,13 +3901,14 @@ final class LiveMirror {
                 // over the new cover.
                 if let icons = iconsLayer(side, from: closed.map { $0.plan.run.lowerBound - 1 } ?? side.coverMaxX, to: aloneStart(side) ?? overlay.windowFrame.maxX, on: overlay) {
                     let rider = closed.map { riding(icons, gap: $0, on: overlay) } ?? icons
-                    overlay.insertLayer(rider)
+                    let held = besideAlone(side, rider, on: overlay)
+                    overlay.insertLayer(held)
                     side.leavingIcons?.removeFromSuperlayer()
-                    side.leavingIcons = rider
+                    side.leavingIcons = held
                     CATransaction.begin(); CATransaction.setDisableActions(true)
                     CATransaction.setCompletionBlock { [weak side] in
-                        rider.removeFromSuperlayer()
-                        if side?.leavingIcons === rider { side?.leavingIcons = nil }
+                        held.removeFromSuperlayer()
+                        if side?.leavingIcons === held { side?.leavingIcons = nil }
                     }
                     rider.add(animation("position.x", from: rider.position.x, to: rider.position.x + dx, whole, end.curve), forKey: "pelmetOut")
                     rider.add(animation("opacity", from: 1, to: 0, whole, end.curve), forKey: "pelmetOutFade")
@@ -3917,7 +3961,7 @@ final class LiveMirror {
             // holds a copy where the picture had them, where the « is back
             // once the extras are gone.
             let copy = CALayer()
-            copy.contents = side.shade?.over(clean, at: run) ?? clean
+            copy.contents = side.aloneInk ? clean : side.shade?.over(clean, at: run) ?? clean
             copy.contentsScale = alone.contentsScale
             copy.frame = CGRect(x: run.lowerBound - overlay.windowFrame.minX, y: 0, width: alone.bounds.width, height: overlay.windowFrame.height)
             overlay.addLayer(copy)
@@ -5154,6 +5198,9 @@ final class LiveMirror {
         seedDefaults()
         let off = appState?.settings.hiddenLiveActivities ?? []
         appliedHidden = off
+        appliedSetting = appState?.settings.showLiveActivities
+        // A card hold runs whatever the setting, with the pills as they are.
+        let settingOn = card != nil || appState?.settings.showLiveActivities ?? false
         var names: [String] = []
         for side in sides {
             for mirror in side.mirrors {
@@ -5199,9 +5246,6 @@ final class LiveMirror {
         }
         let pill = source.map(settings.capturePill) ?? (off: false, waits: false)
         PelmetLog.log("livemirror: macOS's own pill (\(source.map { "\($0)" } ?? "nothing on")) \(pill.off ? "is turned off" : pill.waits ? "stays out until a reveal" : "shows")")
-        appliedSetting = appState?.settings.showLiveActivities
-        // A card hold runs whatever the setting, with the pills as they are.
-        let settingOn = card != nil || appState?.settings.showLiveActivities ?? false
         withholdSystemPill()
         if isActive { for side in sides { layoutMirrors(side) } }
         appState?.systemPillSettingChanged()
@@ -5901,7 +5945,7 @@ final class LiveMirror {
     /// The icons out on their own are a cut of the picture in a layer of
     /// their own, standing at `x` on the bar.
     private func shadeAlone(_ side: Side, at x: CGFloat) {
-        guard let alone = side.alone, let clean = side.aloneClean else { return }
+        guard !side.aloneInk, let alone = side.alone, let clean = side.aloneClean else { return }
         if let was = side.aloneShaded, was.at == side.shadeAt, abs(was.x - x) < 0.25 || (side.shade?.shade.width ?? 1) == 1 { return }
         side.aloneShaded = (side.shadeAt, x)
         alone.contents = side.shade?.over(clean, at: x...(x + alone.bounds.width)) ?? clean

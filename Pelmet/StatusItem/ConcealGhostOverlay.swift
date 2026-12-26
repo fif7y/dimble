@@ -1087,6 +1087,49 @@ final class ConcealGhostOverlay {
         return BarSnapshot(image: out, windowFrame: snap.windowFrame, takenAt: snap.takenAt)
     }
 
+    /// `snap` with the empty bar from `x` on: `empty` is the same stretch
+    /// filmed `bare`, so what the picture caught there and mustn't keep is
+    /// gone and the wallpaper goes on behind it. `smeared` does the same with
+    /// one column repeated, which only passes on a plain wallpaper: on a
+    /// patterned one it was a streaked block, another at every retake. Nil
+    /// when the two films don't line up.
+    static func emptied(_ snap: BarSnapshot, from x: CGFloat, with empty: BarSnapshot) -> BarSnapshot? {
+        let w = snap.image.width, h = snap.image.height
+        guard empty.windowFrame == snap.windowFrame, empty.image.width == w, empty.image.height == h else { return nil }
+        let x0 = max(0, Int(((x - snap.windowFrame.minX) * CGFloat(w) / snap.windowFrame.width).rounded(.down)))
+        guard x0 < w else { return snap }
+        guard let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                space: snap.image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+              let rest = empty.image.cropping(to: CGRect(x: x0, y: 0, width: w - x0, height: h))
+        else { return nil }
+        ctx.interpolationQuality = .none
+        ctx.draw(snap.image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.draw(rest, in: CGRect(x: x0, y: 0, width: w - x0, height: h))
+        return ctx.makeImage().map { BarSnapshot(image: $0, windowFrame: snap.windowFrame, takenAt: snap.takenAt) }
+    }
+
+    /// Whether `empty` shows the bar `snap` does, from the 16 columns left of
+    /// `x`, where neither has an icon. With the menu bar background on, a
+    /// film that couldn't leave the icons out is the wallpaper with no blur
+    /// (7 levels off), and the wallpaper may change between two films.
+    static func sameBar(_ empty: BarSnapshot, as snap: BarSnapshot, leftOf x: CGFloat) -> Bool {
+        let w = snap.image.width, h = snap.image.height
+        guard empty.windowFrame == snap.windowFrame, empty.image.width == w, empty.image.height == h,
+              let a = rgba(snap.image, width: w, height: h), let b = rgba(empty.image, width: w, height: h) else { return false }
+        let x1 = min(w, Int(((x - snap.windowFrame.minX) * CGFloat(w) / snap.windowFrame.width).rounded(.down)) - 1)
+        guard x1 > 0 else { return true }
+        var off = 0, count = 0
+        for y in 0..<h {
+            for cx in max(0, x1 - 16)..<x1 {
+                for c in 0..<3 { off += abs(Int(a.pointer[y * a.stride + cx * 4 + c]) - Int(b.pointer[y * b.stride + cx * 4 + c])); count += 1 }
+            }
+        }
+        if off > count * 3 { PelmetLog.log("ghost: the empty bar's film is \(off / count) levels off the picture — not used") }
+        return off <= count * 3
+    }
+
     /// The nearest column at or left of `x` that is bar background, within
     /// `limit` pixels. The bar's top rows are background wherever a cover
     /// reaches — a pill's capsule is inset a few points from the bar's top
