@@ -1360,7 +1360,9 @@ final class LiveMirror {
         // a few seconds (its pill shows a moment after the log line).
         if count != activityCount {
             if isActive { PelmetLog.log("livemirror: activities \(activityCount) → \(count), looking for the pills") }
-            if count > activityCount { retryNotBefore = .distantPast; noPillHold = false; emptyStrikes = 0; noPillStrikesAwake = 0; abortStrikes = 0 }
+            // (`noPillSince`: a call that began late in the count had live mode
+            // leave 1.5s into it, and hold off for a minute.)
+            if count > activityCount { retryNotBefore = .distantPast; noPillSince = nil; noPillHold = false; emptyStrikes = 0; noPillStrikesAwake = 0; abortStrikes = 0 }
             activityCount = count
             allOffClock.reset()
             lookEagerlyUntil = Date().addingTimeInterval(PillLook.eager)
@@ -5956,9 +5958,9 @@ final class LiveMirror {
     /// the next click there is often on a pill, whose card was gone in a second.
     private func backdropMayHaveChanged(_ reason: String, sparesCard: Bool = false) async {
         try? await Task.sleep(for: .milliseconds(300))
+        while sparesCard, isActive, await cardProbe().open { try? await Task.sleep(for: .milliseconds(500)) }
         guard isActive, !handingOver, !entering, !exiting else { return }
         // A full-screen app took a bar: the loop's next turn leaves, there is
-        while sparesCard, isActive, await cardProbe().open { try? await Task.sleep(for: .milliseconds(500)) }
         // nothing to film.
         guard barGoneWhy(maxAge: 0) == nil else { return }
         PelmetLog.log("livemirror: cover retake — \(reason)")
