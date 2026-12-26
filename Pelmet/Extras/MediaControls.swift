@@ -1218,15 +1218,15 @@ final class ExtrasManager {
 
     /// The watcher lives for the item, or for live mode alone while it can
     /// start: a log stream and an eight-hour replay are not spent on a Mac
-    /// where Screen Recording keeps live mode from ever entering. The grant
-    /// arriving (`screenRecordingChanged`) starts it, and while live mode
-    /// waits on it the grant is re-read (`grantWait`), so one made with
-    /// Settings and onboarding closed lands too.
+    /// where Screen Recording keeps live mode from ever entering. Show Live
+    /// Activities doesn't matter here, a call needs it either way (#235).
+    /// The grant arriving (`screenRecordingChanged`) starts it, and while
+    /// live mode waits on it the grant is re-read (`grantWait`), so one made
+    /// with Settings and onboarding closed lands too.
     private func syncLiveActivityWatcher() {
         syncGrantWait()
         let hasItem = specs.values.contains { $0.kind == .liveActivity }
-        let liveMode = appState?.settings.showLiveActivities == true && ScreenRecordingAccess.isGranted
-        if hasItem || liveMode {
+        if hasItem || ScreenRecordingAccess.isGranted {
             if liveActivityStatus == nil {
                 let status = LiveActivityStatus()
                 status.onChange = { [weak self] in self?.liveActivityChanged() }
@@ -1236,7 +1236,7 @@ final class ExtrasManager {
         } else if let status = liveActivityStatus {
             status.stop()
             liveActivityStatus = nil
-            // With the item off and live mode off or unable to start nothing
+            // With the item off and live mode unable to start nothing
             // says an activity ended, so live mode is told here (it forgets
             // what it was told).
             appState?.liveActivitiesChanged(running: false, count: 0)
@@ -1318,7 +1318,8 @@ final class ExtrasManager {
         let system = systemPillTakesASlot
         let activities = liveActivityStatus?.active.count ?? 0
         let count = activities + (system ? 1 : 0)
-        appState?.liveActivitiesChanged(running: count > 0, count: count, activities: activities)
+        appState?.liveActivitiesChanged(running: count > 0, count: count, activities: activities,
+                                        call: liveActivityStatus?.activities.callIsRunning ?? false)
         guard let spec = specs.values.first(where: { $0.kind == .liveActivity }),
               let item = items[spec.id] else { return }
         let active = !(liveActivityStatus?.active.isEmpty ?? true)
@@ -1858,7 +1859,9 @@ final class ExtrasManager {
     /// come up empty, which is an app only the phone has and whose pill this
     /// Mac has never had on the bar.
     private func liveActivityName(_ activity: LiveActivity) -> String? {
-        activity.bundleID.flatMap { ItemNaming.appName(forBundle: $0) }
+        // A call's own service calls itself "InCallService".
+        if activity.bundleID == LiveActivities.callService { return ItemNaming.appName(forBundle: "com.apple.FaceTime") }
+        return activity.bundleID.flatMap { ItemNaming.appName(forBundle: $0) }
             ?? activity.hostBundleID.flatMap { ItemNaming.appName(forBundle: $0) }
             ?? activity.bundleID.flatMap { LiveActivityNames.name(for: $0) }
     }

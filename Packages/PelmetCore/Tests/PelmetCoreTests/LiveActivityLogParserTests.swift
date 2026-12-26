@@ -372,6 +372,55 @@ struct LiveActivityLogParserTests {
         let data = try JSONEncoder().encode(saved)
         #expect(try JSONDecoder().decode(LiveActivities.Saved.self, from: data) == saved)
     }
+
+    // MARK: A FaceTime call (#235)
+
+    /// macOS 27.3's own lines for a call, ids and tail shortened. Its
+    /// `descriptor states` line no longer names the app, ActivityKit's does.
+    static let callStates = #"Received live activity descriptor states: ["9395106B: active"]"#
+    static let callChanges = #"Sending activity changes: ["9395106B-1694-4A82-B521-2726BF46A393.24001": ActivityKit.SubscribedActivity(identifier: "9395106B-1694-4A82-B521-2726BF46A393.24001", state: ActivityKit.ActivityState.active, descriptor: ActivityKit.ActivityDescriptor(id: "9395106B-1694-4A82-B521-2726BF46A393.24001", attributesType: Attributes type: CallsActivityAttributes, attributesData: 2 bytes, requester: com.apple.InCallService, sceneTargets: [lockscreen: com.apple.InCallService], alertSceneTargets: [:], contentSources: [process(com.apple.InCallService), sync]"#
+    static let callCreated = "Create client element for Live Activity: 9395106B"
+    static let callEnded = "Keeping departed live activity alive: 9395106B-1694-4A82-B521-2726BF46A393.24001"
+
+    @Test func aCallIsKnownFromItsStartToItsEnd() {
+        var activities = LiveActivities()
+        for line in [Self.callChanges, Self.callStates, Self.callCreated] { activities.read(line, at: .now, agent: 1) }
+        #expect(activities.active.map(\.bundleID) == ["com.apple.InCallService"])
+        #expect(activities.callIsRunning)
+        activities.read(Self.callChanges.replacingOccurrences(of: "ActivityState.active", with: "ActivityState.dismissed"), at: .now, agent: 1)
+        activities.read(Self.callEnded, at: .now, agent: 1)
+        #expect(activities.active.isEmpty)
+        #expect(!activities.callIsRunning)
+    }
+
+    @Test func anotherActivityIsNoCall() {
+        var activities = LiveActivities()
+        for line in LiveActivities.startLines(id: "A1B2C3D4", requester: "com.apple.sports") { activities.read(line, at: .now, agent: 1) }
+        #expect(activities.active.count == 1)
+        #expect(!activities.callIsRunning)
+    }
+
+    /// Of ActivityKit's lines only a call's are asked for.
+    @Test func theLogIsAskedForTheCallsLine() {
+        let predicate = NSPredicate(format: LiveActivities.predicate)
+        func asks(_ message: String, _ subsystem: String, _ category: String) -> Bool {
+            predicate.evaluate(with: ["process": "MenuBarAgent", "subsystem": subsystem, "category": category, "eventMessage": message])
+        }
+        #expect(asks(Self.callChanges, "com.apple.activitykit", "outputClient"))
+        #expect(asks(Self.callCreated, "com.apple.menubar", "liveActivities"))
+        #expect(!asks(Self.callChanges.replacingOccurrences(of: "InCallService", with: "sports"), "com.apple.activitykit", "outputClient"))
+        #expect(!asks("Activities changed: []", "com.apple.activitykit", "outputClient"))
+    }
+
+    @Test func withTheSettingOffOnlyTheCallsPillShows() {
+        let call = "live-activity-pill-com.apple.InCallService", sports = "live-activity-pill-com.apple.sports"
+        #expect(!LiveActivities.pillIsOff(call, name: "Call", turnedOff: [], settingOn: false))
+        #expect(LiveActivities.pillIsOff(sports, name: "Sports", turnedOff: [], settingOn: false))
+        #expect(!LiveActivities.pillIsOff(sports, name: "Sports", turnedOff: [], settingOn: true))
+        // The pill's own switch still decides, call or not.
+        #expect(LiveActivities.pillIsOff(sports, name: "Sports", turnedOff: ["Sports"], settingOn: true))
+        #expect(LiveActivities.pillIsOff(call, name: "Call", turnedOff: ["Call"], settingOn: false))
+    }
 }
 
 /// Two activities of one app share an AX description, and the press used to

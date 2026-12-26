@@ -17,6 +17,11 @@
 //          activity alive: <UUID>" and "Releasing kept-alive live activity:
 //          <UUID>", all in the same millisecond
 //
+// 27.3's descriptor line carries ids and states only, and names no app. The
+// agent also logs ActivityKit's "Sending activity changes: [… descriptor:
+// ActivityDescriptor(id: "<UUID>.<pid>", …, requester: <bundle id>, …" a
+// millisecond ahead of it; of those, only a call's are read (#235).
+//
 // The client element is created under the assertion too (only its scenes
 // aren't), so a start is seen whether or not the pill could show. Pure
 // string work so the shape of a real line can be pinned in a test.
@@ -178,6 +183,23 @@ public struct LiveActivities: Equatable, Sendable {
     /// The activity the item shows: the latest to start.
     public var latest: LiveActivity? { active.last }
 
+    /// macOS's own service behind FaceTime and phone calls. Its activity
+    /// starts once another app is in front and lasts until the call ends.
+    public static let callService = "com.apple.InCallService"
+
+    /// A call has a pill to show: the one place with its mute and hang-up
+    /// buttons. Under any assertion macOS puts the plain camera pill in its
+    /// place, whose card has none of them, and no allowlist brings it back
+    /// (27.3, measured 2026-12-26, #235).
+    public var callIsRunning: Bool { active.contains { $0.bundleID == Self.callService } }
+
+    /// Whether live mode leaves a pill out: its own switch is off, or Show
+    /// Live Activities is, and then only a call's pill shows. `identifier`:
+    /// the pill's in AX, which ends in the app's bundle id.
+    public static func pillIsOff(_ identifier: String, name: String, turnedOff: Set<String>, settingOn: Bool) -> Bool {
+        turnedOff.contains(name) || !(settingOn || identifier.hasSuffix(callService))
+    }
+
     /// How many pills macOS draws at once. Two, whatever the room: with four
     /// activities running it drew two 116pt pills into a 541pt free span and
     /// evicted the rest (measured 2026-11-07, macOS 27.3), so "Menu bar full"
@@ -212,7 +234,7 @@ public struct LiveActivities: Equatable, Sendable {
         if active.contains(where: { $0.agent != agent }) {
             active.removeAll { $0.agent != agent }
         }
-        if message.hasPrefix(Self.descriptorPrefix) {
+        if message.hasPrefix(Self.descriptorPrefix) || message.hasPrefix(Self.changesPrefix) {
             for (id, bundle, host) in Self.requesters(in: message) {
                 requesters[id] = bundle
                 hosts[id] = host
@@ -281,6 +303,7 @@ public struct LiveActivities: Equatable, Sendable {
     // MARK: Lines
 
     static let descriptorPrefix = "Received live activity descriptor states:"
+    static let changesPrefix = "Sending activity changes:"
     static let createdPrefix = "Create client element for Live Activity: "
     static let departedPrefix = "Keeping departed live activity alive: "
     static let releasedPrefix = "Releasing kept-alive live activity: "
@@ -288,9 +311,9 @@ public struct LiveActivities: Equatable, Sendable {
 
     /// The lines worth reading, for a `log` predicate: the agent's own, and
     /// none of the scene chatter (eight lines per scene, again on every
-    /// assertion cycle).
+    /// assertion cycle). Of ActivityKit's, a call's alone.
     public static let predicate =
-        #"process == "MenuBarAgent" AND subsystem == "com.apple.menubar" AND category == "liveActivities" AND (eventMessage BEGINSWITH "Received live activity descriptor states" OR eventMessage BEGINSWITH "Create client element for Live Activity" OR eventMessage BEGINSWITH "Keeping departed live activity" OR eventMessage BEGINSWITH "Releasing kept-alive live activity" OR eventMessage BEGINSWITH "Not showing remote live activity")"#
+        #"process == "MenuBarAgent" AND ((subsystem == "com.apple.menubar" AND category == "liveActivities" AND (eventMessage BEGINSWITH "Received live activity descriptor states" OR eventMessage BEGINSWITH "Create client element for Live Activity" OR eventMessage BEGINSWITH "Keeping departed live activity" OR eventMessage BEGINSWITH "Releasing kept-alive live activity" OR eventMessage BEGINSWITH "Not showing remote live activity")) OR (subsystem == "com.apple.activitykit" AND category == "outputClient" AND eventMessage BEGINSWITH "Sending activity changes" AND eventMessage CONTAINS "requester: com.apple.InCallService"))"#
 
     /// The short id after `prefix`: the start line's eight digits as they
     /// are, the end lines' UUID cut to them.

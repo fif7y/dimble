@@ -686,8 +686,9 @@ nonisolated struct GapPlan: Equatable, Sendable {
 
 @MainActor
 final class LiveMirror {
-    /// The "Show Live Activities" setting.
-    private var enabled: Bool { appState?.settings.showLiveActivities ?? false }
+    /// The "Show Live Activities" setting, or a call: with the setting off
+    /// live mode still runs for the call's pill, and for it alone (#235).
+    private var enabled: Bool { appState?.liveModeWanted ?? false }
     /// Live mode is wanted for its own reasons (the setting and a running
     /// activity) or for a card one of Dimble's items opened (`openCard`).
     private var desired: Bool { (wanted && enabled) || card != nil }
@@ -1071,6 +1072,7 @@ final class LiveMirror {
     /// What keeps macOS's pill out of sight, as last applied (`applyCapturePill`).
     /// All of it: a pill outlasts its session, and its setting can change then.
     private var appliedCapturePill: (source: SettingsStore.CaptureSource?, settings: [Bool]) = (nil, [])
+    private var appliedSetting: Bool?
     /// Clears a finished session's hold on the pill (`applyCapturePill`).
     private var captureEnd: Task<Void, Never>?
     /// Displays whose Hidden icons were asked for and still being measured:
@@ -1173,6 +1175,7 @@ final class LiveMirror {
         var system: Bool
         var visual: CGRect
         var bits: [(value: String, rel: CGRect)]
+        var identifier: String
         var clock: ClockState
     }
     private struct Memory { var chevronMinX: CGFloat; var pills: [Remembered] }
@@ -1305,7 +1308,9 @@ final class LiveMirror {
         // list itself moved — this runs on every toggle in Settings. (One
         // turned back on while live mode stands down for them does, below.)
         let off = appState?.settings.hiddenLiveActivities ?? []
-        if off != appliedHidden {
+        // (Show Live Activities turned on or off during a call moves no
+        // `wanted` either, and every other pill comes or goes with it.)
+        if off != appliedHidden || appState?.settings.showLiveActivities != appliedSetting {
             PelmetLog.log("livemirror: pills turned off [\(off.sorted().joined(separator: ", "))]")
             applyHiddenActivities()
             if isActive { for side in sides { layoutMirrors(side) } }
@@ -1634,7 +1639,7 @@ final class LiveMirror {
             guard let chevron = lastChevron else { continue }
             let pills = side.mirrors.filter { !$0.dropped && $0.visual != nil && $0.base.contents != nil }.map { m -> Remembered in
                 let v = m.visual!
-                return Remembered(key: m.key, name: m.copy.name, system: m.copy.system, visual: v,
+                return Remembered(key: m.key, name: m.copy.name, identifier: m.copy.identifier, system: m.copy.system, visual: v,
                                   bits: m.bits.map { ($0.value, $0.frame.offsetBy(dx: -v.minX, dy: -v.minY)) }, clock: m.clock)
             }
             remembered[side.id] = Memory(chevronMinX: coverEnd(chevron, on: side), pills: pills)
@@ -3661,7 +3666,7 @@ final class LiveMirror {
                   now.timeIntervalSince(still.at) < (still.look.items.isEmpty ? 900 : Self.graphicRefresh) else { continue }
             // Its last texts: what tells its pill from another of the same name.
             let words = r.bits.map { $0.value }.joined(separator: " ")
-            let mirror = PillMirror(key: r.key, copy: PillCopy(element: AXUIElementCreateSystemWide(), frame: r.visual, text: words, name: r.name, bar: 0, menuBar: false, system: r.system))
+            let mirror = PillMirror(key: r.key, copy: PillCopy(element: AXUIElementCreateSystemWide(), frame: r.visual, text: words, name: r.name, bar: 0, menuBar: false, system: r.system, identifier: r.identifier))
             mirror.provisional = true
             mirror.visual = r.visual
             mirror.base.contents = still.image
@@ -5155,7 +5160,8 @@ final class LiveMirror {
                 // macOS's own pill has settings of its own (`withholdSystemPill`)
                 // and stays out of the list Settings offers.
                 guard !mirror.copy.system else { continue }
-                mirror.hidden = off.contains(mirror.copy.name) && card?.identifier != mirror.copy.identifier
+                mirror.hidden = card?.identifier != mirror.copy.identifier
+                    && LiveActivities.pillIsOff(mirror.copy.identifier, name: mirror.copy.name, turnedOff: off, settingOn: settingOn)
                 if !names.contains(mirror.copy.name) { names.append(mirror.copy.name) }
                 // A pill with no description goes by its identifier (`collect`).
                 if mirror.copy.identifier == ExtrasManager.nowPlayingPillIdentifier, mirror.copy.name != mirror.copy.identifier {
@@ -5193,6 +5199,9 @@ final class LiveMirror {
         }
         let pill = source.map(settings.capturePill) ?? (off: false, waits: false)
         PelmetLog.log("livemirror: macOS's own pill (\(source.map { "\($0)" } ?? "nothing on")) \(pill.off ? "is turned off" : pill.waits ? "stays out until a reveal" : "shows")")
+        appliedSetting = appState?.settings.showLiveActivities
+        // A card hold runs whatever the setting, with the pills as they are.
+        let settingOn = card != nil || appState?.settings.showLiveActivities ?? false
         withholdSystemPill()
         if isActive { for side in sides { layoutMirrors(side) } }
         appState?.systemPillSettingChanged()

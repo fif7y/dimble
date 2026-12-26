@@ -2641,10 +2641,14 @@ final class AppState {
     private var liftStarting = false
 
     /// The Live Activities watcher saw an activity start or end: `LiveMirror`
-    /// enters or leaves when the bar allows, if the setting is on.
-    /// `activities`: the ones macOS logs, without the camera pill, which
-    /// stays on the bar under the assertion on 27.3.
-    func liveActivitiesChanged(running: Bool, count: Int = 0, activities: Int = 0) {
+    /// enters or leaves when the bar allows, if the setting is on or a call
+    /// runs. `activities`: the ones macOS logs, without the camera pill,
+    /// which stays on the bar under the assertion on 27.3.
+    func liveActivitiesChanged(running: Bool, count: Int = 0, activities: Int = 0, call: Bool = false) {
+        if call != callRunning {
+            callRunning = call
+            PelmetLog.log("live activities: a call \(call ? "runs" : "ended")\(settings.showLiveActivities ? "" : ", Show Live Activities is off — live mode \(call ? "runs for its pill" : "leaves")")")
+        }
         liveMirror.activitiesChanged(running: running, count: count)
         activitiesRunning = activities > 0
         Task { [weak self] in
@@ -2654,11 +2658,16 @@ final class AppState {
     }
 
     private var activitiesRunning = false
-    /// A Live Activity runs and the user shows them. With nothing of the
+    /// A FaceTime or phone call has its pill (`LiveActivities.callIsRunning`).
+    private var callRunning = false
+    /// Live mode may run: the setting, or a call, whose mute and hang-up
+    /// buttons are gone from its card while icons are hidden (#235).
+    var liveModeWanted: Bool { settings.showLiveActivities || callRunning }
+    /// A Live Activity runs and the user shows them, or a call does. With nothing of the
     /// user's hidden, the engine then holds no assertion just for the system
     /// extras, which would park every pill, a recording's Stop button
     /// included (#218).
-    private var pillsWantBar: Bool { activitiesRunning && settings.showLiveActivities }
+    private var pillsWantBar: Bool { activitiesRunning && liveModeWanted }
 
     /// The pills live mode has mirrors for, by the name macOS gives each one
     /// (bar order, leftmost first) — what Settings lists a switch for. Live
