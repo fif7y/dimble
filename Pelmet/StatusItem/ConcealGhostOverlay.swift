@@ -157,7 +157,7 @@ final class ConcealGhostOverlay {
 
     private static func scDisplay(for id: CGDirectDisplayID) async -> SCDisplay? {
         if let cached = cachedDisplays[id] { return cached }
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let content = try? await ScreenCaptures.windows()
         else { return nil }
         for display in content.displays {
             cachedDisplays[display.displayID] = display
@@ -432,7 +432,7 @@ final class ConcealGhostOverlay {
     /// not once per display per frame (10-40ms each, review EFF-1).
     static func ownWindows() async -> [SCWindow] {
         let me = ProcessInfo.processInfo.processIdentifier
-        let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try? await ScreenCaptures.windows()
         return content?.windows.filter { $0.owningApplication?.processID == me } ?? []
     }
 
@@ -606,7 +606,7 @@ final class ConcealGhostOverlay {
                 let ids = Set(foreign.map(\.id))
                 let me = ProcessInfo.processInfo.processIdentifier
                 if content == nil {
-                    content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                    content = try? await ScreenCaptures.windows()
                 }
                 let systemBars = bare ? content?.windows.filter { Self.isSystemBar($0) && $0.frame.intersects(bounds) } ?? [] : []
                 // Without WindowServer's bar left out the picture holds the
@@ -628,7 +628,7 @@ final class ConcealGhostOverlay {
                 // edge or the shadow it casts into the bar's last rows: the
                 // picture is the bar over the wallpaper, no window in it.
                 if content == nil {
-                    content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                    content = try? await ScreenCaptures.windows()
                 }
                 let ordinary = ordinaryAppWindows(content?.windows ?? []).filter { $0.frame.intersects(bounds) }
                 if !ordinary.isEmpty {
@@ -708,7 +708,7 @@ final class ConcealGhostOverlay {
         let sink = FirstFrameSink()
         do {
             try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: captureQueue)
-            try await stream.startCapture()
+            try await ScreenCaptures.start(stream)
         } catch {
             openCaptures.end()
             PelmetLog.log("ghost: stream capture failed to start — \(error.localizedDescription)")
@@ -1864,7 +1864,7 @@ final class ConcealGhostOverlay {
     /// WindowServer's Menubar window over `frame` (global Cocoa points),
     /// filmed alone: the bar's glyphs on clear, whatever covers them.
     static func barGlyphs(in frame: NSRect, scale: CGFloat) async -> CGImage? {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) else { return nil }
+        guard let content = try? await ScreenCaptures.windows() else { return nil }
         let primaryMaxY = NSScreen.screens.first?.frame.maxY ?? 0
         let cg = CGRect(x: frame.minX, y: primaryMaxY - frame.maxY, width: frame.width, height: frame.height)
         guard let bar = content.windows.first(where: { isSystemBar($0) && $0.frame.intersects(cg) }) else { return nil }

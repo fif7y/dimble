@@ -1836,6 +1836,8 @@ final class LiveMirror {
                     let why = self.cardEnded.map { "the card hold ended (\($0))" } ?? (self.enabled ? "activity ended" : "setting turned off")
                     self.cardEnded = nil
                     await self.exit(why)
+                } else if self.isActive, !ScreenRecordingAccess.isGranted {
+                    await self.exit("no Screen Recording")
                 } else if self.isActive, let gone = self.barGoneWhy(maxAge: 1) {
                     await self.exit(gone)
                 } else if self.isActive {
@@ -2502,14 +2504,14 @@ final class LiveMirror {
         config.shouldBeOpaque = true
         config.ignoreShadowsDisplay = true
         let cocoa = NSRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
-        guard let seen = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: side.scDisplay, excludingWindows: excluded), configuration: config)
+        guard let seen = try? await ScreenCaptures.still(SCContentFilter(display: side.scDisplay, excludingWindows: excluded), config)
         else { return failed("the bar's capture failed") }
         // The same strip with WindowServer's Menubar window left out too:
         // the bar with no icon on it, Apple's or anyone's. The icons are cut
         // out by difference, as the icons' film is (`takeIcons`): the
         // Menubar window filmed alone holds Apple's icons only (27.3,
         // 2026-11-26), not the others'.
-        let bars = (try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))?
+        let bars = (try? await ScreenCaptures.windows())?
             .windows.filter { ConcealGhostOverlay.isSystemBar($0) && $0.frame.intersects(rect) } ?? []
         guard !bars.isEmpty else { return failed("the empty bar couldn't be filmed") }
         // Under Reduce Transparency that window holds the bar's fill too:
@@ -2524,7 +2526,7 @@ final class LiveMirror {
                   let empty = await ConcealGhostOverlay.emptyBlurredBar(in: cocoa, width: seen.width, height: seen.height, display: side.id) {
             bare = empty
         } else {
-            guard let filmed = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: side.scDisplay, excludingWindows: excluded + bars), configuration: config)
+            guard let filmed = try? await ScreenCaptures.still(SCContentFilter(display: side.scDisplay, excludingWindows: excluded + bars), config)
             else { return failed("the empty bar couldn't be filmed") }
             bare = filmed
         }
@@ -2853,7 +2855,7 @@ final class LiveMirror {
         config.shouldBeOpaque = true
         config.ignoreShadowsDisplay = true
         let cocoa = NSRect(x: rect.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - rect.maxY, width: rect.width, height: rect.height)
-        guard let seen = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: side.scDisplay, excludingWindows: excluded), configuration: config),
+        guard let seen = try? await ScreenCaptures.still(SCContentFilter(display: side.scDisplay, excludingWindows: excluded), config),
               let glyphs = await ConcealGhostOverlay.barGlyphs(in: cocoa, scale: side.scale),
               isActive, !exiting, !handingOver, side.aloneRun == run, let old = side.alone
         else {
@@ -3295,7 +3297,7 @@ final class LiveMirror {
         let started = Date()
         func ms() -> Int { Int(-started.timeIntervalSinceNow * 1000) }
         guard let chevron = appState.hiddenLineFrame,
-              let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+              let content = try? await ScreenCaptures.windows()
         else { PelmetLog.log("livemirror: enter refused — no chevron or no shareable content"); return }
         PelmetLog.log("livemirror: enter — \(appState.lineIsAnIcon ? "icon off, the line is the Visible icon" : "chevron") \(Int(chevron.minX))..\(Int(chevron.maxX)), \(NSScreen.screens.count) display(s), bar quiet after \(Int(started.timeIntervalSince(quietFrom) * 1000))ms")
         isActive = true
@@ -3922,7 +3924,7 @@ final class LiveMirror {
         let barLevel = Int(CGWindowLevelForKey(.mainMenuWindow))
         var out: [SCWindow] = []
         for attempt in 0..<12 {
-            let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            let content = try? await ScreenCaptures.windows()
             let ordinary = Set(ConcealGhostOverlay.ordinaryAppWindows(content?.windows ?? []).map(\.windowID))
             out = content?.windows.filter { w in
                 if w.owningApplication?.processID == me || foreign.contains(w.windowID) || ordinary.contains(w.windowID) { return true }
@@ -4515,7 +4517,7 @@ final class LiveMirror {
         config.shouldBeOpaque = true
         config.ignoreShadowsDisplay = true
         let image: CGImage
-        do { image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) }
+        do { image = try await ScreenCaptures.still(filter, config) }
         catch {
             PelmetLog.log("livemirror: snapshot on display \(side.id) failed — \(error.localizedDescription)")
             return false
@@ -4566,7 +4568,7 @@ final class LiveMirror {
         // A second capture must show the same pixels, texts left out (a
         // timer ticking is no slide).
         try? await Task.sleep(for: .milliseconds(120))
-        if let again = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) {
+        if let again = try? await ScreenCaptures.still(filter, config) {
             let scale = side.scale
             // Logos and glyphs are left out too: Now Playing's waveform
             // moves for as long as it plays (#164). A slide still shows,
@@ -5888,7 +5890,7 @@ final class LiveMirror {
         guard desired else { return }
         if let issue = prepIssue() { await abort("\(issue) (retake)"); return }
         guard let chevron = appState.hiddenLineFrame,
-              let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+              let content = try? await ScreenCaptures.windows()
         else { await abort("retake — no chevron or no shareable content", holdOff: true); return }
         for side in sides {
             if let display = content.displays.first(where: { $0.displayID == side.id }) { side.scDisplay = display }

@@ -140,7 +140,7 @@ enum ScreenRecordingAccess {
     /// without the grant (Settings, live mode, the passes) and keeps the
     /// real one.
     static var isGranted: Bool {
-        CGPreflightScreenCaptureAccess() && !UserDefaults.standard.bool(forKey: "pelmet.debug.withoutScreenRecording")
+        ScreenCaptures.shared.isGranted && !UserDefaults.standard.bool(forKey: "pelmet.debug.withoutScreenRecording")
     }
 
     private static let promptedKey = "pelmet.screenRecordingPrompted"
@@ -148,6 +148,9 @@ enum ScreenRecordingAccess {
         get { UserDefaults.standard.bool(forKey: promptedKey) }
         set { UserDefaults.standard.set(newValue, forKey: promptedKey) }
     }
+
+    /// macOS showed its dialog on its own (`ScreenCaptures`).
+    @MainActor static func noteAsked() { prompted = true }
 
     /// Contextual ask, from the cover path: the system dialog once, then
     /// silence (the General tab's row stays for a change of mind).

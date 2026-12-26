@@ -501,6 +501,7 @@ final class AppState {
 
     private func startMonitors() {
         accessibility.start()
+        ScreenCaptures.shared.onChange = { [weak self] in self?.refreshScreenRecording() }
         let bandMonitor = MenuBarBandMonitor(appState: self)
         bandMonitor.start()
         self.bandMonitor = bandMonitor

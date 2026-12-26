@@ -9,6 +9,9 @@ import AppKit
 import OSLog
 import PelmetCore
 
+// The main app reads Screen Recording again in a new process (`ScreenCaptures`).
+if CommandLine.arguments.contains("--screen-recording") { exit(CGPreflightScreenCaptureAccess() ? 0 : 1) }
+
 let log = Logger(subsystem: "app.fif7y.Pelmet", category: "items")
 
 let bundleID = Bundle.main.bundleIdentifier ?? PelmetBundle.hiddenHostID

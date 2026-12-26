@@ -255,6 +255,9 @@ enum AppTiming {
     /// Screen Recording grant poll, only while live mode waits on it
     /// (`ExtrasManager.syncLiveActivityWatcher`): same breath as above.
     static let screenRecordingPoll: Duration = .seconds(2)
+    /// How often the grant is read again after macOS refused a capture: each
+    /// read starts a process (`ScreenCaptures`).
+    static let refusedGrantPoll: Duration = .seconds(10)
     /// Apply (docs/CORE-SETS.md): the pass borrows the pointer only after
     /// this much quiet, bounded so a restless pointer still gets the
     /// shielded drag rather than a pass that never starts.
