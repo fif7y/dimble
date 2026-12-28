@@ -520,7 +520,7 @@ final class AppState {
             switch slot {
             case .toggle: self?.toggle(reason: .hotkey)
             case .settings: self?.openSettings()
-            case .notificationCenter: self?.openNotificationCenter()
+            case .notificationCenter: self?.notificationCenterShortcut()
             case .controlCenter: self?.openControlCenter(fnC: false)
             case .controlCenterFn: self?.openControlCenter(fnC: true)
             case .alwaysHidden: self?.toggleAll(reason: .hotkey)
@@ -2209,6 +2209,23 @@ final class AppState {
         }
         PelmetLog.log("clock: shortcut → press at \(Int(target.x)),\(Int(target.y))")
         clockClicked(at: target, pointer: pointer == target ? CGPoint(x: -1, y: -1) : pointer, viaShortcut: true)
+    }
+
+    /// The shortcut's keys besides ⌥ come up first, or one of them could
+    /// make the click an ⌥-click (`postClick`). Bounded: ⌥⌘ held through a
+    /// run of ⌥⌘N still opens.
+    private func notificationCenterShortcut() {
+        let key = CGKeyCode(settings.notificationCenterHotkey?.keyCode ?? 0)
+        Task {
+            let end = Date().addingTimeInterval(AppTiming.shortcutKeyRelease)
+            while Date() < end, ClockClickRelay.keyHeldBesideOption(
+                flags: CGEventSource.flagsState(.combinedSessionState),
+                keyDown: CGEventSource.keyState(.combinedSessionState, key: key)
+            ) {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            openNotificationCenter()
+        }
     }
 
     /// fn C (#179), on its key-up: Control Center hears its shortcut and opens

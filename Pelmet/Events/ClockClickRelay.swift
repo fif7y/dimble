@@ -400,6 +400,12 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         }
     }
 
+    /// Whether a shortcut has a key besides ⌥ still to come up.
+    static func keyHeldBesideOption(flags: CGEventFlags, keyDown: Bool) -> Bool {
+        flags.contains(.maskAlternate)
+            && (keyDown || !flags.isDisjoint(with: [.maskCommand, .maskControl, .maskShift]))
+    }
+
     /// Notification Center's process. A window's `kCGWindowOwnerName` is the
     /// app's name in the user's language — "알림 센터" on a Korean Mac — so
     /// matching "Notification Center" only ever worked on English systems.
@@ -618,7 +624,17 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         down.flags = flags
         up.flags = flags
         down.post(tap: .cghidEventTap)
-        usleep(useconds_t(AppTiming.clockReplayHold * 1_000_000))
+        // The clock reads the keys ~12ms into the click, not the click's
+        // flags: a key event with ⌥ down in between makes it an ⌥-click,
+        // and that toggles Do Not Disturb. Each drag puts its flags back.
+        let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged,
+                           mouseCursorPosition: point, mouseButton: .left)
+        drag?.flags = flags
+        let end = Date().addingTimeInterval(AppTiming.clockReplayHold)
+        while Date() < end {
+            drag?.post(tap: .cghidEventTap)
+            usleep(1000)
+        }
         up.post(tap: .cghidEventTap)
         if point != pointer {
             // A warp, not a posted move: a synthetic mouseMoved on the heels
