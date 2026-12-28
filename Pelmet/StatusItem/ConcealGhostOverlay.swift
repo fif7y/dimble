@@ -209,10 +209,19 @@ final class ConcealGhostOverlay {
 
     /// The window server's on-screen list, fetched once per capture set:
     /// every display's band is filtered from the same list.
-    static func onScreenWindows() -> [[String: Any]]? {
-        CGWindowListCopyWindowInfo(
+    /// `maxAge`: a list that recent will do (live mode's looks at rest share one).
+    static func onScreenWindows(maxAge: TimeInterval = 0) -> [[String: Any]]? {
+        if windowsListed(within: maxAge) { return lastWindows?.list }
+        let list = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
         ) as? [[String: Any]]
+        lastWindows = list.map { ($0, ProcessInfo.processInfo.systemUptime) }
+        return list
+    }
+    /// By uptime: a clock set back would keep one list for good.
+    private static var lastWindows: (list: [[String: Any]], at: TimeInterval)?
+    static func windowsListed(within age: TimeInterval) -> Bool {
+        age > 0 && lastWindows.map { ProcessInfo.processInfo.systemUptime - $0.at < age } ?? false
     }
 
     /// What shows through the glass behind `rect` (CG global, top-left):
@@ -1613,6 +1622,9 @@ final class ConcealGhostOverlay {
     /// Told whenever a cover is made: the live mirror checks the order at
     /// once and again shortly after, not at its next idle tick.
     static var onNewCover: (() -> Void)?
+    /// A held cover left the screen or came back without Dimble's doing:
+    /// Mission Control, a Space, a full-screen app.
+    static var onCoverLeft: (() -> Void)?
     static var coverCount: Int { registry.allObjects.filter { !$0.finished }.count }
     /// One cover over another: a transition is on. A cover on each display is
     /// none, though counted as one it had the window list read 20 times a
@@ -1626,9 +1638,9 @@ final class ConcealGhostOverlay {
 
     /// Puts every cover that sits above a foreign surface back below it;
     /// says which it moved.
-    static func keepBelowForeign() -> [String] {
+    static func keepBelowForeign(maxAge: TimeInterval = 0) -> [String] {
         let covers = registry.allObjects.filter { !$0.finished }
-        guard !covers.isEmpty, let list = onScreenWindows() else { return [] }
+        guard !covers.isEmpty, let list = onScreenWindows(maxAge: maxAge) else { return [] }
         var moved: [String] = []
         for cover in covers {
             guard let above = cover.foreignBelowMe(in: list) else { continue }
@@ -1675,8 +1687,18 @@ final class ConcealGhostOverlay {
     /// is off screen: by then the bar is gone, and what is left over the
     /// Spaces bar is the picture's own few pixels.
     /// Looked at every 100 ms while held bars are up, every 8 ms while one
-    /// is away.
+    /// is away. With no input for `inputRest` (Mission Control opens and
+    /// closes from input) every second and 100 ms, and for input every
+    /// 300 ms: a wakeup costs more than the look, and this watch was half of
+    /// live mode's CPU and all of Dimble's at rest (2026-12-26). `wakeWatch`
+    /// ends the rest at once: the window server tells a held bar it left or
+    /// came back as soon as the list does.
     private static var missionWatch: Timer?
+    private static var watchEvery: TimeInterval = 0
+    static let inputRest: TimeInterval = 3
+    private static let watchIdle: TimeInterval = 0.3
+    private static var restLookedAt = Date.distantPast
+    private static var occlusionWatch: NSObjectProtocol?
     private static var awayHeld: Set<Int> = []
     private static let watchRest: TimeInterval = 0.1
     private static let watchAway: TimeInterval = 0.008
@@ -1809,7 +1831,7 @@ final class ConcealGhostOverlay {
     /// take for another picture's (`twinFilms`). A miss keeps the twin
     /// whole, or keeps its cut, following the icons (`fillIcons`).
     private func shapeTwin() async {
-        guard twin != nil, !finished, let picture = twinPicture, listedOnScreen else { return }
+        guard twin != nil, !finished, let picture = twinPicture, !Self.listedOnScreen([self]).isEmpty else { return }
         let layout = Self.iconLayout()
         let films = Self.twinFilms(recut: twinFilmedAt != nil, lastCapture: Self.lastCaptureAt, lastFilm: twinFilmedAt, now: Date())
         // The icons moved since the cut: with no new picture to be had the
@@ -2029,8 +2051,19 @@ final class ConcealGhostOverlay {
         let timer = Timer(timeInterval: interval, repeats: true) { _ in
             MainActor.assumeIsolated { checkHeldBars(interval) }
         }
+        // macOS runs it with other timers: fewer wakeups.
+        if interval == watchIdle { timer.tolerance = 0.05 }
+        watchEvery = interval
         RunLoop.main.add(timer, forMode: .common)
         missionWatch = timer
+        if occlusionWatch == nil {
+            occlusionWatch = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { note in
+                let window = (note.object as? NSWindow).map(ObjectIdentifier.init)
+                MainActor.assumeIsolated {
+                    if registry.allObjects.contains(where: { $0.twin != nil && ObjectIdentifier($0.window) == window }) { wakeWatch(); onCoverLeft?() }
+                }
+            }
+        }
         watchAgent()
     }
 
@@ -2100,7 +2133,10 @@ final class ConcealGhostOverlay {
         }
     }
 
-    private static func checkHeldBars(_ interval: TimeInterval) {
+    private static func checkHeldBars(_ interval: TimeInterval, woken: Bool = false) {
+        let nobody = LiveMirror.secondsSinceInput() >= inputRest
+        if nobody, !woken, interval == watchIdle, Date().timeIntervalSince(restLookedAt) < 0.95 { return }
+        restLookedAt = Date()
         let held = registry.allObjects.filter { $0.twin != nil && !$0.finished && $0.window.isVisible }
         guard !held.isEmpty else {
             missionWatch?.invalidate()
@@ -2109,15 +2145,16 @@ final class ConcealGhostOverlay {
             showDesktopUp = false
             return
         }
-        lookForShowDesktop()
+        lookForShowDesktop(nobody: nobody)
         // MenuBarAgent restarted: watch the new one.
         if let watch = agentWatch, kill(watch.pid, 0) != 0, errno == ESRCH {
             unwatchAgent()
             watchAgent()
         }
         awayHeld.formIntersection(held.map(\.id))
+        let listed = listedOnScreen(held)
         for cover in held {
-            if !cover.listedOnScreen {
+            if !listed.contains(cover.id) {
                 if awayHeld.insert(cover.id).inserted {
                     let covered = cover.twinCovers
                     cover.twin?.alphaValue = 0
@@ -2127,23 +2164,38 @@ final class ConcealGhostOverlay {
                 cover.showTwin()
             }
         }
-        let want = awayHeld.isEmpty ? watchRest : watchAway
+        let want = nobody ? (awayHeld.isEmpty ? watchIdle : watchRest) : (awayHeld.isEmpty ? watchRest : watchAway)
         if want != interval { watchMissionControl(every: want) }
     }
 
-    private static func lookForShowDesktop() {
-        guard Date().timeIntervalSince(showDesktopLookedAt) >= showDesktopLook else { return }
+    /// Something says the held bars may be about to leave: they are looked
+    /// at now, and at the usual pace from here.
+    static func wakeWatch() {
+        guard missionWatch != nil, watchEvery != watchAway else { return }
+        checkHeldBars(watchEvery, woken: true)
+        if missionWatch != nil, watchEvery == watchIdle { watchMissionControl(every: watchRest) }
+    }
+
+    private static func lookForShowDesktop(nobody: Bool) {
+        guard Date().timeIntervalSince(showDesktopLookedAt) >= (nobody ? inputRest : showDesktopLook) else { return }
         showDesktopLookedAt = Date()
-        let up = LiveMirror.windowManagerShows([showDesktopShade])
+        // Live mode reads the same windows for Mission Control.
+        let up = LiveMirror.windowManagerShows([showDesktopShade], maxAge: 0.2)
         guard up != showDesktopUp else { return }
         showDesktopUp = up
         PelmetLog.log("ghost: Show Desktop \(up ? "opened" : "closed") under a held bar")
         showDesktopChanged?()
     }
 
-    private var listedOnScreen: Bool {
-        let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window.windowNumber)) as? [[String: Any]])?.first
-        return (info?[kCGWindowIsOnscreen as String] as? Bool) ?? false
+    /// The covers the window server has on screen, asked for in one call.
+    private static func listedOnScreen(_ covers: [ConcealGhostOverlay]) -> Set<Int> {
+        var numbers = covers.map { UnsafeRawPointer(bitPattern: UInt(CGWindowID($0.window.windowNumber))) }
+        guard let ids = CFArrayCreate(nil, &numbers, numbers.count, nil),
+              let infos = CGWindowListCreateDescriptionFromArray(ids) as? [[String: Any]] else { return [] }
+        let up = Set(infos.compactMap { info -> Int? in
+            info[kCGWindowIsOnscreen as String] as? Bool == true ? info[kCGWindowNumber as String] as? Int : nil
+        })
+        return Set(covers.filter { up.contains($0.window.windowNumber) }.map(\.id))
     }
 
     private func showTwin() {

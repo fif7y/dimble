@@ -240,8 +240,9 @@ public enum ItemMover {
     /// width of the display, on screen only while the bar is up out of sight
     /// and gone once the bar is down (fsbar, 2026-11-21). The width keeps a
     /// small MenuBarAgent window, like the «'s, from counting.
-    public static func hiddenBarCovers(_ point: CGPoint) -> Bool {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
+    /// `windows`: the on-screen list, read here when nil.
+    public static func hiddenBarCovers(_ point: CGPoint, in windows: [[String: Any]]? = nil) -> Bool {
+        guard let list = windows ?? CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
         else { return false }
         let width = displayBounds(containing: point).width
         return list.contains { info in

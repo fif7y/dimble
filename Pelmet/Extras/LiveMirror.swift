@@ -231,7 +231,7 @@ nonisolated enum StillCheck {
 }
 
 /// One drawn text: its value and its frame (CG global).
-nonisolated struct TextBit: @unchecked Sendable {
+nonisolated struct TextBit: Equatable, @unchecked Sendable {
     var value: String
     var frame: CGRect
 }
@@ -709,6 +709,8 @@ final class LiveMirror {
     private var cardOpening = false
 
     private static let pollInterval = Duration.milliseconds(250)
+    /// Nobody at the Mac and every pill standing still: half as often.
+    private static let pollIdle = Duration.milliseconds(500)
     /// The AX fallback read, in ticks: the observer is the way in, this is the net.
     private static let fallbackEvery = 8
     /// Points the mirror keeps clear of the cover's right end.
@@ -771,6 +773,8 @@ final class LiveMirror {
         let container = CALayer()
         let base = CALayer()
         var textLayers: [CATextLayer] = []
+        /// The pill's own frame when they were last laid out.
+        var textsVisual: CGRect?
         var attached = false
         /// CG global: the pill's visual; Cocoa global: where its mirror stands.
         var visual: CGRect?
@@ -839,6 +843,8 @@ final class LiveMirror {
         /// plan is only taken soon after, and kept only if the « didn't
         /// move with it (the capture indicator, up to 27.2).
         var walkedAt = Date.distantPast
+        /// Where the pills stood at the net's last walk (`tickSide`).
+        var walkedPillsAt: [CGFloat] = []
         var walkChevron: CGFloat?
         /// The blank a stray leaves, closed (`GapPlan`): the last walk's plan,
         /// and the Hidden icons left of the strays filmed live and drawn slid
@@ -1046,6 +1052,7 @@ final class LiveMirror {
     private var lastBlockedWhy = ""
     private var lastSummaryAt = Date()
     private var tickCount = 0
+    private var tickStep = 1
     private var activityCount = 0
     private var lookEagerlyUntil = Date.distantPast
     private var screenObserver: NSObjectProtocol?
@@ -1892,7 +1899,10 @@ final class LiveMirror {
                         await self.exit("every pill is turned off")
                     }
                 }
-                try? await Task.sleep(for: self.nextPoll())
+                let rest = self.nextPoll()
+                try? await Task.sleep(for: rest, tolerance: rest >= Self.pollInterval ? .milliseconds(50) : .zero)
+                // The net is counted in quarter seconds.
+                self.tickStep = rest == Self.pollIdle ? 2 : 1
             }
         }
     }
@@ -1903,7 +1913,10 @@ final class LiveMirror {
     private func nextPoll() -> Duration {
         guard isActive, !entering, !exiting, !handingOver else { return Self.pollInterval }
         let waiting = sides.contains { $0.mirrors.contains { !$0.dropped && !$0.provisional && ($0.placeCandidate != nil && $0.rough == 0 || $0.lookCandidate != nil) } }
-        return waiting ? .milliseconds(60) : Self.pollInterval
+        if waiting { return .milliseconds(60) }
+        let moving = sides.contains { $0.mirrors.contains { !$0.provisional && ($0.settle.moving || $0.clock.next == nil && ($0.textChangedAt.map { Date().timeIntervalSince($0) < 5 } ?? false)) } }
+        let still = !moving && card == nil && hiddenOut == nil && pendingReveal == nil && !retaking && noPillSince == nil && Self.secondsSinceInput() >= ConcealGhostOverlay.inputRest
+        return still ? Self.pollIdle : Self.pollInterval
     }
 
     /// Everything `startLoop` started, ended: idle live mode costs nothing.
@@ -1912,6 +1925,7 @@ final class LiveMirror {
         loop?.cancel(); loop = nil
         orderKeeper?.cancel(); orderKeeper = nil
         ConcealGhostOverlay.onNewCover = nil
+        ConcealGhostOverlay.onCoverLeft = nil
         if let o = screenObserver { NotificationCenter.default.removeObserver(o); screenObserver = nil }
         if let o = spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); spaceObserver = nil }
         if let o = activateObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); activateObserver = nil }
@@ -3133,8 +3147,8 @@ final class LiveMirror {
     static func barOutOfSight(on screen: NSScreen, windows: [[String: Any]]? = nil) -> Bool {
         guard let id = screen.directDisplayID else { return false }
         let top = CGDisplayBounds(id)
-        if ItemMover.hiddenBarCovers(CGPoint(x: top.midX, y: top.minY + 12)) { return true }
         let windows = windows ?? ConcealGhostOverlay.onScreenWindows()
+        if ItemMover.hiddenBarCovers(CGPoint(x: top.midX, y: top.minY + 12), in: windows) { return true }
         // An app window over the whole display, the bar's rows too: an app
         // going full screen draws one from the first frame of the Space
         // slide (topwin2, 2026-11-23), before the band or AX say it. On the
@@ -4608,7 +4622,7 @@ final class LiveMirror {
         // The list runs front to back, so the frontmost app's first layer-0
         // window is its front one. Its bounds are top-left, screens are not.
         if let front = NSWorkspace.shared.frontmostApplication,
-           let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+           let list = ConcealGhostOverlay.onScreenWindows(maxAge: 0.2),
            let top = NSScreen.screens.first?.frame.maxY {
             for window in list where (window[kCGWindowLayer as String] as? Int) == 0 {
                 guard (window[kCGWindowOwnerPID as String] as? pid_t) == front.processIdentifier,
@@ -4907,6 +4921,12 @@ final class LiveMirror {
         let nodes = all.filter { $0.frame.midX >= visual.minX - 1 && $0.frame.midX <= visual.maxX + 1 }
         let values = nodes.map(\.value)
         if !bridge { noteClock(mirror, new: values, at: readAt) }
+        // Drawn like this already.
+        if nodes == mirror.bits, nodes.count == mirror.textLayers.count, visual == mirror.textsVisual {
+            if !bridge { mirror.lastRead = readAt }
+            return
+        }
+        mirror.textsVisual = visual
         CATransaction.begin(); CATransaction.setDisableActions(true)
         while mirror.textLayers.count > nodes.count { mirror.textLayers.removeLast().removeFromSuperlayer() }
         while mirror.textLayers.count < nodes.count {
@@ -5701,8 +5721,9 @@ final class LiveMirror {
     /// The window server's order, not ours: a cover that sits above a
     /// foreign surface (a click orders it in front of its level; a strip made
     /// while Sconce's window was being redrawn) goes back below it.
-    private func enforceOrder(_ why: String) {
-        let lines = ConcealGhostOverlay.keepBelowForeign()
+    private func enforceOrder(_ why: String, maxAge: TimeInterval = 0) {
+        orderedAt = Date()
+        let lines = ConcealGhostOverlay.keepBelowForeign(maxAge: maxAge)
         guard !lines.isEmpty else { return }
         // Mission Control reorders the covers every pass: one line per 5 s.
         orderFixes += lines.count
@@ -5713,6 +5734,7 @@ final class LiveMirror {
     }
     private var orderLoggedAt = Date.distantPast
     private var orderFixes = 0
+    private var orderedAt = Date.distantPast
 
     /// A cover (a reveal's strip, a held bar) was just made: its order is
     /// checked now, and twice more while the window server settles, instead
@@ -5733,27 +5755,27 @@ final class LiveMirror {
     private func startOrderKeeper() {
         guard orderKeeper == nil else { return }
         ConcealGhostOverlay.onNewCover = { [weak self] in self?.coverMade() }
+        ConcealGhostOverlay.onCoverLeft = { [weak self] in self?.lookForMissionControl() }
         orderKeeper = Task { @MainActor [weak self] in
-            var lastEnforce = Date.distantPast
             while !Task.isCancelled {
                 guard let self else { return }
                 let busy = ConcealGhostOverlay.coversStack || self.entering || self.exiting || self.handingOver
                 if self.isActive { self.watchMissionControl() }
                 let every: TimeInterval = busy ? 0.05 : !self.isActive ? 1.0 : Self.secondsSinceInput() < 3 ? 0.25 : 1.2
-                if ConcealGhostOverlay.coverCount > 0, Date().timeIntervalSince(lastEnforce) >= every - 0.01,
+                if ConcealGhostOverlay.coverCount > 0, Date().timeIntervalSince(self.orderedAt) >= every - 0.01,
                    !self.coverLifted || ConcealGhostOverlay.coverCount > 1 {
-                    lastEnforce = Date()
                     self.enforceOrder(busy ? "transition" : "keeper")
                 }
                 let rest = self.keeperRest(busy: busy)
                 if rest >= .milliseconds(400) {
                     // Nobody is at the machine: the windows are listed every
-                    // 0.4 s, but the input clock (one cheap call) is looked at
-                    // every 0.1 s, and the first input starts the quick
-                    // watch at once (Mission Control starts with one).
-                    for _ in 0..<4 {
-                        try? await Task.sleep(for: .milliseconds(100))
-                        if Self.secondsSinceInput() < 0.3 { break }
+                    // 1.2 s, but the input clock (one cheap call) is looked at
+                    // every 0.3 s, and the first input starts the quick
+                    // watch. Mission Control doesn't wait for either: it takes
+                    // the covers off the screen (`onCoverLeft`).
+                    for _ in 0..<(self.isActive ? 4 : 3) {
+                        try? await Task.sleep(for: .milliseconds(300), tolerance: .milliseconds(50))
+                        if Self.secondsSinceInput() < 0.3 { ConcealGhostOverlay.wakeWatch(); break }
                     }
                 } else {
                     try? await Task.sleep(for: rest)
@@ -5762,18 +5784,19 @@ final class LiveMirror {
         }
     }
 
-    nonisolated private static func secondsSinceInput() -> Double {
+    nonisolated static func secondsSinceInput() -> Double {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     }
 
     /// How long the keeper rests. Mission Control opens from a key, a swipe or
     /// a hot corner, all input, so while the user has touched the Mac in the
     /// last 3 s the window server is asked every 80 ms (a call is ~0.2 ms),
-    /// and every 400 ms otherwise (a scripted open has no input before it).
+    /// and every 1.2 s otherwise (a scripted open has no input before it, but
+    /// takes the covers away: `lookForMissionControl`).
     private func keeperRest(busy: Bool) -> Duration {
         if busy { return .milliseconds(50) }
         guard isActive else { return .milliseconds(1000) }
-        return Self.secondsSinceInput() < 3 ? .milliseconds(80) : .milliseconds(400)
+        return Self.secondsSinceInput() < 3 ? .milliseconds(80) : .milliseconds(1200)
     }
 
     /// Mission Control is up while the window server shows its "Spaces Bar"
@@ -5787,19 +5810,40 @@ final class LiveMirror {
     static func missionControlIsUp() -> Bool { windowManagerShows(["Spaces Bar", "ExposeShieldWindow"]) }
 
     /// Whether WindowManager has a window with one of these names on screen.
-    static func windowManagerShows(_ titles: Set<String>) -> Bool {
+    /// `maxAge`: a read that recent will do.
+    static func windowManagerShows(_ titles: Set<String>, maxAge: TimeInterval = 0) -> Bool {
+        if maxAge > 0, Date().timeIntervalSince(managerWindows.at) < maxAge { return !managerWindows.names.isDisjoint(with: titles) }
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) else { return false }
         let ownerKey = Unmanaged.passUnretained(kCGWindowOwnerName).toOpaque(), nameKey = Unmanaged.passUnretained(kCGWindowName).toOpaque()
+        var names: Set<String> = []
         for i in 0..<CFArrayGetCount(list) {
             let window = unsafeBitCast(CFArrayGetValueAtIndex(list, i), to: CFDictionary.self)
             guard let owner = CFDictionaryGetValue(window, ownerKey),
                   CFStringCompare(unsafeBitCast(owner, to: CFString.self), "WindowManager" as CFString, []) == .compareEqualTo,
                   let name = CFDictionaryGetValue(window, nameKey)
             else { continue }
-            if titles.contains(unsafeBitCast(name, to: CFString.self) as String) { return true }
+            names.insert(unsafeBitCast(name, to: CFString.self) as String)
         }
-        return false
+        managerWindows = (names, Date())
+        return !names.isDisjoint(with: titles)
     }
+    private static var managerWindows: (names: Set<String>, at: Date) = ([], .distantPast)
+
+    /// A cover left or came back by itself. Mission Control's windows can be
+    /// listed a few frames after, so it's looked for over the next 0.4 s, and
+    /// they stay listed ~0.45 s once it closed: up to 1.2 s while it's up.
+    private func lookForMissionControl() {
+        guard isActive else { return }
+        missionLook?.cancel()
+        missionLook = Task { @MainActor [weak self] in
+            for look in 0..<30 {
+                guard let self, !Task.isCancelled, isActive, look < 10 || missionControlUp else { return }
+                watchMissionControl()
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+        }
+    }
+    private var missionLook: Task<Void, Never>?
 
     private func watchMissionControl() {
         let up = Self.missionControlIsUp()
@@ -5910,10 +5954,10 @@ final class LiveMirror {
     /// minutes. A window right under the bar shades the real one beside it,
     /// so the cover stood out as a lighter block (#234). Checked where a
     /// window's move ends (`BackdropWatch`) and once a second.
-    func windowsMayHaveMoved() {
+    func windowsMayHaveMoved(maxAge: TimeInterval = 0) {
         guard isActive else { return }
         shadeCheckedAt = Date()
-        let list = ConcealGhostOverlay.onScreenWindows()
+        let list = ConcealGhostOverlay.onScreenWindows(maxAge: maxAge)
         for side in sides {
             guard canShade(side), !side.shading, let key = shadeKey(side, in: list), key != side.shadeKey else { continue }
             side.shading = true
@@ -6258,7 +6302,13 @@ final class LiveMirror {
         let deep = count % (Self.fallbackEvery * 5) == 0
         // A patch follows its icon, and a bar that shows every icon is
         // looked at for one that needs a patch (one walk can miss it).
-        if side.patch != nil || side.gapAttached != nil ? discoverNet : deep && side.showsAll {
+        // With nobody at the Mac the walk waits for `deep`, unless a pill
+        // moved since the last one: they stand left of the icons, so any icon
+        // that changed width moved them.
+        let pillsAt = side.mirrors.filter { !$0.provisional }.map { ($0.tree?.frame ?? $0.copy.frame).minX }
+        let patched = side.patch != nil || side.gapAttached != nil
+        if patched ? deep || discoverNet && (tickStep == 1 || pillsAt != side.walkedPillsAt) : deep && side.showsAll {
+            side.walkedPillsAt = pillsAt
             await measureRunEdge(side, edge: false)
             guard isActive, !entering, !exiting, !handingOver else { return }
             coverStrays(side)
@@ -6283,7 +6333,8 @@ final class LiveMirror {
 
     private func tick() async {
         guard let appState else { return }
-        tickCount += 1
+        // Kept even by a double step: the net looks at every eighth.
+        tickCount = tickStep == 2 ? (tickCount / 2 + 1) * 2 : tickCount + 1
         if appState.lineIsAnIcon, tickCount % Self.fallbackEvery == 4 {
             if await lineLeft() {
                 PelmetLog.log("livemirror: the line's icon moved or left — the bar is read again")
@@ -6323,11 +6374,17 @@ final class LiveMirror {
         // AX read of the agent each time.
         if lineShort, short || tickCount % Self.fallbackEvery == 0 { await retakeForLine() }
         if wallpaperWatch == nil { watchWallpaperIndex() }
-        if Date().timeIntervalSince(surfaceCheckedAt) >= 2, surfaceChanged() {
+        // The index is watched: with nobody at the Mac the look is a net.
+        let surfaceEvery: TimeInterval = tickStep == 2 && wallpaperWatch != nil ? 10 : 2
+        if Date().timeIntervalSince(surfaceCheckedAt) >= surfaceEvery, surfaceChanged() {
             Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("the wallpaper or appearance changed") }
         }
         // A window opened, closed or moved by a script signals nothing.
-        if Date().timeIntervalSince(shadeCheckedAt) >= 1 { windowsMayHaveMoved() }
+        // The bar check just listed the windows: that list serves this look
+        // and the covers' order too.
+        let listed = ConcealGhostOverlay.windowsListed(within: 0.2)
+        if listed || Date().timeIntervalSince(shadeCheckedAt) >= 1 { windowsMayHaveMoved(maxAge: 0.2) }
+        if listed, ConcealGhostOverlay.coverCount > 0, !coverLifted || ConcealGhostOverlay.coverCount > 1 { enforceOrder("keeper", maxAge: 0.2) }
         let count = tickCount
         await onEverySide(sides) { await self.tickSide($0, count: count) }
         guard isActive, !entering, !exiting, !handingOver else { return }
