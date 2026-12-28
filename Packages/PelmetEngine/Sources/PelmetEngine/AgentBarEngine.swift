@@ -1284,12 +1284,13 @@ public actor AgentBarEngine: MenuBarEngine {
         return snap.items.contains { $0.id.bundleID.map(concealable.contains) ?? false }
     }
 
-    /// The concealed icons have left, by a walk that read the bar: an empty
-    /// one (the agent's tree unreadable) tells nothing.
-    public func concealedItemsLeft() async -> Bool {
+    /// The concealed icons have left. Nil: the walk read no bar (the agent's
+    /// tree unreadable), which tells nothing.
+    public func concealedItemsLeft() async -> Bool? {
         let concealable = activeConcealable ?? []
         let items = await refreshSnapshot().items
-        return !items.isEmpty && !items.contains { $0.id.bundleID.map(concealable.contains) ?? false }
+        guard !items.isEmpty else { return nil }
+        return !items.contains { $0.id.bundleID.map(concealable.contains) ?? false }
     }
 
     private func invalidateAssertion() {

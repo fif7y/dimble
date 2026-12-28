@@ -3432,7 +3432,7 @@ final class LiveMirror {
     /// let them out: the walk is slow. Returns the assertion's last change,
     /// read before the bar is judged so one after it shows; nil when the bar
     /// doesn't settle.
-    private func waitForConcealedBar(look: Bool) async -> Date? {
+    private func waitForConcealedBar(look: Bool, for side: Side) async -> Date? {
         guard let appState else { return nil }
         await appState.waitUntilQuiesced(interval: 0.2, deadline: 2, poll: .milliseconds(30))
         var swap = await appState.engine.lastSwap
@@ -3440,18 +3440,49 @@ final class LiveMirror {
         if underAnchor { return swap }
         let held = await appState.engine.holdsAssertion
         let lettingOut = await appState.engine.adoptionLettingOut
-        if held, !lettingOut, !look { return swap }
+        // At a launch macOS can take seconds to act on a new assertion, its
+        // menu bar unreadable meanwhile: two films in a row then showed the
+        // same icons, still there, and the picture kept them.
+        let isNew = !iconStays && swap != judgedSwap && Date().timeIntervalSince(swap) < 5
+        let onlyNew = held && !lettingOut && !look
+        if onlyNew, !isNew { return swap }
+        barWaits += 1
         PelmetLog.log("livemirror: \(held ? "icons let out a moment ago may still be leaving" : "the assertion is down") — the picture waits")
         let deadline = Date().addingTimeInterval(AppTiming.concealedBarWait)
-        // A reveal asked meanwhile goes first (`abort` runs it).
-        while Date() < deadline, !standDown, pendingReveal == nil {
+        var stillThereSince: Date?
+        // A reveal asked meanwhile goes first (`abort` runs it), and a start
+        // called off meanwhile has no picture left to wait for.
+        while Date() < deadline, startStands(side), !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(60))
             swap = await appState.engine.lastSwap
-            guard await appState.engine.holdsAssertion, await appState.engine.quiesced(for: 0.2) else { continue }
-            if await appState.engine.concealedItemsLeft() { return swap }
+            guard await appState.engine.holdsAssertion, await appState.engine.quiesced(for: 0.2) else { stillThereSince = nil; continue }
+            guard let left = await appState.engine.concealedItemsLeft() else { stillThereSince = nil; continue }
+            if left { judgedSwap = swap; iconStays = false; return swap }
+            if await appState.engine.adoptionLettingOut { stillThereSince = nil; continue }
+            stillThereSince = stillThereSince ?? Date()
         }
-        return nil
+        // A bar that can't be read tells nothing, and an icon macOS never
+        // takes off stays in the picture: with no other doubt the start goes
+        // on. After a launch they left up to 5 s in, on a bar that read.
+        // The last walk can be slow: a change during it counts, settled first.
+        guard onlyNew, startStands(side), !Task.isCancelled else { return nil }
+        await appState.waitUntilQuiesced(interval: 0.2, deadline: 2, poll: .milliseconds(30))
+        swap = await appState.engine.lastSwap
+        guard startStands(side), !Task.isCancelled, await appState.engine.holdsAssertion,
+              await appState.engine.quiesced(for: 0.2), await !appState.engine.adoptionLettingOut else { return nil }
+        judgedSwap = swap
+        iconStays = stillThereSince.map { Date().timeIntervalSince($0) > 7 } ?? false
+        PelmetLog.log("livemirror: \(iconStays ? "a hidden icon stays on the bar" : "the bar can't be read") — the picture is taken as it stands")
+        return swap
     }
+    /// The assertion's change the bar was already judged under: the other
+    /// displays don't walk it again.
+    private var judgedSwap: Date?
+    /// A hidden icon macOS doesn't take off this bar: a new assertion is no
+    /// reason to wait for it again.
+    private var iconStays = false
+    /// How often a start or a retake waited for the icons to leave.
+    private var barWaits = 0
 
     /// The Hidden icons slide out of the bar for a moment after the assertion
     /// is up, and nothing on AX says so: a picture taken then held them half
@@ -3459,17 +3490,24 @@ final class LiveMirror {
     /// Live Activity on). Filmed again until two films in a row show the same,
     /// while the bar settles anyway. An icon that stays is in both. `swap`:
     /// the assertion's change the first one was taken under; after another
-    /// the bar may hold every icon, standing still.
+    /// the bar may have held every icon, standing still, so the picture is
+    /// taken again once they left.
     private func filmUntilStill(_ side: Side, of rect: CGRect?, since swap: Date?, right: CGFloat) async {
-        guard let appState, let rect else { return }
+        guard let appState, let rect, var swap else { return }
         let left = rect.minX + side.screen.frame.maxX - primaryMaxX
         for _ in 0..<4 {
+            let isStale = await appState.engine.lastSwap != swap
+            if isStale {
+                guard !underAnchor, !iconStays, startStands(side), let settled = await waitForConcealedBar(look: true, for: side), startStands(side) else { return }
+                swap = settled
+            }
             guard let was = side.picture, let now = await ConcealGhostOverlay.snapshotSet(
                 of: rect, excludingOwnWindows: true, displays: [side.id], bare: false, liveMirror: true).first,
-                await appState.engine.lastSwap == swap, startStands(side) else { return }
+                startStands(side) else { return }
+            guard await appState.engine.lastSwap == swap else { continue }
             let clear = [right, side.aloneRun?.lowerBound, side.systemPillEdge.map { $0 - 4 }].compactMap { $0 }.min()!
-            if ConcealGhostOverlay.sameIcons(now, was, leftOf: clear) { return }
-            PelmetLog.log("livemirror: display \(side.id) the bar still moved in its picture — filmed again")
+            if !isStale, ConcealGhostOverlay.sameIcons(now, was, leftOf: clear) { return }
+            PelmetLog.log("livemirror: display \(side.id) the bar \(isStale ? "changed after" : "still moved in") its picture — filmed again")
             side.picture = now
             side.pictureAt = Date()
             if side.aloneRun != nil { await measureAlone(side, left: left, right: right) }
@@ -3511,11 +3549,12 @@ final class LiveMirror {
         var filmed: [CGDirectDisplayID: CGRect] = [:]
         var filmedSince: [CGDirectDisplayID: Date] = [:]
         var bare: Set<CGDirectDisplayID> = []
+        let waitsBefore = barWaits
         for side in sides {
             // A retake comes back to a bar whose Hidden icons may have moved.
             if side.showsAll, retake { await measureRunEdge(side) }
-            let right = coverEnd(chevron, on: side) - 1
-            let left = coverLeft(for: side, right: right)
+            var right = coverEnd(chevron, on: side) - 1
+            var left = coverLeft(for: side, right: right)
             let shift = side.screen.frame.maxX - primaryMaxX
             guard let span = coverSpan(left: left, right: right, shift: shift) else {
                 await abort("no room for a cover on display \(side.id) (\(Int(left))..\(Int(right)))", holdOff: true); return
@@ -3543,13 +3582,21 @@ final class LiveMirror {
             var tries = 0
             repeat {
                 tries += 1
-                guard tries <= 3, let settled = await waitForConcealedBar(look: tries > 1) else {
+                guard tries <= 3, let settled = await waitForConcealedBar(look: tries > 1, for: side) else {
                     // A reveal comes back on its own; a bar that won't
                     // settle isn't filmed again at once, capture after capture.
                     await abort("the bar isn't concealed for its picture on display \(side.id)", holdOff: pendingReveal == nil && prepIssue() == nil)
                     return
                 }
                 swap = settled
+                // Icons left while this start waited: where the ones that stay
+                // out begin on this bar was read before, and a picture of that
+                // stretch ends short of the cover.
+                if side.showsAll, barWaits != waitsBefore {
+                    await measureRunEdge(side)
+                    right = coverEnd(chevron, on: side) - 1
+                    left = coverLeft(for: side, right: right)
+                }
                 await measureAlone(side, left: left, right: right)
                 await measureSystemPill(side, left: left, right: right)
                 // To the « on a display that shows every icon: the bare bar,
@@ -6201,7 +6248,13 @@ final class LiveMirror {
         PelmetLog.log("livemirror: retake — assertion back at \(ms())ms")
         await appState.waitUntilQuiesced(interval: 0.15, deadline: 2, poll: .milliseconds(30))
         let deadline = Date().addingTimeInterval(AppTiming.clockBlinkCoverDeadline)
-        while Date() < deadline, await appState.engine.concealedItemsStillVisible() {
+        while true {
+            let swap = await appState.engine.lastSwap
+            let left = await appState.engine.concealedItemsLeft()
+            if left == true { iconStays = false }
+            // Judged here: the pictures don't wait again for the same change.
+            if left == true || left == false && Date() >= deadline { judgedSwap = swap }
+            if left != false || Date() >= deadline { break }
             try? await Task.sleep(for: .milliseconds(60))
         }
         await appState.waitUntilQuiesced(interval: 0.15, deadline: 1, poll: .milliseconds(30))
