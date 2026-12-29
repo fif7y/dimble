@@ -2312,7 +2312,9 @@ final class AppState {
             // another display's clock, the panel slid in on the wrong one.
             // A replayed click lands it where the click did.
             let pressLandsElsewhere = !viaShortcut && clockRelay?.pressOpensElsewhere(clickedAt: pointer) == true
-            let panelWasOpen = ClockClickRelay.notificationCenterIsOpen() || Date().timeIntervalSince(panelOpenedAt) < 1
+            // The time first: a second after a press Notification Center is
+            // busy sliding its panel in, and takes long to answer.
+            let panelWasOpen = Date().timeIntervalSince(panelOpenedAt) < 1 || ClockClickRelay.notificationCenterIsOpen()
             // Where a replayed click lands: under the pointer while it is
             // still on the clock (no drag, nothing to put back), else the
             // target, with the pointer put back where the hand is now, not
@@ -2382,7 +2384,7 @@ final class AppState {
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(600))
                     guard panelOpenedAt == .distantPast else { return }
-                    let stuck = ClockClickRelay.markOpenWindowsPhantom()
+                    let stuck = await ClockClickRelay.markOpenWindowsPhantom()
                     guard !stuck.isEmpty else { return }
                     PelmetLog.log("clock: panel still reads open after a close — window(s) \(stuck.map(String.init).joined(separator: ", ")) marked phantom")
                 }
@@ -2469,6 +2471,9 @@ final class AppState {
                 var closedAgain: Bool { panelOpenedAt == .distantPast }
                 for attempt in 1...2 where !opened && !closedAgain {
                     pressedAt = Date()
+                    // With a notification up its window is listed already,
+                    // and only what it holds says the panel came.
+                    let listedBefore = ClockClickRelay.panelWindowListed
                     // `pelmet.debug.clockPressNoop`: report the press sent
                     // without pressing, the way it lands on 27.0.x, to test
                     // that path on a macOS where the press works.
@@ -2482,7 +2487,7 @@ final class AppState {
                     let verifyUntil = Date().addingTimeInterval(AppTiming.clockPressVerify)
                     repeat {
                         try? await Task.sleep(for: .milliseconds(30))
-                        opened = ClockClickRelay.notificationCenterIsOpen()
+                        opened = await ClockClickRelay.panelIsOpen(newWindowIsPanel: !listedBefore)
                     } while !opened && !closedAgain && Date() < verifyUntil
                     PelmetLog.log("clock: press \(attempt) \(pressed ? "sent" : "refused") - NC \(opened ? "open" : "not open")")
                     if pressed, !opened, !closedAgain, await !engine.holdsAssertion { cleanMisses += 1 }
@@ -2495,7 +2500,7 @@ final class AppState {
                     var held = true
                     while held, Date() < pressedAt.addingTimeInterval(AppTiming.clockPressHold) {
                         try? await Task.sleep(for: .milliseconds(30))
-                        held = ClockClickRelay.notificationCenterIsOpen()
+                        held = await ClockClickRelay.panelIsOpen()
                     }
                     if held {
                         ClockClickRelay.notePressHoldsPanel()
@@ -2545,7 +2550,7 @@ final class AppState {
             if let pressOpenedAt {
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(AppTiming.clockPressHold))
-                    if ClockClickRelay.notificationCenterIsOpen() {
+                    if await ClockClickRelay.panelIsOpen() {
                         PelmetLog.log("clock: panel still up after the re-acquire")
                     } else if panelOpenedAt == .distantPast || ClockClickRelay.userInput(since: pressOpenedAt) {
                         PelmetLog.log("clock: panel closed by the user after the re-acquire — not counted")

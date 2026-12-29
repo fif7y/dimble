@@ -477,23 +477,56 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// A close click went out and, 0.6s on, the panel still reads open: the
     /// windows that say so are no panel. Marked phantom, the next click takes
     /// the open path. Returns their numbers, empty when it has closed.
-    @MainActor static func markOpenWindowsPhantom() -> [CGWindowID] {
-        guard panelContent() != .panel else { return [] }
+    @MainActor static func markOpenWindowsPhantom() async -> [CGWindowID] {
+        guard await contentOffMain() != .panel else { return [] }
         let numbers = panelWindowsOnScreen().compactMap(windowNumber)
         phantomWindows.formUnion(numbers)
         return numbers
     }
 
+    /// The same answer as `notificationCenterIsOpen`, with the window's
+    /// content read off the main thread. Notification Center answers in 2 to
+    /// 6ms at rest and in about 200 while its panel slides in (measured
+    /// 2026-12-29), which is when the waits after a press ask.
+    /// - newWindowIsPanel: no window of its was listed when the press went
+    ///   out, so one that shows now is the panel, and nothing is read.
+    @MainActor static func panelIsOpen(newWindowIsPanel: Bool = false) async -> Bool {
+        guard !listedWindows().isEmpty else { return !openWindows(among: [], content: nil).isEmpty }
+        let content = newWindowIsPanel ? nil : await contentOffMain()
+        return !openWindows(among: listedWindows(), content: content).isEmpty
+    }
+
+    /// One of Notification Center's windows is listed: its panel, or a
+    /// notification.
+    @MainActor static var panelWindowListed: Bool { !listedWindows().isEmpty }
+
+    private static func contentOffMain() async -> PanelContent? {
+        await Task.detached(priority: .userInitiated) { panelContent() }.value
+    }
+
     @MainActor private static func panelWindowsOnScreen() -> [[String: Any]] {
+        let listed = listedWindows()
+        return openWindows(among: listed, content: listed.isEmpty ? nil : panelContent())
+    }
+
+    /// Notification Center's windows that can be its panel, the phantom ones
+    /// too.
+    @MainActor private static func listedWindows() -> [[String: Any]] {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         // A phantom is forgotten once its window has left the list, so a real
         // panel window that only shows while open is never ignored for good.
         if !phantomWindows.isEmpty {
             phantomWindows.formIntersection(windows.compactMap(windowNumber))
         }
-        var open = panelWindows(in: windows, pid: notificationCenterPID(), ignoring: [])
+        return panelWindows(in: windows, pid: notificationCenterPID(), ignoring: [])
+    }
+
+    /// `listed` by what the window holds: all of them for the panel, none
+    /// for a notification, and the ones not marked phantom when it can't say.
+    @MainActor private static func openWindows(among listed: [[String: Any]], content: PanelContent?) -> [[String: Any]] {
+        var open = listed
         if !open.isEmpty {
-            switch panelContent() {
+            switch content {
             case .panel: break
             case .notifications: open = []
             case nil: open = panelWindows(in: open, pid: notificationCenterPID(), ignoring: phantomWindows)
@@ -526,7 +559,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// notification alone proves nothing: the panel may lack it there.
     private static let panelSeenKey = "pelmet.panelContentSeenOnBuild"
 
-    @MainActor private static func panelContent() -> PanelContent? {
+    private static func panelContent() -> PanelContent? {
         guard let pid = notificationCenterPID() else { return nil }
         let end = Date().addingTimeInterval(0.25)
         func read<T>(_ element: AXUIElement, _ attribute: String) -> T? {
