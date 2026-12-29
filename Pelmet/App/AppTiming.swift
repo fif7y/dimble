@@ -14,7 +14,7 @@ enum AppTiming {
     static let clockReplayHold: TimeInterval = 0.06
     static let clockBlinkReacquire: Duration = .milliseconds(120)
     /// Longest the Notification Center shortcut waits for its keys besides ⌥
-    /// to come up.
+    /// to come up before it clicks the clock.
     static let shortcutKeyRelease: TimeInterval = 0.3
     /// Dot-zone clicks press the clock through AX after the drop: give the
     /// agent this long to apply the drop first, then this long for

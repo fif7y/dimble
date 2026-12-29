@@ -520,7 +520,7 @@ final class AppState {
             switch slot {
             case .toggle: self?.toggle(reason: .hotkey)
             case .settings: self?.openSettings()
-            case .notificationCenter: self?.notificationCenterShortcut()
+            case .notificationCenter: self?.openNotificationCenter()
             case .controlCenter: self?.openControlCenter(fnC: false)
             case .controlCenterFn: self?.openControlCenter(fnC: true)
             case .alwaysHidden: self?.toggleAll(reason: .hotkey)
@@ -2211,21 +2211,20 @@ final class AppState {
         clockClicked(at: target, pointer: pointer == target ? CGPoint(x: -1, y: -1) : pointer, viaShortcut: true)
     }
 
-    /// The shortcut's keys besides ⌥ come up first, or one of them could
-    /// make the click an ⌥-click (`postClick`). Bounded: ⌥⌘ held through a
-    /// run of ⌥⌘N still opens.
-    private func notificationCenterShortcut() {
-        let key = CGKeyCode(settings.notificationCenterHotkey?.keyCode ?? 0)
-        Task {
-            let end = Date().addingTimeInterval(AppTiming.shortcutKeyRelease)
-            while Date() < end, ClockClickRelay.keyHeldBesideOption(
-                flags: CGEventSource.flagsState(.combinedSessionState),
-                keyDown: CGEventSource.keyState(.combinedSessionState, key: key)
-            ) {
-                try? await Task.sleep(for: .milliseconds(10))
-            }
-            openNotificationCenter()
+    /// The Notification Center shortcut's keys besides ⌥ come up before it
+    /// clicks the clock, or one of them could make the click an ⌥-click
+    /// (`postClick`). Bounded: ⌥⌘ held through a run of ⌥⌘N still opens.
+    private func waitForKeysBesideOption() async {
+        guard let key = ClockClickRelay.virtualKey(activeNotificationCenterHotkey) else { return }
+        let start = Date()
+        while Date().timeIntervalSince(start) < AppTiming.shortcutKeyRelease, ClockClickRelay.keyHeldBesideOption(
+            flags: CGEventSource.flagsState(.combinedSessionState),
+            keyDown: CGEventSource.keyState(.combinedSessionState, key: key)
+        ) {
+            try? await Task.sleep(for: .milliseconds(10))
         }
+        let ms = Int(Date().timeIntervalSince(start) * 1000)
+        if ms >= 10 { PelmetLog.log("clock: shortcut waited \(ms)ms for its keys") }
     }
 
     /// fn C (#179), on its key-up: Control Center hears its shortcut and opens
@@ -2322,9 +2321,9 @@ final class AppState {
             let replayClick = { [clockRelay] (closing: Bool) in
                 let live = CGEvent(source: nil)?.location
                 if let live, clockRelay?.isOnClock(live, dotZoneIncluded: closing) == true {
-                    ClockClickRelay.postClick(at: live, pointer: live, flags: flags)
+                    ClockClickRelay.postClick(at: live, pointer: live, flags: flags, holdFlags: viaShortcut)
                 } else {
-                    ClockClickRelay.postClick(at: point, pointer: live ?? pointer, flags: flags)
+                    ClockClickRelay.postClick(at: point, pointer: live ?? pointer, flags: flags, holdFlags: viaShortcut)
                 }
             }
             // No clock under the target and another bar item under the
@@ -2376,6 +2375,13 @@ final class AppState {
             }
             clockBlinkInFlight = true
             defer { clockBlinkInFlight = false }
+            // Only where a click opens the panel: a press opens it with ⌥⌘
+            // held, and the wait would hold up every tap of a run of ⌥⌘N.
+            // Before the cover and the drop, so neither lasts longer for it.
+            // A second ⌥⌘N meanwhile is ignored, as during the blink.
+            if viaShortcut, clockElement == nil || ClockClickRelay.pressNeverOpensPanel {
+                await waitForKeysBesideOption()
+            }
             // A picture pass has the bar revealed under its cover: the blink
             // waits for it as a press does (`openItemMenu`), or its drop
             // would reflow Always Hidden under the pass (review APP-7).

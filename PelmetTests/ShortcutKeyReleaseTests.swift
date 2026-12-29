@@ -1,4 +1,5 @@
 import CoreGraphics
+import PelmetCore
 import Testing
 @testable import Pelmet
 
@@ -22,5 +23,12 @@ struct ShortcutKeyReleaseTests {
 
     @Test func withoutOptionNothingIs() {
         #expect(!ClockClickRelay.keyHeldBesideOption(flags: [.maskCommand, .maskShift], keyDown: true))
+    }
+
+    /// `CGKeyCode(UInt32.max)` would crash.
+    @Test func aShortcutTurnedOffHasNoKey() {
+        #expect(ClockClickRelay.virtualKey(.off) == nil)
+        #expect(ClockClickRelay.virtualKey(nil) == nil)
+        #expect(ClockClickRelay.virtualKey(.notificationCenterDefault) == 0x2D)
     }
 }

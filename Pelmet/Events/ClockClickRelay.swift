@@ -16,6 +16,7 @@
 // the replay carries its own up.
 
 import AppKit
+import PelmetCore
 import PelmetEngine
 
 // Runs off the main actor: the tap callback fires on the relay thread and
@@ -406,6 +407,12 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             && (keyDown || !flags.isDisjoint(with: [.maskCommand, .maskControl, .maskShift]))
     }
 
+    /// A shortcut's key as `CGEventSource.keyState` takes it. One turned off
+    /// has none: `HotkeySpec.off` is too big for a `CGKeyCode`.
+    static func virtualKey(_ spec: HotkeySpec?) -> CGKeyCode? {
+        spec.flatMap { CGKeyCode(exactly: $0.keyCode) }
+    }
+
     /// Notification Center's process. A window's `kCGWindowOwnerName` is the
     /// app's name in the user's language — "알림 센터" on a Korean Mac — so
     /// matching "Notification Center" only ever worked on English systems.
@@ -606,7 +613,9 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// drags the cursor to its own location, so a dot-zone click replayed
     /// at the clock's centre left the pointer on the clock (Gab,
     /// 2026-09-19) — a move back restores it once the click is in.
-    @MainActor static func postClick(at point: CGPoint, pointer: CGPoint, flags: CGEventFlags = []) {
+    /// `holdFlags` is for the shortcut's click on the clock, never for a
+    /// click passed on to another app's icon: a drag could move something.
+    @MainActor static func postClick(at point: CGPoint, pointer: CGPoint, flags: CGEventFlags = [], holdFlags: Bool = false) {
         let source = CGEventSource(stateID: .hidSystemState)
         source?.userData = SyntheticInput.tag
         guard
@@ -627,13 +636,16 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         // The clock reads the keys ~12ms into the click, not the click's
         // flags: a key event with ⌥ down in between makes it an ⌥-click,
         // and that toggles Do Not Disturb. Each drag puts its flags back.
-        let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged,
-                           mouseCursorPosition: point, mouseButton: .left)
-        drag?.flags = flags
-        let end = Date().addingTimeInterval(AppTiming.clockReplayHold)
-        while Date() < end {
-            drag?.post(tap: .cghidEventTap)
-            usleep(1000)
+        if holdFlags, let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged,
+                                         mouseCursorPosition: point, mouseButton: .left) {
+            drag.flags = flags
+            let end = Date().addingTimeInterval(AppTiming.clockReplayHold)
+            while Date() < end {
+                drag.post(tap: .cghidEventTap)
+                usleep(1000)
+            }
+        } else {
+            usleep(useconds_t(AppTiming.clockReplayHold * 1_000_000))
         }
         up.post(tap: .cghidEventTap)
         if point != pointer {
