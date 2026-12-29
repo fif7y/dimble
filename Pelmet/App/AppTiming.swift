@@ -27,6 +27,34 @@ enum AppTiming {
     /// close 78ms after the open and its window leaves the list ~450ms
     /// after the press, Pelmet or not (2026-10-07).
     static let clockPressHold: TimeInterval = 0.8
+    /// Let go on approach: every change of the whole hiding request makes
+    /// macOS lay the bar out again for ~0.7s, and everything on screen loses
+    /// frames meanwhile. Let go and made again around the click, Notification
+    /// Center slid in on 16–20 frames of its 49, 240ms late (filmed
+    /// 2026-12-29, `~/.dimble-builds/jitter`). So the request goes when the
+    /// pointer comes to rest on the clock, the click reaches macOS once the
+    /// bar is at rest, and the request comes back once the panel is in.
+    /// How long the pointer must stay on the clock first: one passing over
+    /// it on its way to the corner or to Control Center lets nothing go.
+    static let clockApproachDwell: Duration = .milliseconds(50)
+    /// From the let-go to a bar at rest. A click macOS gets sooner is
+    /// answered 0.3–0.5s later all the same, and its slide loses frames:
+    /// 19–38 of 49 clicked 0.2s after the let-go, 29–47 at 0.3s, 39–49 at
+    /// 0.45s, against 46–51 within 0.13–0.23s at 0.65–0.7s. So a click
+    /// sooner than this is held and sent at this mark, and one after it
+    /// passes as it is.
+    static let clockApproachRest: TimeInterval = 0.7
+    /// How long the request stays let go with no click. Past it the click
+    /// takes the blink again, until the pointer has left and come back.
+    static let clockApproachHold: TimeInterval = 3
+    /// From the click to the request made again: the panel's first frame
+    /// comes ~145ms after the press and its slide takes ~410ms; made again
+    /// 900ms after, the slide kept all 49 frames.
+    static let clockApproachReacquire: TimeInterval = 0.9
+    /// From the click that closes the panel to the next let-go, the pointer
+    /// still on the clock: the slide out starts ~140ms after the click and
+    /// takes ~240ms, and a let-go under it would cost it frames.
+    static let clockApproachAfterClose: Duration = .milliseconds(450)
     /// Longest the blink cover waits for the concealed items to leave the
     /// AX tree after the re-acquire before lifting anyway.
     static let clockBlinkCoverDeadline: TimeInterval = 1.5

@@ -60,6 +60,13 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     private var _lastMouseDownDisplay: CGDirectDisplayID?
     /// (replay target on the clock, where the physical click landed, ⌥ held)
     private let onClick: @MainActor (CGPoint, CGPoint, Bool) -> Void
+    /// The hiding request is already let go (the pointer came to rest on the
+    /// clock, `AppState.clockApproached`): the next click on the clock itself
+    /// is not taken, macOS answers it as it would with Dimble quit. One
+    /// click only: the one after it closes the panel, and that is relayed.
+    private var passNative = false
+    /// A click passed as it was (⌥ held).
+    private let onNativeClick: @MainActor (Bool) -> Void
 
     /// The display the last physical click landed on. macOS draws the bar
     /// at full intensity on the display it considers active — where the
@@ -99,8 +106,27 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         lock.withLock { _macPressDisplay = display }
     }
 
-    init(onClick: @escaping @MainActor (CGPoint, CGPoint, Bool) -> Void) {
+    init(
+        onClick: @escaping @MainActor (CGPoint, CGPoint, Bool) -> Void,
+        onNativeClick: @escaping @MainActor (Bool) -> Void = { _ in }
+    ) {
         self.onClick = onClick
+        self.onNativeClick = onNativeClick
+    }
+
+    /// The next click on the clock passes as it is.
+    func passNextClickNative() {
+        lock.withLock { passNative = true }
+    }
+
+    /// Clicks are taken again. False when a click has already passed: the
+    /// tap takes the pass with it, and its report may still be on its way
+    /// to the main thread.
+    func endPassNative() -> Bool {
+        lock.withLock {
+            defer { passNative = false }
+            return passNative
+        }
     }
 
     /// The tap runs either way — it is also the active-display observer
@@ -242,6 +268,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         var option = false
         var held = false
         var passedNative: String?
+        var native = false
         var released: HeldPress?
         let decision: Bool = lock.withLock {
             if type == .leftMouseUp {
@@ -268,6 +295,14 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             // refused all the same, so it is relayed with the setting off
             // too (#92, on 0.3.3-beta.2).
             guard enabled || option else { return false }
+            // The request is already let go: a click on the clock itself
+            // goes to macOS untouched. One past its right edge is still
+            // the capture dot's, and held as below.
+            if passNative, clockCenter(near: location) == nil {
+                passNative = false
+                native = true
+                return false
+            }
             // Past the clock's right edge, the press is held until it is a
             // click or a drag (#187). Where the press never keeps the panel
             // open, it is not taken at all: opening from there meant a click
@@ -296,6 +331,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             Task { @MainActor in PelmetLog.log("clock: click past the clock left native — \(passedNative) (#187)") }
         }
         guard decision else {
+            if native { Task { @MainActor [onNativeClick, option] in onNativeClick(option) } }
             if type == .leftMouseDown || type == .rightMouseDown { notePressReachedMac(at: location) }
             return Unmanaged.passUnretained(event)
         }

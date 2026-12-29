@@ -424,6 +424,7 @@ final class MenuBarBandMonitor {
         let screen = geometry?.screen
         let inBand = geometry.map { isBarHover(location, of: $0) } ?? false
         let displayUUID = geometry?.uuid
+        appState.pointerMovedByClock()
 
         // Per-display behavior: crossing onto an "always show all" display
         // reveals; crossing back to a "collapse" display arms the countdown.
