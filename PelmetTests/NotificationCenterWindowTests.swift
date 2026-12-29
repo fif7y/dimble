@@ -65,4 +65,14 @@ struct NotificationCenterWindowTests {
         let open = ClockClickRelay.panelWindows(in: windows, pid: pid, ignoring: [7])
         #expect(open.compactMap(ClockClickRelay.windowNumber) == [8])
     }
+
+    @Test func aNotificationOnScreenIsNotThePanel() {
+        #expect(ClockClickRelay.panelContent(of: [("AXSystemDialog", nil), ("AXNotificationCenterBanner", "id")]) == .notifications)
+        #expect(ClockClickRelay.panelContent(of: [("AXNotificationCenterBanner", "id"), (nil, "widget-editor-button")]) == .panel)
+    }
+
+    @Test func aWindowThatShowsNeitherIsLeftToTheList() {
+        #expect(ClockClickRelay.panelContent(of: [("AXSystemDialog", nil), (nil, "widgets-overlay-view")]) == nil)
+        #expect(ClockClickRelay.panelContent(of: []) == nil)
+    }
 }

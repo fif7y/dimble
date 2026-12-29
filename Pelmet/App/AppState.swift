@@ -2295,6 +2295,9 @@ final class AppState {
     /// cover over the first and press a clock that is already opening the
     /// panel (#52, #53: covers stacked six deep under a held shortcut).
     private var clockBlinkInFlight = false
+    /// That blink has yet to press or click the clock: there is no panel to
+    /// close.
+    private var clockBlinkOpening = false
 
     private func clockClicked(at point: CGPoint, pointer: CGPoint, option: Bool = false, viaShortcut: Bool = false) {
         Task { @MainActor in
@@ -2318,7 +2321,8 @@ final class AppState {
             // the clock itself.
             // A ⌥-click goes out with its ⌥ (#92).
             let flags: CGEventFlags = option ? .maskAlternate : []
-            let replayClick = { [clockRelay] (closing: Bool) in
+            let replayClick = { [self, clockRelay] (closing: Bool) in
+                clockBlinkOpening = false
                 let live = CGEvent(source: nil)?.location
                 if let live, clockRelay?.isOnClock(live, dotZoneIncluded: closing) == true {
                     ClockClickRelay.postClick(at: live, pointer: live, flags: flags, holdFlags: viaShortcut)
@@ -2337,6 +2341,21 @@ final class AppState {
                 let live = CGEvent(source: nil)?.location ?? pointer
                 ClockClickRelay.postClick(at: pointer, pointer: live, flags: flags)
                 PelmetLog.log("clock: click landed on \(other), not the clock — replayed as is, no blink")
+                return
+            }
+            if clockBlinkOpening, !option {
+                PelmetLog.log("clock: blink in flight — press ignored")
+                return
+            }
+            // With no assertion held (live mode, nothing to hide, a blink that
+            // just opened the panel) one press opens the panel or closes it,
+            // and carries no keys that could make it an ⌥-click. Only on a
+            // build where the press was seen to keep the panel up.
+            if viaShortcut, panelWasOpen || !(clockBlinkInFlight || transitions.passInFlight),
+               ClockClickRelay.pressHoldsPanel, !ClockClickRelay.pressNeverOpensPanel, let clockElement,
+               await !engine.holdsAssertion, ClockClickRelay.press(clockElement) {
+                panelOpenedAt = panelWasOpen ? .distantPast : Date()
+                PelmetLog.log("clock: no assertion held — pressed, no blink")
                 return
             }
             // Closing needs no blink: the panel dismisses itself on a click
@@ -2374,7 +2393,8 @@ final class AppState {
                 return
             }
             clockBlinkInFlight = true
-            defer { clockBlinkInFlight = false }
+            clockBlinkOpening = true
+            defer { clockBlinkInFlight = false; clockBlinkOpening = false }
             // Only where a click opens the panel: a press opens it with ⌥⌘
             // held, and the wait would hold up every tap of a run of ⌥⌘N.
             // Before the cover and the drop, so neither lasts longer for it.
@@ -2445,13 +2465,16 @@ final class AppState {
                 // assertion still down, and brought no panel.
                 var cleanMisses = 0
                 var pressedAt = Date()
-                for attempt in 1...2 where !opened {
+                // Closed again by the shortcut: not a miss, and no retry.
+                var closedAgain: Bool { panelOpenedAt == .distantPast }
+                for attempt in 1...2 where !opened && !closedAgain {
                     pressedAt = Date()
                     // `pelmet.debug.clockPressNoop`: report the press sent
                     // without pressing, the way it lands on 27.0.x, to test
                     // that path on a macOS where the press works.
                     let pressed = UserDefaults.standard.bool(forKey: "pelmet.debug.clockPressNoop")
                         || ClockClickRelay.press(clockElement)
+                    clockBlinkOpening = false
                     if pressed, attempt == 1 { panelStarting() }
                     // Poll for the panel rather than sleeping the whole
                     // verify budget: it shows well inside it, and every ms
@@ -2460,9 +2483,9 @@ final class AppState {
                     repeat {
                         try? await Task.sleep(for: .milliseconds(30))
                         opened = ClockClickRelay.notificationCenterIsOpen()
-                    } while !opened && Date() < verifyUntil
+                    } while !opened && !closedAgain && Date() < verifyUntil
                     PelmetLog.log("clock: press \(attempt) \(pressed ? "sent" : "refused") - NC \(opened ? "open" : "not open")")
-                    if pressed, !opened, await !engine.holdsAssertion { cleanMisses += 1 }
+                    if pressed, !opened, !closedAgain, await !engine.holdsAssertion { cleanMisses += 1 }
                 }
                 // Once per macOS build, the panel must still be up a moment
                 // after the press: 27.2 beta 3 shows it and closes it on its
@@ -2487,7 +2510,7 @@ final class AppState {
                         opened = false
                     }
                 }
-                if !opened {
+                if !opened, !closedAgain {
                     // The drop's own reflow can converge and take the
                     // assertion back while the presses wait (the endClockBlink
                     // note), and the replay below would be refused too: drop
@@ -2524,7 +2547,7 @@ final class AppState {
                     try? await Task.sleep(for: .seconds(AppTiming.clockPressHold))
                     if ClockClickRelay.notificationCenterIsOpen() {
                         PelmetLog.log("clock: panel still up after the re-acquire")
-                    } else if ClockClickRelay.userInput(since: pressOpenedAt) {
+                    } else if panelOpenedAt == .distantPast || ClockClickRelay.userInput(since: pressOpenedAt) {
                         PelmetLog.log("clock: panel closed by the user after the re-acquire — not counted")
                     } else {
                         PelmetLog.log("clock: the panel left on its own after the re-acquire")

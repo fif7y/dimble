@@ -469,7 +469,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     }
 
     /// Notification Center's panel is on screen: its process shows one
-    /// display-sized window at layer 21 while open, none while closed.
+    /// display-sized window while open, and while a notification is up.
     @MainActor static func notificationCenterIsOpen() -> Bool {
         !panelWindowsOnScreen().isEmpty
     }
@@ -478,6 +478,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// windows that say so are no panel. Marked phantom, the next click takes
     /// the open path. Returns their numbers, empty when it has closed.
     @MainActor static func markOpenWindowsPhantom() -> [CGWindowID] {
+        guard panelContent() != .panel else { return [] }
         let numbers = panelWindowsOnScreen().compactMap(windowNumber)
         phantomWindows.formUnion(numbers)
         return numbers
@@ -490,7 +491,14 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         if !phantomWindows.isEmpty {
             phantomWindows.formIntersection(windows.compactMap(windowNumber))
         }
-        let open = panelWindows(in: windows, pid: notificationCenterPID(), ignoring: phantomWindows)
+        var open = panelWindows(in: windows, pid: notificationCenterPID(), ignoring: [])
+        if !open.isEmpty {
+            switch panelContent() {
+            case .panel: break
+            case .notifications: open = []
+            case nil: open = panelWindows(in: open, pid: notificationCenterPID(), ignoring: phantomWindows)
+            }
+        }
         let numbers = open.compactMap(windowNumber)
         if open.isEmpty {
             lastReadOpen = []
@@ -499,6 +507,47 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             PelmetLog.log("clock: NC reads open — " + open.map(describe).joined(separator: "; "))
         }
         return open
+    }
+
+    /// What Notification Center's window holds. A notification on screen
+    /// lists the same display-sized window as the panel, by the same number,
+    /// so the window alone read a shut panel as open, and the open one, once
+    /// marked phantom, as shut.
+    enum PanelContent { case panel, notifications }
+
+    /// Only the panel has the Edit Widgets button. Nil when neither shows:
+    /// the window list decides, as before.
+    static func panelContent(of elements: [(subrole: String?, identifier: String?)]) -> PanelContent? {
+        if elements.contains(where: { $0.identifier == "widget-editor-button" }) { return .panel }
+        return elements.contains { $0.subrole?.hasPrefix("AXNotificationCenter") == true } ? .notifications : nil
+    }
+
+    /// The build on which the panel was seen with that button. Before that a
+    /// notification alone proves nothing: the panel may lack it there.
+    private static let panelSeenKey = "pelmet.panelContentSeenOnBuild"
+
+    @MainActor private static func panelContent() -> PanelContent? {
+        guard let pid = notificationCenterPID() else { return nil }
+        let end = Date().addingTimeInterval(0.25)
+        func read<T>(_ element: AXUIElement, _ attribute: String) -> T? {
+            guard Date() < end else { return nil }
+            AXUIElementSetMessagingTimeout(element, 0.1)
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value as? T : nil
+        }
+        let app = AXUIElementCreateApplication(pid)
+        var level: [AXUIElement] = read(app, kAXWindowsAttribute) ?? []
+        var elements: [(subrole: String?, identifier: String?)] = []
+        // Window, hosting view, group, scroll area, then what it scrolls.
+        for _ in 0..<5 {
+            elements += level.map { (read($0, kAXSubroleAttribute), read($0, kAXIdentifierAttribute)) }
+            level = level.flatMap { read($0, kAXChildrenAttribute) ?? [] as [AXUIElement] }
+        }
+        guard Date() < end else { return nil }
+        let content = panelContent(of: elements)
+        let seen = UserDefaults.standard.string(forKey: panelSeenKey) == osBuild
+        if content == .panel, !seen { UserDefaults.standard.set(osBuild, forKey: panelSeenKey) }
+        return content == .notifications && !seen ? nil : content
     }
 
     private static func describe(_ window: [String: Any]) -> String {
