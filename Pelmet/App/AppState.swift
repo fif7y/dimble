@@ -6518,6 +6518,9 @@ final class AppState {
                 extras?.apply(model: settings.sectionModel, revealed: currentRevealedSections, systemCameraPillVisible: systemCameraPillVisible)
                 separators?.apply(model: settings.sectionModel, revealed: currentRevealedSections)
             }
+        case .itemsRenamed:
+            guard engineStarted else { return }
+            Task { updateSnapshot(await engine.snapshot()) }
         case .mirrorAtRest:
             // The bar read at rest after a swap: a pending reorder the settle
             // left alone on the stamp or the reflow walk is judged here

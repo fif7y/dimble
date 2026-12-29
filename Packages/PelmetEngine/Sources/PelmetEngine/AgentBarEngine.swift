@@ -1331,8 +1331,12 @@ public actor AgentBarEngine: MenuBarEngine {
             shownAlone: shownAlone,
             itemsAtRest: EngineTiming.walkAtRest(startedAt: started, lastSwapAt: lastSwapAt)
         )
-        if let previousIDs, previousIDs != Set(raw.map(\.id)) {
-            eventContinuation.yield(.itemsChanged)
+        if let previousIDs {
+            switch BarChange(from: previousIDs, to: Set(raw.map(\.id))) {
+            case .none: break
+            case .renamed: eventContinuation.yield(.itemsRenamed)
+            case .items: eventContinuation.yield(.itemsChanged)
+            }
         }
         // A walk at rest can list the same icons as the stamp or the
         // reflow walk before it, and itemsChanged stays quiet then: the app

@@ -3990,7 +3990,7 @@ final class LiveMirror {
                 current.clip(toMaxX: right)
                 side.coverMaxX = current.windowFrame.maxX
                 layoutMirrors(side, shift: why == "hidden out" ? (0, Self.enterCurve) : nil)
-                if why != "hidden out" { scheduleIcons(side) }
+                if why != "hidden out" { scheduleIcons(side, rode: why == "chevron moved") }
             }
             if why != "enter" { PelmetLog.log("livemirror: cover #\(current.id) on display \(side.id) \(Int(side.coverMinX))..\(Int(side.coverMaxX)) (\(why), ended in place\(played))") }
             return true
@@ -4088,7 +4088,7 @@ final class LiveMirror {
         }
         if why != "enter" { PelmetLog.log("livemirror: cover #\(overlay.id) on display \(side.id) \(Int(side.coverMinX))..\(Int(side.coverMaxX)) (\(why))") }
         // (Another shade is no other bar: the icons' film stays good.)
-        if why != "exit", why != "shade" { scheduleIcons(side) }
+        if why != "exit", why != "shade" { scheduleIcons(side, rode: why == "chevron moved") }
         if why != "shade" { side.moves = Date().addingTimeInterval(Self.coverMoves) }
         if coverLifted { overlay.setShown(false) } else { logOrder(overlay, why: "cover \(why)") }
         // The old cover stays until the new one is on screen: taken off at
@@ -4175,8 +4175,14 @@ final class LiveMirror {
     /// a reveal that had no picture to slide. A film under way is left to
     /// finish: called off by each hover, a few quick ones in a row kept
     /// Smooth fading (#154).
-    private func scheduleIcons(_ side: Side, out: Bool = false) {
+    /// `rode`: the « moved and the icons with it, their picture too
+    /// (`iconsLayer`), so the one there is serves. Beside an icon that
+    /// changes width every other second (a network speed) each move asked
+    /// for a walk, and a film as soon as the last was `iconsFresh` old (#236).
+    private func scheduleIcons(_ side: Side, out: Bool = false, rode: Bool = false) {
         guard !side.filming else { return }
+        if rode, let have = side.icons, !have.out, have.generation == backdropGeneration,
+           Date().timeIntervalSince(have.picture.takenAt) < Self.iconsRidden { return }
         side.iconsTask?.cancel()
         side.iconsTask = Task { [weak self, weak side] in
             if !out { try? await Task.sleep(for: .seconds(1.2)) }
@@ -4279,6 +4285,8 @@ final class LiveMirror {
     /// taken at each settle) or a pill's still is: an icon that changed
     /// meanwhile (a timer's figure, Battery's) would slide out as it was.
     private static let iconsFresh: TimeInterval = 5
+    /// While only the « moves. A bar that stands still keeps its film longer.
+    private static let iconsRidden: TimeInterval = 60
 
     /// Where the icons out on their own begin, beside the «: their copy on
     /// the cover stands for them, so the picture of the icons stops there.
