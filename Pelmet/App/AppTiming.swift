@@ -319,6 +319,10 @@ enum AppTiming {
     /// the bar last changed: the engine's own rest (`EngineTiming.restWalkDelay`).
     /// Dimble's own buttons can leave later (`StatusItemFader.layoutRestsAt`).
     static let liveAloneRest: TimeInterval = 0.5
+    /// Live mode reads a side display's bar again for this long while one of
+    /// Dimble's own, out on its rule, has no name there yet (its stand-in is
+    /// named against Dimble's own bar, which still changes).
+    static let liveOwnCopyWait: TimeInterval = 2
     /// A quit waits this long for a capture stream to start and stop (90ms,
     /// 600ms at worst waiting for its frame). Below terminationStopDeadline.
     static let quitCaptureDeadline: TimeInterval = 1.5

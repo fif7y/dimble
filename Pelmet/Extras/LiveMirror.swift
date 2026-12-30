@@ -2800,10 +2800,35 @@ final class LiveMirror {
             try? await Task.sleep(for: .milliseconds(30))
         }
         _ = await appState.engine.freshSnapshot()
-        let copies = await appState.engine.barCopies()
+        var copies = await appState.engine.barCopies()
+        let bounds = side.bounds
+        // One of Dimble's own on another display's bar is a stand-in, named
+        // by its place against Dimble's own bar. While that bar still changes
+        // (the rule's item coming out as live mode's hold takes another in)
+        // the two disagree and the stand-in has no name: a backup starting
+        // under live mode came out beside the « on the main display alone
+        // (three displays, 2026-12-30). Read again until it has one.
+        if !own.isEmpty {
+            let unnamedHere: ([ItemID: [CGRect]]) -> Bool = { copies in
+                copies.contains { id, frames in
+                    own.contains(id.sectionKey) && !frames.isEmpty
+                        && !frames.contains { bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+                }
+            }
+            let started = Date()
+            var reads = 0
+            while unnamedHere(copies), -started.timeIntervalSinceNow < AppTiming.liveOwnCopyWait, !standDown, pendingReveal == nil {
+                try? await Task.sleep(for: .milliseconds(150))
+                _ = await appState.engine.freshSnapshot()
+                copies = await appState.engine.barCopies()
+                reads += 1
+            }
+            if reads > 0 {
+                PelmetLog.log("livemirror: display \(side.id) one of Dimble's own had no name on this bar — \(unnamedHere(copies) ? "still none" : "named") after \(reads) more read(s), \(Int(-started.timeIntervalSinceNow * 1000))ms")
+            }
+        }
         let ownIDs = own.isEmpty ? [] : copies.keys.filter { own.contains($0.sectionKey) }
         alone.formUnion(ownIDs)
-        let bounds = side.bounds
         let edge = alone.compactMap { id in
             copies[id]?.first { bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) }?.minX
         }.filter { $0 > left + 40 && $0 < right }.min()
