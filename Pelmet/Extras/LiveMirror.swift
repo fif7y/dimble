@@ -4027,9 +4027,15 @@ final class LiveMirror {
                 }
                 if closed != nil { played += ", the blank closed" }
             } else {
+                // The cover ends at once here, so the mirrors it displaces
+                // go at once too: sliding 0.22 s, the pill nearest the «
+                // stood past the cover's new end and lost its right end for
+                // a few frames (an icon that changed width moved the « 19 pt
+                // left, filmed 2026-12-29, #222).
+                let ended = right < side.coverMaxX - 0.5
                 current.clip(toMaxX: right)
                 side.coverMaxX = current.windowFrame.maxX
-                layoutMirrors(side, shift: why == "hidden out" ? (0, Self.enterCurve) : nil)
+                layoutMirrors(side, shift: why == "hidden out" || ended ? (0, Self.enterCurve) : nil)
                 if why != "hidden out" { scheduleIcons(side, rode: why == "chevron moved") }
             }
             if why != "enter" { PelmetLog.log("livemirror: cover #\(current.id) on display \(side.id) \(Int(side.coverMinX))..\(Int(side.coverMaxX)) (\(why), ended in place\(played))") }
