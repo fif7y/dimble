@@ -4678,9 +4678,16 @@ final class LiveMirror {
     /// left the built-in while the focus crossed displays). Cached for a poll
     /// tick, so three sides asking cost one window list.
     nonisolated(unsafe) private static var activeDisplayAnswer: (id: CGDirectDisplayID?, at: Date) = (nil, .distantPast)
+    /// A lone display is never dimmed, and a front app with no window
+    /// (Finder with none open) says nothing: the last answer stands. Read
+    /// as "no display is active", every switch to such an app and back
+    /// retook the covers for a dim that had not changed, the hiding
+    /// request back for 2 s each time (46 of a day's 48 retakes on one
+    /// display, 2026-12-29).
     private static func activeDisplayID() -> CGDirectDisplayID? {
+        if NSScreen.screens.count == 1, let only = NSScreen.screens.first?.directDisplayID { return only }
         if Date().timeIntervalSince(activeDisplayAnswer.at) < 0.2 { return activeDisplayAnswer.id }
-        var found: CGDirectDisplayID?
+        var found = activeDisplayAnswer.id
         // The list runs front to back, so the frontmost app's first layer-0
         // window is its front one. Its bounds are top-left, screens are not.
         if let front = NSWorkspace.shared.frontmostApplication,
