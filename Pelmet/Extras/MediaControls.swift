@@ -621,6 +621,28 @@ final class ExtrasManager {
             shownAlone.subtract(left)
             appState?.ownItemsLeftBar(Set(left.compactMap { specs[$0].map { Self.itemID(for: $0).sectionKey } }))
         }
+        // Live mode's covers hold the bar as it was: an extra its rule just
+        // brought out (or let go) stood under them, in its section's place,
+        // for as long as the activity ran (#240). Its pictures are taken again.
+        let out = keysOutOnRule(model: model)
+        if out != lastOutOnRule {
+            lastOutOnRule = out
+            Task { @MainActor [weak appState] in await appState?.liveMirror.showRuleChangedBar() }
+        }
+    }
+
+    private var lastOutOnRule: Set<ItemID> = []
+
+    /// The extras out of a concealed section on their rule alone (a backup
+    /// runs, a Focus is on), by section key: live mode draws them beside
+    /// the «, the way it does a show rule's Battery. Not a counting timer:
+    /// live mode draws a picture, and its count would stand still in it.
+    func keysOutOnRule(model: SectionModel) -> Set<ItemID> {
+        Set(specs.compactMap { id, spec -> ItemID? in
+            guard spec.comesOutWhileActive, ruleForcesShow(spec), lastVisible[id] == true else { return nil }
+            let key = Self.itemID(for: spec)
+            return model.section(of: key) == .visible ? nil : key.sectionKey
+        })
     }
 
     /// A rule-on extra sits in its section like any icon and comes out on its
@@ -1356,6 +1378,10 @@ final class ExtrasManager {
             applyCurrent()  // the visibility edge
         } else {
             updateFocusGlyph(item, spec: spec)  // one mode to another
+            // Live mode holds a picture of the old mode's glyph beside the «.
+            if lastOutOnRule.contains(Self.itemID(for: spec).sectionKey) {
+                Task { @MainActor [weak appState] in await appState?.liveMirror.showRuleChangedBar() }
+            }
         }
     }
 

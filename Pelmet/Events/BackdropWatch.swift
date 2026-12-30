@@ -14,6 +14,12 @@ final class BackdropWatch {
     private var monitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
     private var pending: DispatchWorkItem?
+    /// A button went down, or Esc came up (`true`): what closes
+    /// Notification Center's panel, heard the moment it happens. The down,
+    /// not the up: the panel's shade starts leaving the bar 85–100ms after
+    /// it however long the button is held (filmed 2026-12-29), and macOS
+    /// drops an up now and then.
+    var onLeave: ((_ escape: Bool) -> Void)?
 
     init(onChange: @escaping () -> Void) {
         self.onChange = onChange
@@ -25,8 +31,12 @@ final class BackdropWatch {
         monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
             self?.schedule(after: 0)
         } as Any)
+        monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.onLeave?(false)
+        } as Any)
         // Tiling shortcuts animate the window into place.
         monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.keyUp]) { [weak self] event in
+            if event.keyCode == 53 { self?.onLeave?(true) }
             guard !event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return }
             self?.schedule(after: AppTiming.backdropSettle)
         } as Any)

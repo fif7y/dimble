@@ -35,6 +35,12 @@ final class MenuBarBandMonitor {
     /// File or Edit pulled the eye to the far right for nothing (#21). The
     /// band as a whole still holds rehide off (`pointerInBand`).
     private var pointerInHoverZone = false
+    /// Where the front app's menus end, from the bar's left edge, and whose
+    /// they are: read when a dwell ends left of the screen's middle (#239).
+    /// No inset is a read that found none.
+    private var menusEnd: (pid: pid_t, inset: CGFloat?)?
+    /// Counts the dwells: one that waited on that read can have been replaced.
+    private var hoverDwell = 0
     private var cmdDragActive = false
     /// A ⌘-drag happened since the last adoption pass. Band-exit adoption is
     /// a catch-all for missed mouse-ups — but unconditionally snapshotting the
@@ -418,6 +424,7 @@ final class MenuBarBandMonitor {
         let screen = geometry?.screen
         let inBand = geometry.map { isBarHover(location, of: $0) } ?? false
         let displayUUID = geometry?.uuid
+        appState.pointerMovedByClock()
 
         // Per-display behavior: crossing onto an "always show all" display
         // reveals; crossing back to a "collapse" display arms the countdown.
@@ -468,6 +475,7 @@ final class MenuBarBandMonitor {
 
         if inBand, !pointerInBand {
             pointerInBand = true
+            menusEnd = nil
             appState.pointerReturnedToBand()
             // The right half of the band is where reveals and clock clicks
             // come from: a dropped picture is retaken on the way in (#49,
@@ -536,9 +544,40 @@ final class MenuBarBandMonitor {
     /// up to the chevron (#37, 2026-09-19: a pointer parked on the clock to
     /// read it, on its way to Notification Center, or resting on a visible
     /// icon is not asking for the hidden icons — only the chevron and the
-    /// strip left of it are).
+    /// strip left of it are). It starts left of the middle when the chevron
+    /// is near it or past it (`HoverZone`, #239).
     private func isHoverZone(_ point: NSPoint, of screen: NSScreen) -> Bool {
-        point.x >= screen.frame.midX && !isPastRevealTriggerZone(point, on: screen)
+        (point.x >= screen.frame.midX || isHoverZoneLeftOfMiddle(point, of: screen)) && !isPastRevealTriggerZone(point, on: screen)
+    }
+
+    /// `pelmet.debug.hoverEnd`: a main-display x that stands in for the
+    /// icon's right edge, notch or not, to test a full bar's zone on a bar
+    /// that isn't full.
+    private static let debugHoverEnd: Double? = UserDefaults.standard.object(forKey: "pelmet.debug.hoverEnd") == nil
+        ? nil : UserDefaults.standard.double(forKey: "pelmet.debug.hoverEnd")
+
+    private func isHoverZoneLeftOfMiddle(_ point: NSPoint, of screen: NSScreen) -> Bool {
+        let debugEnd = Self.debugHoverEnd.map { CGFloat($0) }
+        // No icon is ever left of a notch.
+        guard debugEnd != nil || geometry(of: screen)?.notch == nil,
+              let bound = debugEnd ?? revealTriggerMaxX() ?? pinnedZoneMinX(),
+              let end = mirrored(bound, on: screen) else { return false }
+        return point.x >= HoverZone.start(middle: screen.frame.midX, end: end, menusEnd: menusEnd?.inset.map { screen.frame.minX + $0 })
+    }
+
+    /// Reads where `pid`'s menus end, as a distance from the bar's left
+    /// edge: every bar draws them at the same one, and AX may only give one
+    /// bar's copy.
+    private func readMenusEnd(of pid: pid_t) async {
+        guard let top = screenGeometry.first?.frame.maxY else { return }
+        let bars = screenGeometry.map { CGRect(x: $0.frame.minX, y: top - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height) }
+        let inset: CGFloat? = await Task.detached(priority: .userInitiated) {
+            for bar in bars {
+                if let right = PillProbe.menusRight(pid: pid, in: bar) { return right - bar.minX }
+            }
+            return nil
+        }.value
+        menusEnd = (pid, inset)
     }
 
     /// Why rehide holds off: pointer in the band, Pelmet's own editor or
@@ -714,6 +753,8 @@ final class MenuBarBandMonitor {
         // Floor: otherwise the bar flaps open on the way to a hot corner.
         let delay = max(appState.settings.revealTriggers.hoverDelay, AppTiming.hoverDelayFloor)
         hoverTimer?.invalidate()
+        hoverDwell += 1
+        let dwell = hoverDwell
         hoverTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { _ in
             Task { @MainActor [weak self] in
                 guard let self, let appState = self.appState, self.pointerInHoverZone, appState.itemsInBar.isEmpty else { return }
@@ -722,7 +763,22 @@ final class MenuBarBandMonitor {
                 // tracked flag — the flag lags by one event-delivery
                 // latency, which is exactly a fast swipe-through. A
                 // graze must not open the bar.
-                let location = NSEvent.mouseLocation
+                var location = NSEvent.mouseLocation
+                // Left of the middle an app's menus can be under the pointer,
+                // and reaching for one asks for nothing (#21). Read once a
+                // visit and front app.
+                if let screen = self.screenGeometry(containing: location)?.screen, location.x < screen.frame.midX,
+                   let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier, self.menusEnd?.pid != pid {
+                    await self.readMenusEnd(of: pid)
+                    // The pointer left meanwhile, or came back for a new dwell.
+                    guard dwell == self.hoverDwell, self.pointerInHoverZone else { return }
+                    location = NSEvent.mouseLocation
+                }
+                if let screen = self.screenGeometry(containing: location)?.screen, location.x < screen.frame.midX,
+                   !self.isHoverZone(location, of: screen) {
+                    // On a menu: sliding on to the empty bar is a new entry.
+                    self.pointerInHoverZone = false
+                }
                 guard let geometry = self.screenGeometry(containing: location),
                       self.isBarHover(location, of: geometry),
                       self.isHoverZone(location, of: geometry.screen),
@@ -1263,9 +1319,11 @@ final class MenuBarBandMonitor {
     /// way ClockClickRelay does it: the bar repeats on every screen at the
     /// same inset, while the walk only ever hands back the main copy.
     private func isAtOrRight(of mainX: CGFloat, _ point: NSPoint, on screen: NSScreen) -> Bool {
-        guard let primary = NSScreen.screens.first else { return false }
-        let insetFromRight = primary.frame.maxX - mainX
-        return point.x >= screen.frame.maxX - insetFromRight
+        mirrored(mainX, on: screen).map { point.x >= $0 } ?? false
+    }
+
+    private func mirrored(_ mainX: CGFloat, on screen: NSScreen) -> CGFloat? {
+        NSScreen.screens.first.map { screen.frame.maxX - ($0.frame.maxX - mainX) }
     }
 
     /// What a point of the bar holds. `unlessPill`: empty unless a Live

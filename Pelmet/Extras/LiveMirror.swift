@@ -945,6 +945,10 @@ final class LiveMirror {
         /// them (x from the run's left end, points) and what they said. A
         /// Battery's percentage moves on while live mode lasts.
         var aloneItems: [(id: String, x: CGFloat, width: CGFloat, said: String)] = []
+        /// The run holds one of Dimble's own (a Time Machine item while a
+        /// backup runs): it stays the picture's cut. Drawn again from the
+        /// live icons it would hold Apple's alone (`refreshAlone`).
+        var aloneHoldsOwn = false
         var aloneDrawnAt = Date.distantPast
         var aloneFresh = false
         /// Where macOS's own camera and mic pill stood when the picture was
@@ -968,6 +972,10 @@ final class LiveMirror {
         /// When what is on screen from the picture was last another.
         var drawnAt: Date { max(pictureAt, shadeAt) }
         var pictureGeneration = 0
+        /// The stand-in (`pictureGeneration` -1) was taken under Notification
+        /// Center's open panel: it holds the panel's shade.
+        var standInUnderPanel = false
+        var pictureHoldsPanelShade: Bool { pictureGeneration == -1 && standInUnderPanel }
         /// The last still of any kind: the slow graphic refresh counts from it.
         var lastSnapshotAt = Date()
         /// Since when stills have been dropped for a screen still moving
@@ -1028,6 +1036,11 @@ final class LiveMirror {
     /// still ended short of.
     private var lineShort = false
     private var lineRetake: (x: CGFloat?, at: Date)?
+    /// A show rule changed the bar while live mode was starting or handing
+    /// over, or with a card open, so its retake waits: a tick takes it.
+    /// Without it a backup that ends then leaves its icon beside the « for
+    /// the activity.
+    private var ruleRetakeOwed = false
     /// Icon off: the bar's element for the line's icon (`lineLeft`).
     private var lineElement: LineItem?
     private var lineMisses = 0
@@ -2082,7 +2095,7 @@ final class LiveMirror {
         let controls = await appState.engine.barControls()
         let model = appState.settings.sectionModel
         let bounds = side.bounds
-        let alone = await appState.engine.itemsShownAlone()
+        let alone = await appState.engine.itemsShownAlone().union(appState.ownItemsOutOnRule())
         var hiddenAt: [(x: CGFloat, held: Bool)] = [], droppedAt: [CGFloat] = [], visible: CGFloat?
         var always: ClosedRange<CGFloat>?
         var drawn: [CGRect] = []
@@ -2419,6 +2432,7 @@ final class LiveMirror {
         if !spans.isEmpty, let set = ConcealGhostOverlay.begin(from: pieces, safety: Self.coverSafety, holdsBar: true) {
             side.patch = (set, spans, side.drawnAt)
             for overlay in set.members {
+                overlay.panelShadeInPicture = side.pictureHoldsPanelShade
                 overlay.isLiveCover = true
                 overlay.setClickHook { [weak self, weak side] point, event in
                     guard let self, let side else { return }
@@ -2769,9 +2783,13 @@ final class LiveMirror {
     /// are none. Under the anchor the bare picture holds no icon at all.
     private func measureAlone(_ side: Side, left: CGFloat, right: CGFloat) async {
         side.aloneRun = nil
+        side.aloneHoldsOwn = false
         guard let appState, !underAnchor, !side.showsAll else { return }
-        let alone = await appState.engine.itemsShownAlone()
-        guard !alone.isEmpty else { return }
+        // Dimble's own, out on their rule (a backup runs, a Focus is on), are
+        // keyed by section: the walk names them by the process that hosts them.
+        let own = appState.ownItemsOutOnRule()
+        var alone = await appState.engine.itemsShownAlone()
+        guard !alone.isEmpty || !own.isEmpty else { return }
         // At rest first: read while a button of Dimble's own was still
         // leaving, the run stood up to a button's width left, and kept that
         // gap beside the « until the next retake (2026-12-16). A reveal asked
@@ -2783,6 +2801,8 @@ final class LiveMirror {
         }
         _ = await appState.engine.freshSnapshot()
         let copies = await appState.engine.barCopies()
+        let ownIDs = own.isEmpty ? [] : copies.keys.filter { own.contains($0.sectionKey) }
+        alone.formUnion(ownIDs)
         let bounds = side.bounds
         let edge = alone.compactMap { id in
             copies[id]?.first { bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) }?.minX
@@ -2798,15 +2818,19 @@ final class LiveMirror {
         let upper = min(right, (appState.hiddenLineFrame.map { chevronMinX($0, on: side) } ?? right + 1) - 1)
         guard upper > edge + 8 else { return }
         side.aloneRun = edge...upper
+        side.aloneHoldsOwn = ownIDs.contains { id in
+            copies[id]?.contains { bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) && $0.minX >= edge - 1 && $0.minX < upper } ?? false
+        }
         side.aloneItems = read.compactMap { id, item in
             let x = item.frame.minX + shift
             guard x >= edge - 1, x + item.frame.width <= upper + 1 else { return nil }
             return (id, x - edge, item.frame.width, item.said)
         }.sorted { $0.x < $1.x }
         // Drawn from the live icons as soon as live mode has them (the cut
-        // is a picture, taken while the bar may still move).
-        side.aloneFresh = true
-        PelmetLog.log("livemirror: display \(side.id) icons out on their own \(Int(edge))..\(Int(upper))\(upper < right ? " (the « moved to \(Int(upper + 1)))" : "") — they keep beside the «, the mirrors left of them")
+        // is a picture, taken while the bar may still move). Not with one
+        // of Dimble's own in the run: that draw knows Apple's icons only.
+        side.aloneFresh = !side.aloneHoldsOwn
+        PelmetLog.log("livemirror: display \(side.id) icons out on their own \(Int(edge))..\(Int(upper))\(upper < right ? " (the « moved to \(Int(upper + 1)))" : "")\(side.aloneHoldsOwn ? ", one of Dimble's own among them" : "") — they keep beside the «, the mirrors left of them")
     }
 
     /// Where macOS's own pill stands, read just before the picture is taken.
@@ -2895,6 +2919,19 @@ final class LiveMirror {
         else { return }
         let ids = Set(side.aloneItems.map(\.id))
         let read = await Task.detached(priority: .userInitiated) { Self.agentItems(ids) }.value
+        if side.aloneHoldsOwn {
+            // One of Dimble's own is in the run (Time Machine on its rule,
+            // #240), and the draw below knows Apple's icons only: the
+            // pictures are taken again instead, every 2 minutes at most (a
+            // battery's percentage changes every minute or two). Not while
+            // a card is open, a retake closes it (#229).
+            let said = side.aloneItems.compactMap { item in read[item.id].flatMap { $0.said != item.said ? "\(item.said) → \($0.said)" : nil } }
+            guard !said.isEmpty, Date().timeIntervalSince(side.aloneDrawnAt) > 120, !(await cardProbe()).open else { return }
+            side.aloneDrawnAt = Date()
+            PelmetLog.log("livemirror: display \(side.id) icons out on their own: changed (\(said.joined(separator: ", "))) beside one of Dimble's own — the pictures are taken again")
+            Task { @MainActor [weak self] in await self?.backdropMayHaveChanged("an icon out on its own changed", sparesCard: true) }
+            return
+        }
         let changed = side.aloneItems.filter { item in read[item.id].map { redraw || $0.said != item.said } ?? false }
         guard !changed.isEmpty else { return }
         let what = side.aloneFresh ? "live mode has them"
@@ -3535,6 +3572,7 @@ final class LiveMirror {
         guard let appState else { return }
         if surfaceChanged() { PelmetLog.log("livemirror: the wallpaper or appearance changed since the last pictures — none kept") }
         lineShort = false
+        ruleRetakeOwed = false
         var chevron = first
         func ms() -> Int { Int(-started.timeIntervalSinceNow * 1000) }
 
@@ -3563,6 +3601,7 @@ final class LiveMirror {
             // out of it): one is taken again while some are out.
             if !retake, let keep = keptPictures[side.id], keep.generation == backdropGeneration,
                Date().timeIntervalSince(keep.at) < Self.pictureMaxAge, await appState.engine.itemsShownAlone().isEmpty,
+               appState.ownItemsOutOnRule().isEmpty,
                !ConcealGhostOverlay.cropped([keep.picture], toPrimaryX: span).isEmpty {
                 side.picture = keep.picture
                 side.pictureAt = keep.at
@@ -3901,6 +3940,7 @@ final class LiveMirror {
         side.picture = fresh
         side.pictureAt = Date()
         side.pictureGeneration = -1
+        side.standInUnderPanel = ClockClickRelay.panelDisplay() == side.id
         side.shade = nil
         side.shadeKey = nil
         side.shadeAt = Date()
@@ -3987,10 +4027,16 @@ final class LiveMirror {
                 }
                 if closed != nil { played += ", the blank closed" }
             } else {
+                // The cover ends at once here, so the mirrors it displaces
+                // go at once too: sliding 0.22 s, the pill nearest the «
+                // stood past the cover's new end and lost its right end for
+                // a few frames (an icon that changed width moved the « 19 pt
+                // left, filmed 2026-12-29, #222).
+                let ended = right < side.coverMaxX - 0.5
                 current.clip(toMaxX: right)
                 side.coverMaxX = current.windowFrame.maxX
-                layoutMirrors(side, shift: why == "hidden out" ? (0, Self.enterCurve) : nil)
-                if why != "hidden out" { scheduleIcons(side) }
+                layoutMirrors(side, shift: why == "hidden out" || ended ? (0, Self.enterCurve) : nil)
+                if why != "hidden out" { scheduleIcons(side, rode: why == "chevron moved") }
             }
             if why != "enter" { PelmetLog.log("livemirror: cover #\(current.id) on display \(side.id) \(Int(side.coverMinX))..\(Int(side.coverMaxX)) (\(why), ended in place\(played))") }
             return true
@@ -4047,6 +4093,7 @@ final class LiveMirror {
             }
         }
         side.cover = cover
+        overlay.panelShadeInPicture = side.pictureHoldsPanelShade
         overlay.isLiveCover = true
         side.coverMinX = overlay.windowFrame.minX
         side.coverMaxX = overlay.windowFrame.maxX
@@ -4088,7 +4135,7 @@ final class LiveMirror {
         }
         if why != "enter" { PelmetLog.log("livemirror: cover #\(overlay.id) on display \(side.id) \(Int(side.coverMinX))..\(Int(side.coverMaxX)) (\(why))") }
         // (Another shade is no other bar: the icons' film stays good.)
-        if why != "exit", why != "shade" { scheduleIcons(side) }
+        if why != "exit", why != "shade" { scheduleIcons(side, rode: why == "chevron moved") }
         if why != "shade" { side.moves = Date().addingTimeInterval(Self.coverMoves) }
         if coverLifted { overlay.setShown(false) } else { logOrder(overlay, why: "cover \(why)") }
         // The old cover stays until the new one is on screen: taken off at
@@ -4175,8 +4222,14 @@ final class LiveMirror {
     /// a reveal that had no picture to slide. A film under way is left to
     /// finish: called off by each hover, a few quick ones in a row kept
     /// Smooth fading (#154).
-    private func scheduleIcons(_ side: Side, out: Bool = false) {
+    /// `rode`: the « moved and the icons with it, their picture too
+    /// (`iconsLayer`), so the one there is serves. Beside an icon that
+    /// changes width every other second (a network speed) each move asked
+    /// for a walk, and a film as soon as the last was `iconsFresh` old (#236).
+    private func scheduleIcons(_ side: Side, out: Bool = false, rode: Bool = false) {
         guard !side.filming else { return }
+        if rode, let have = side.icons, !have.out, have.generation == backdropGeneration,
+           Date().timeIntervalSince(have.picture.takenAt) < Self.iconsRidden { return }
         side.iconsTask?.cancel()
         side.iconsTask = Task { [weak self, weak side] in
             if !out { try? await Task.sleep(for: .seconds(1.2)) }
@@ -4279,6 +4332,8 @@ final class LiveMirror {
     /// taken at each settle) or a pill's still is: an icon that changed
     /// meanwhile (a timer's figure, Battery's) would slide out as it was.
     private static let iconsFresh: TimeInterval = 5
+    /// While only the « moves. A bar that stands still keeps its film longer.
+    private static let iconsRidden: TimeInterval = 60
 
     /// Where the icons out on their own begin, beside the «: their copy on
     /// the cover stands for them, so the picture of the icons stops there.
@@ -4663,9 +4718,16 @@ final class LiveMirror {
     /// left the built-in while the focus crossed displays). Cached for a poll
     /// tick, so three sides asking cost one window list.
     nonisolated(unsafe) private static var activeDisplayAnswer: (id: CGDirectDisplayID?, at: Date) = (nil, .distantPast)
+    /// A lone display is never dimmed, and a front app with no window
+    /// (Finder with none open) says nothing: the last answer stands. Read
+    /// as "no display is active", every switch to such an app and back
+    /// retook the covers for a dim that had not changed, the hiding
+    /// request back for 2 s each time (46 of a day's 48 retakes on one
+    /// display, 2026-12-29).
     private static func activeDisplayID() -> CGDirectDisplayID? {
+        if NSScreen.screens.count == 1, let only = NSScreen.screens.first?.directDisplayID { return only }
         if Date().timeIntervalSince(activeDisplayAnswer.at) < 0.2 { return activeDisplayAnswer.id }
-        var found: CGDirectDisplayID?
+        var found = activeDisplayAnswer.id
         // The list runs front to back, so the frontmost app's first layer-0
         // window is its front one. Its bounds are top-left, screens are not.
         if let front = NSWorkspace.shared.frontmostApplication,
@@ -6170,11 +6232,17 @@ final class LiveMirror {
     /// Battery low). The covers hold the bar as it was, so the icon would
     /// stay under them until the activity ends. The converge has the new
     /// bar by now: the pictures are taken again, and a kept one is stale.
+    /// One of Dimble's own on its rule (a backup started) calls this too,
+    /// with no converge: it is on the bar beneath the covers already.
     func showRuleChangedBar() async {
         keptPictures = [:]
         let by = Date().addingTimeInterval(5)
         while entering, Date() < by { try? await Task.sleep(for: .milliseconds(50)) }
-        guard isActive, !handingOver, !entering, !exiting else { return }
+        guard isActive || entering, !exiting else { return }
+        // Nor while a card is open: a retake closes it (an incoming call's
+        // is the one to answer it from, #229), and a backup starts by itself.
+        guard !handingOver, !entering, !(await cardProbe()).open else { ruleRetakeOwed = true; return }
+        ruleRetakeOwed = false
         PelmetLog.log("livemirror: cover retake — a show rule changed the bar")
         await retake("a show rule changed the bar")
     }
@@ -6384,6 +6452,8 @@ final class LiveMirror {
         }
     }
 
+    private var panelCheckedAt = Date.distantPast
+
     private func tick() async {
         guard let appState else { return }
         // Kept even by a double step: the net looks at every eighth.
@@ -6436,11 +6506,22 @@ final class LiveMirror {
         // The bar check just listed the windows: that list serves this look
         // and the covers' order too.
         let listed = ConcealGhostOverlay.windowsListed(within: 0.2)
+        // The panel too, opened or closed with no click (a swipe, a shortcut).
+        if Date().timeIntervalSince(panelCheckedAt) >= 1 {
+            panelCheckedAt = Date()
+            appState.transitions.livePanelStep()
+        }
         if listed || Date().timeIntervalSince(shadeCheckedAt) >= 1 { windowsMayHaveMoved(maxAge: 0.2) }
         if listed, ConcealGhostOverlay.coverCount > 0, !coverLifted || ConcealGhostOverlay.coverCount > 1 { enforceOrder("keeper", maxAge: 0.2) }
         let count = tickCount
         await onEverySide(sides) { await self.tickSide($0, count: count) }
         guard isActive, !entering, !exiting, !handingOver else { return }
+        if ruleRetakeOwed, !(await cardProbe()).open {
+            ruleRetakeOwed = false
+            PelmetLog.log("livemirror: cover retake — a show rule changed the bar (owed since the start, a hand-over or an open card)")
+            await retake("a show rule changed the bar")
+            return
+        }
         for side in sides { for cover in side.covers { cover.keepUp(for: Self.coverSafety) } }
         for side in sides where side.aloneFresh || tickCount % 20 == 0 { await refreshAlone(side) }
         for side in sides where side.gap != nil && tickCount % 20 == 0 { await refreshGap(side) }

@@ -30,6 +30,36 @@ enum AppTiming {
     /// close 78ms after the open and its window leaves the list ~450ms
     /// after the press, Pelmet or not (2026-10-07).
     static let clockPressHold: TimeInterval = 0.8
+    /// Let go on approach: every change of the whole hiding request makes
+    /// macOS lay the bar out again for ~0.7s, and everything on screen loses
+    /// frames meanwhile. Let go and made again around the click, Notification
+    /// Center slid in on 16–20 frames of its 49, 240ms late (filmed
+    /// 2026-12-29, `~/.dimble-builds/jitter`). So the request goes when the
+    /// pointer comes to rest on the clock, the click reaches macOS once the
+    /// bar is at rest, and the request comes back once the panel is in.
+    /// One display only: with several the layout takes 1.6–2.1s, see
+    /// `AppState.clockApproached`.
+    /// How long the pointer must stay on the clock first: one passing over
+    /// it on its way to the corner or to Control Center lets nothing go.
+    static let clockApproachDwell: Duration = .milliseconds(50)
+    /// From the let-go to a bar at rest. A click macOS gets sooner is
+    /// answered 0.3–0.5s later all the same, and its slide loses frames:
+    /// 19–38 of 49 clicked 0.2s after the let-go, 29–47 at 0.3s, 39–49 at
+    /// 0.45s, against 46–51 within 0.13–0.23s at 0.65–0.7s. So a click
+    /// sooner than this is held and sent at this mark, and one after it
+    /// passes as it is.
+    static let clockApproachRest: TimeInterval = 0.7
+    /// How long the request stays let go with no click. Past it the click
+    /// takes the blink again, until the pointer has left and come back.
+    static let clockApproachHold: TimeInterval = 3
+    /// From the click to the request made again: the panel's first frame
+    /// comes ~145ms after the press and its slide takes ~410ms; made again
+    /// 900ms after, the slide kept all 49 frames.
+    static let clockApproachReacquire: TimeInterval = 0.9
+    /// From the click that closes the panel to the next let-go, the pointer
+    /// still on the clock: the slide out starts ~140ms after the click and
+    /// takes ~240ms, and a let-go under it would cost it frames.
+    static let clockApproachAfterClose: Duration = .milliseconds(450)
     /// Longest the blink cover waits for the concealed items to leave the
     /// AX tree after the re-acquire before lifting anyway.
     static let clockBlinkCoverDeadline: TimeInterval = 1.5
@@ -66,6 +96,15 @@ enum AppTiming {
     /// still, 130ms with the click's own picture shaded (Gab, 2026-09-22
     /// 18:05).
     static let panelEntranceDelay: CFTimeInterval = 0.13
+    /// With several displays the wipe waits for the panel's window to be
+    /// listed (`AppState.clockClicked`): this long at most, then no wipe.
+    /// The panel started 0.39–0.67s after the replayed click on three.
+    static let panelListedWait: TimeInterval = 2
+    /// From the shaded picture being up, on that path, to its wipe's first
+    /// frame. The wipe then starts 20–140ms after the panel's first frame;
+    /// by eye it belongs ~95ms after (`panelEntranceDelay`, filmed with the
+    /// panel 35ms after the click).
+    static let panelListedDelay: CFTimeInterval = 0.03
     /// Where the panel's leading edge comes to rest, in from the display's
     /// right edge, as the bar's shade shows it (1390pt on an 1800pt bar).
     static let panelShadeInset: CGFloat = 410
@@ -124,6 +163,44 @@ enum AppTiming {
     /// the wait and restarts it: at 0.3s a Stage Manager switch still filmed
     /// twice, 0.63s apart (live, 3 displays, 2026-10-25).
     static let heldBackdropSettle: TimeInterval = backdropSettle + 0.1
+    /// How long the held pictures watch for Notification Center's panel
+    /// after a click or a key: with three bars to lay out it starts up to
+    /// ~1.1s after a click on the clock, and the window list says so
+    /// ~0.25s later (~0.6s after a close).
+    static let heldPanelWatch: TimeInterval = 3
+    /// From the panel being listed to the bar at rest over it: its slide
+    /// runs ~0.4s and is listed ~0.25s in.
+    static let heldPanelSlideIn: Duration = .milliseconds(250)
+    /// The longest a blink cover waits for a held picture's retake.
+    static let heldPanelRetakeWait: TimeInterval = 1
+    /// The panel's shade leaves the bar 85–100ms after the button goes down
+    /// on the click that closes it, over 33–50ms (filmed 2026-12-29): the
+    /// click's shaded cover fades out with it. The held pictures go back
+    /// in one frame, ~70ms after they are asked to: `heldPanelBareBack`
+    /// lands that at the fade's middle (filmed: 40–75ms early without it).
+    static let panelShadeLeaves: Duration = .milliseconds(80)
+    static let heldPanelBareBack: Duration = .milliseconds(40)
+    static let panelShadeFadeOut: CFTimeInterval = 0.05
+    /// A close with no bare held picture kept: the slide out is over by
+    /// then and a capture shows the bare bar.
+    static let heldPanelSlideOutOver: Duration = .milliseconds(350)
+    /// How long the window list may still show the panel after a close was
+    /// foreseen before that reads as "it stayed open": it leaves the list
+    /// 0.5–1.2s after the click, and the click itself is answered up to
+    /// 1.8s late while the bars are being laid out.
+    static let heldPanelCloseGrace: TimeInterval = 3
+    /// How old the held pictures must be when the panel is seen opening to
+    /// be kept as the bare ones for its close: a capture that landed as the
+    /// panel came in may have its shade in it.
+    static let heldBareSettled: TimeInterval = 0.5
+    /// An AX answer from Notification Center or the menu bar's agent slower
+    /// than this at a close: they are busy, and the bar unshades when they
+    /// answer (measured 2026-12-29: 1–2.4s on a close within ~2s of the
+    /// open, a few ms on a bar at rest).
+    static let barBusyAnswer: TimeInterval = 0.15
+    /// The panel's column at the display's right edge: a click in it, under
+    /// the bar, lands in the panel and keeps it open.
+    static let panelColumnWidth: CGFloat = 400
     /// Style signatures (2026-09-08): the agent's own reveal slide is ~300ms
     /// and its conceal fade ~150–230ms; these sit clearly apart from both.
     /// Fade: the empty-bar cover's crossfade on reveal, the opaque strip's
@@ -379,6 +456,15 @@ enum AppTiming {
     nonisolated static let pressRecordFloor: CGFloat = 8
     /// A press waits this long for a reveal or conceal already running.
     static let pressTransitionWait: TimeInterval = 2
+    /// How long a press waits for a walk that reads when MenuBarAgent's
+    /// tree is unreadable: 1.08–1.32 s measured after a retake re-made the
+    /// hiding request (2026-12-29, `~/.dimble-builds/fnc-retake`).
+    static let pressUnreadableWait: TimeInterval = 2
+    /// A press that reaches its click later than this (ms) was held up by
+    /// the bar (35–60 ms at rest), and one with an `unless` waits
+    /// `pressHeldUpSettle` (ms) before it asks.
+    static let pressHeldUpAfter = 250
+    static let pressHeldUpSettle = 200
     /// A newer press makes the one before it yield: it still waits this
     /// long, at most, for its own menu to be gone (or to show) before the
     /// item goes back, so it is not concealed under a menu that is opening.

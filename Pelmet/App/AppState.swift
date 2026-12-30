@@ -506,9 +506,14 @@ final class AppState {
         bandMonitor.start()
         self.bandMonitor = bandMonitor
 
-        let clockRelay = ClockClickRelay { [weak self] point, pointer, option in
-            self?.clockClicked(at: point, pointer: pointer, option: option)
-        }
+        let clockRelay = ClockClickRelay(
+            onClick: { [weak self] point, pointer, option in
+                self?.clockClicked(at: point, pointer: pointer, option: option)
+            },
+            onNativeClick: { [weak self] option in
+                self?.clockApproach?.nativeClick = (Date(), option)
+            }
+        )
         // The tap always runs (it is also the active-display observer).
         // Relaying is no longer a choice: without it the clock is dead while
         // icons are hidden, which is never what anyone wants. Screen
@@ -1481,12 +1486,15 @@ final class AppState {
     /// the way its shortcut does: a click on it is refused while the
     /// assertion is held. `display`: the one the press was made from (the
     /// panel's), whose bar's copy is clicked so the menu opens there (#26).
-    func openItemMenu(_ id: ItemID, button: ItemPress.Button = .primary, display: CGDirectDisplayID? = nil) {
+    func openItemMenu(
+        _ id: ItemID, button: ItemPress.Button = .primary, display: CGDirectDisplayID? = nil,
+        unless: (@MainActor () -> String?)? = nil
+    ) {
         if button == .primary, id.rawValue.hasSuffix("::com.apple.menuextra.clock") {
             openNotificationCenter()
             return
         }
-        press.open(id, button: button, display: display)
+        press.open(id, button: button, display: display, unless: unless)
     }
 
     /// Show an item in the bar without clicking it. The icon comes out alone,
@@ -1690,6 +1698,8 @@ final class AppState {
     func releaseExtrasAlone(_ keys: Set<ItemID>) { extras?.releaseAlone(keys) }
     func forgetExtrasAlone(_ keys: Set<ItemID>) { extras?.forgetAlone(keys) }
     func holdExtrasForLive(_ held: Bool) { extras?.holdForLive(held) }
+    /// The extras out of a concealed section on their rule (`ExtrasManager.keysOutOnRule`).
+    func ownItemsOutOnRule() -> Set<ItemID> { extras?.keysOutOnRule(model: settings.sectionModel) ?? [] }
 
     /// False for one of Pelmet's own extras its section would not bring out
     /// (media controls with nothing playing); true for anything else.
@@ -2253,7 +2263,19 @@ final class AppState {
                 }
             }
             let display = CGEvent(source: nil).flatMap { ClockClickRelay.display(under: $0.location) }
-            openItemMenu(ItemID(rawValue: "status:\(PelmetBundle.agentID)::com.apple.menuextra.controlcenter"), display: display)
+            // For ~1.5 s after a hiding request is made again (live mode's
+            // retake, its end) "held" is ahead of macOS, which opened the
+            // panel itself up to 560 ms later (5 of 9, 2026-12-29), slowly,
+            // the bar being laid out again. The press, held up by the same
+            // bar, then clicked it shut. It looks again before its click.
+            var unless: (@MainActor () -> String?)?
+            if fnC {
+                unless = { Self.controlCenterIsOpen() ? "Control Center is open, macOS opened it meanwhile" : nil }
+            }
+            openItemMenu(
+                ItemID(rawValue: "status:\(PelmetBundle.agentID)::com.apple.menuextra.controlcenter"), display: display,
+                unless: unless
+            )
         }
     }
 
@@ -2299,6 +2321,162 @@ final class AppState {
     /// close.
     private var clockBlinkOpening = false
 
+    /// The request let go ahead of a click on the clock (see
+    /// `AppTiming.clockApproachDwell`). It counts as a blink in flight from
+    /// its first moment to the request made again.
+    private final class ClockApproach {
+        /// The cover up and the request let go; (nil, false) when there is
+        /// no picture to cover with, or nothing held.
+        var prepare: Task<(TransitionCoordinator.BlinkCover?, Bool), Never>?
+        /// A click the relay took (too early for the pass, ⌥ past the
+        /// clock, the strip past it) runs its blink on this cover and
+        /// this let-go; the approach leaves both to it.
+        var adopted = false
+        /// The click that passed as it was: when, and whether with ⌥.
+        var nativeClick: (at: Date, option: Bool)?
+        /// When the request went.
+        var letGoAt: Date?
+    }
+    private var clockApproach: ClockApproach?
+    /// This visit to the clock has had its let-go; the pointer leaving the
+    /// clock's zone arms the next.
+    private var clockApproachSpent = false
+    private var clockApproachDwell: Task<Void, Never>?
+    /// An approach making the request again, until it has.
+    private var clockApproachWindDown: Task<Void, Never>?
+    /// A click is held for the bar to come to rest, until then: another on
+    /// the clock meanwhile is the same click made twice, and would have
+    /// opened the panel for the held one to close.
+    private var clockClickHeldUntil: Date?
+    /// `AppTiming.clockApproachRest`, or `pelmet.debug.clockApproachRestMs`.
+    private static var clockApproachRest: TimeInterval {
+        (UserDefaults.standard.object(forKey: "pelmet.debug.clockApproachRestMs") as? Double).map { $0 / 1000 } ?? AppTiming.clockApproachRest
+    }
+    /// How long a cover must be able to stay once the click is in: the
+    /// request comes back `clockApproachReacquire` later, and the lift then
+    /// waits for the bar (`endBarCover`: 2s to go quiet, then the deadline).
+    private static let clockApproachCoverHold = AppTiming.clockApproachReacquire + AppTiming.clockBlinkCoverDeadline + 3
+
+    /// A pointer move in or out of the menu bar band (`MenuBarBandMonitor`).
+    func pointerMovedByClock() {
+        guard let clockRelay, let pointer = CGEvent(source: nil)?.location else { return }
+        guard clockRelay.isOnClock(pointer, dotZoneIncluded: false) else {
+            if !clockRelay.isOnClock(pointer, dotZoneIncluded: true) { clockApproachSpent = false }
+            return
+        }
+        guard !clockApproachSpent, clockApproach == nil, clockApproachDwell == nil else { return }
+        clockApproachDwell = Task { @MainActor in
+            try? await Task.sleep(for: AppTiming.clockApproachDwell)
+            clockApproachDwell = nil
+            guard let rested = CGEvent(source: nil)?.location,
+                  clockRelay.isOnClock(rested, dotZoneIncluded: false) else { return }
+            clockApproached()
+        }
+    }
+
+    /// The pointer came to rest on the clock: cover the bar and let the
+    /// request go now, so macOS has laid the bar out again before the click
+    /// and Notification Center slides in over a bar at rest. The click
+    /// passes as it is; the request is made again once the panel is in, or
+    /// when the pointer leaves without one. With no picture to cover with
+    /// (Screen Recording off) nothing is let go, and the click blinks as
+    /// before.
+    /// `panelClosing`: a click has just closed the panel, whose window
+    /// stays on the list for another ~0.6s.
+    private func clockApproached(panelClosing: Bool = false) {
+        // One display only. With three, macOS lays the bars out for 1.6–2.1s
+        // after the request goes, not 0.7s: a click held to 0.7s went in
+        // mid-layout and the panel started 1.4–1.5s after it on 7–34 frames,
+        // where the blink starts it in 0.8–1.05s on 15–23 (filmed
+        // 2026-12-29). Only a click 2.2s after arriving got macOS's own
+        // slide, and nobody waits that long.
+        guard NSScreen.screens.count == 1 else { return }
+        guard clockApproach == nil, !clockBlinkInFlight, !isTransitioning, !transitions.passInFlight,
+              !UserDefaults.standard.bool(forKey: "pelmet.debug.noClockApproach"),
+              !CGEventSource.buttonState(.hidSystemState, button: .left),
+              Date().timeIntervalSince(panelOpenedAt) >= 1, panelClosing || !ClockClickRelay.notificationCenterIsOpen()
+        else { return }
+        clockApproachSpent = true
+        clockBlinkInFlight = true
+        let approach = ClockApproach()
+        clockApproach = approach
+        let hold = AppTiming.clockApproachHold + Self.clockApproachCoverHold
+        approach.prepare = Task { @MainActor in
+            guard await engine.holdsAssertion, let cover = await transitions.beginBarCover() else { return (nil, false) }
+            guard await engine.beginClockBlink(label: "clock approach") else {
+                cover.dismiss()
+                return (nil, false)
+            }
+            approach.letGoAt = Date()
+            cover.keepUp(for: hold)
+            return (cover, true)
+        }
+        Task { @MainActor in
+            guard let (cover, blinked) = await approach.prepare?.value, !approach.adopted else { return }
+            guard let cover, blinked else {
+                clockApproach = nil
+                clockBlinkInFlight = false
+                return
+            }
+            let letGoAt = approach.letGoAt ?? Date()
+            // Only once the bar is at rest does a click pass as it is; one
+            // sooner is still relayed, and held until then (`clockClicked`).
+            let atRest = letGoAt.addingTimeInterval(Self.clockApproachRest)
+            let giveUp = letGoAt.addingTimeInterval(AppTiming.clockApproachHold)
+            var armed = false
+            var inZone = true
+            // Something else made the request again (a reveal, a rule):
+            // macOS would refuse the click that passes.
+            var stillLetGo = true
+            while approach.nativeClick == nil, !approach.adopted, inZone, stillLetGo, Date() < giveUp {
+                if !armed, Date() >= atRest {
+                    clockRelay?.passNextClickNative()
+                    armed = true
+                }
+                try? await Task.sleep(for: .milliseconds(10))
+                inZone = CGEvent(source: nil).map { clockRelay?.isOnClock($0.location, dotZoneIncluded: true) == true } ?? false
+                stillLetGo = await !engine.holdsAssertion
+            }
+            // A click that passed in this very moment has taken the pass
+            // with it, its report still on the way.
+            if clockRelay?.endPassNative() == false, armed, approach.nativeClick == nil, !approach.adopted {
+                approach.nativeClick = (Date(), false)
+            }
+            guard !approach.adopted else { return }
+            let rested = Int(-letGoAt.timeIntervalSinceNow * 1000)
+            if let click = approach.nativeClick {
+                if click.option {
+                    PelmetLog.log("clock: ⌥-click passed as it is, the request let go \(rested)ms before")
+                    try? await Task.sleep(for: AppTiming.clockBlinkReacquire)
+                } else {
+                    PelmetLog.log("clock: click passed as it is, the request let go \(rested)ms before")
+                    panelOpenedAt = click.at
+                    transitions.swapBlinkCoverUnderPanel(cover)
+                    cover.keepUp(for: Self.clockApproachCoverHold)
+                    let slideOver = click.at.addingTimeInterval(AppTiming.clockApproachReacquire)
+                    try? await Task.sleep(for: .seconds(max(0, slideOver.timeIntervalSinceNow)))
+                    PelmetLog.log("clock: NC \(ClockClickRelay.notificationCenterIsOpen() ? "open" : "not open") after the click that passed")
+                }
+            } else {
+                let why = !stillLetGo ? "the request came back on its own after \(rested)ms"
+                    : inZone ? "the pointer rested \(rested)ms" : "the pointer left after \(rested)ms"
+                PelmetLog.log("clock: no click — \(why), the request is made again")
+            }
+            clockApproach = nil
+            // A click that lands while the request is made again waits for
+            // it and blinks (`clockClicked`): after a long rest on the clock
+            // this is when it comes, and it was ignored as a second press.
+            let windDown = Task { @MainActor in
+                await engine.endClockBlink()
+                transitions.endBarCover(cover)
+                clockBlinkInFlight = false
+            }
+            clockApproachWindDown = windDown
+            await windDown.value
+            if clockApproachWindDown == windDown { clockApproachWindDown = nil }
+        }
+    }
+
     private func clockClicked(at point: CGPoint, pointer: CGPoint, option: Bool = false, viaShortcut: Bool = false) {
         Task { @MainActor in
             // Press the clock through AX so the pointer never moves; the
@@ -2312,9 +2490,12 @@ final class AppState {
             // another display's clock, the panel slid in on the wrong one.
             // A replayed click lands it where the click did.
             let pressLandsElsewhere = !viaShortcut && clockRelay?.pressOpensElsewhere(clickedAt: pointer) == true
-            // The time first: a second after a press Notification Center is
-            // busy sliding its panel in, and takes long to answer.
-            let panelWasOpen = Date().timeIntervalSince(panelOpenedAt) < 1 || ClockClickRelay.notificationCenterIsOpen()
+            // An approach under way has no panel over it: one let go right
+            // after a close still finds the closing panel's window listed.
+            // Else the time first: a second after a press Notification
+            // Center is busy sliding its panel in, and takes long to answer.
+            let panelWasOpen = clockApproach?.nativeClick == nil && clockApproach != nil ? false
+                : Date().timeIntervalSince(panelOpenedAt) < 1 || ClockClickRelay.notificationCenterIsOpen()
             // Where a replayed click lands: under the pointer while it is
             // still on the clock (no drag, nothing to put back), else the
             // target, with the pointer put back where the hand is now, not
@@ -2367,11 +2548,36 @@ final class AppState {
             // 2026-09-22 15:33, 3/3). Opening stays a blink: with the
             // assertion held the clock's click is refused (probed 0/2). So
             // does a ⌥-click, the clock's own action whatever the panel does.
+            if let held = clockClickHeldUntil, Date() < held.addingTimeInterval(0.3) {
+                PelmetLog.log("clock: a click is held for the bar to come to rest — this one ignored")
+                return
+            }
             if panelWasOpen, !option {
                 await ClockClickRelay.waitForButtonRelease()
+                // Before the click goes out: what Dimble drew of the bar
+                // under the panel leaves on the button going down.
+                transitions.panelWillClose("a click on the clock")
                 replayClick(true)
                 panelOpenedAt = .distantPast
                 PelmetLog.log("clock: panel open — click replayed, no blink")
+                // The pointer still on the clock once the panel has left:
+                // the next click there opens it again, and the rest that
+                // let the request go for this one is spent.
+                // Let go as soon as the panel's slide out is over, not once
+                // its window has left the list ~0.6s after that: a click a
+                // second after the close found the request let go 80ms
+                // before, the worst moment (Gab, 2026-12-29).
+                Task { @MainActor in
+                    try? await Task.sleep(for: AppTiming.clockApproachAfterClose)
+                    let until = Date().addingTimeInterval(2)
+                    while Date() < until, clockBlinkInFlight {
+                        try? await Task.sleep(for: .milliseconds(50))
+                    }
+                    clockApproachSpent = false
+                    guard let pointer = CGEvent(source: nil)?.location,
+                          clockRelay?.isOnClock(pointer, dotZoneIncluded: false) == true else { return }
+                    clockApproached(panelClosing: true)
+                }
                 // The bare bar is back once the panel has left (and its
                 // window has left the list): the next click or reveal
                 // should find a picture of it, not capture (#51).
@@ -2390,11 +2596,30 @@ final class AppState {
                 }
                 return
             }
-            guard !clockBlinkInFlight else {
-                PelmetLog.log("clock: blink in flight — press ignored")
-                return
+            // The pointer's rest on the clock has let the request go, or is
+            // about to, and this click was still relayed (ahead of the pass,
+            // or past the clock's right edge): its blink runs on that cover
+            // and that let-go.
+            var approachCover: TransitionCoordinator.BlinkCover?
+            var letGoByApproach = false
+            var approachLetGoAt: Date?
+            if let approach = clockApproach, approach.nativeClick == nil {
+                approach.adopted = true
+                clockApproach = nil
+                _ = clockRelay?.endPassNative()
+                if let prepared = await approach.prepare?.value { (approachCover, letGoByApproach) = prepared }
+                approachLetGoAt = approach.letGoAt
+            } else {
+                if let windDown = clockApproachWindDown {
+                    PelmetLog.log("clock: waits for the approach's request to be back")
+                    await windDown.value
+                }
+                guard !clockBlinkInFlight else {
+                    PelmetLog.log("clock: blink in flight — press ignored")
+                    return
+                }
+                clockBlinkInFlight = true
             }
-            clockBlinkInFlight = true
             clockBlinkOpening = true
             defer { clockBlinkInFlight = false; clockBlinkOpening = false }
             // Only where a click opens the panel: a press opens it with ⌥⌘
@@ -2407,27 +2632,68 @@ final class AppState {
             // A picture pass has the bar revealed under its cover: the blink
             // waits for it as a press does (`openItemMenu`), or its drop
             // would reflow Always Hidden under the pass (review APP-7).
-            if transitions.passInFlight {
+            if transitions.passInFlight, !letGoByApproach {
                 transitions.passWaiterArrived()
                 PelmetLog.log("clock: waits for the picture pass")
                 await transitions.awaitPicturePass()
             }
             if !option { panelOpenedAt = Date() }
-            let cover = await transitions.beginBarCover()
+            let cover: TransitionCoordinator.BlinkCover?
+            if letGoByApproach { cover = approachCover } else { cover = await transitions.beginBarCover() }
             // The physical click is swallowed, so the panel starts sliding
             // at Pelmet's own press and is in ~100ms later; from then on
             // the bar under it is static, and the cover swaps to a still
             // of that state (#51).
             let panelStarting = { [transitions] in
+                transitions.watchPanelForHeld(opening: true)
+                transitions.watchPanelForLive(opening: true)
                 guard let cover else { return }
+                cover.panelDue = Date()
                 Task { @MainActor in
                     try? await Task.sleep(for: AppTiming.panelSlideIn)
-                    transitions.swapBlinkCoverUnderPanel(cover)
+                    // With several bars to lay out macOS answers the click
+                    // 0.4–0.7s after it goes out, not at once: the shade
+                    // wiped in on the click's time was on the bar 0.27–0.57s
+                    // before the panel moved (filmed 2026-12-29, three
+                    // displays). The panel's window is listed 3–88ms before
+                    // its first frame there, and the shaded picture is up
+                    // 17–162ms after that with the main thread this busy,
+                    // so its wipe waits only `panelListedDelay` more.
+                    var delay: CFTimeInterval?
+                    if NSScreen.screens.count > 1 {
+                        delay = AppTiming.panelListedDelay
+                        let until = Date().addingTimeInterval(AppTiming.panelListedWait)
+                        while !ClockClickRelay.notificationCenterIsOpen() {
+                            guard Date() < until else {
+                                PelmetLog.log("clock: the panel isn't listed \(Int(AppTiming.panelListedWait * 1000))ms on, no shaded picture")
+                                cover.panelDue = nil
+                                return
+                            }
+                            try? await Task.sleep(for: .milliseconds(16))
+                        }
+                    }
+                    transitions.swapBlinkCoverUnderPanel(cover, delay: delay)
                 }
             }
-            var blinked = await engine.beginClockBlink()
+            // Asked even after an approach's let-go: something may have made
+            // the request again since, and the click would be refused.
+            var blinked = await engine.beginClockBlink() || letGoByApproach
             // When the press, not a replayed click, brought the panel up.
             var pressOpenedAt: Date?
+            // Let go by the pointer's rest on the clock, and clicked before
+            // the bar is at rest: sent now, macOS answers it 0.3–0.5s late
+            // and the panel slides in over the layout. Held until the bar
+            // is at rest, the panel starts no later and keeps its slide.
+            if letGoByApproach, !option, let atRest = approachLetGoAt?.addingTimeInterval(Self.clockApproachRest) {
+                let wait = atRest.timeIntervalSinceNow
+                PelmetLog.log("clock: the click runs on the approach's cover and let-go\(wait > 0 ? ", held \(Int(wait * 1000))ms for the bar to come to rest" : "")")
+                if wait > 0 {
+                    clockClickHeldUntil = atRest
+                    try? await Task.sleep(for: .seconds(wait))
+                }
+            }
+            // When the click or the press goes out, about.
+            let openSentAt = Date()
             if option {
                 // ⌥-click toggles Do Not Disturb (#92), refused while the
                 // assertion is held like the plain click. The click goes
@@ -2538,6 +2804,13 @@ final class AppState {
             }
             guard blinked else { cover?.dismiss(); return }
             try? await Task.sleep(for: AppTiming.clockBlinkReacquire)
+            // Let go ahead of the click, the bar may be at rest already:
+            // made again only once the panel is in, its slide keeps it.
+            if letGoByApproach, !option {
+                cover?.keepUp(for: Self.clockApproachCoverHold)
+                let slideOver = (pressOpenedAt ?? openSentAt).addingTimeInterval(AppTiming.clockApproachReacquire)
+                try? await Task.sleep(for: .seconds(max(0, slideOver.timeIntervalSinceNow)))
+            }
             await engine.endClockBlink()
             if let cover { transitions.endBarCover(cover) }
             // A panel the press opened must outlive the re-acquire too. On
@@ -2713,7 +2986,11 @@ final class AppState {
     private var callRunning = false
     /// Live mode may run: the setting, or a call, whose mute and hang-up
     /// buttons are gone from its card while icons are hidden (#235).
-    var liveModeWanted: Bool { settings.showLiveActivities || callRunning }
+    /// `pelmet.debug.noLiveMode`: never, to test what needs the hiding
+    /// request held while a Live Activity happens to be running.
+    var liveModeWanted: Bool {
+        (settings.showLiveActivities || callRunning) && !UserDefaults.standard.bool(forKey: "pelmet.debug.noLiveMode")
+    }
     /// A Live Activity runs and the user shows them, or a call does. With nothing of the
     /// user's hidden, the engine then holds no assertion just for the system
     /// extras, which would park every pill, a recording's Stop button
@@ -6569,6 +6846,9 @@ final class AppState {
                 extras?.apply(model: settings.sectionModel, revealed: currentRevealedSections, systemCameraPillVisible: systemCameraPillVisible)
                 separators?.apply(model: settings.sectionModel, revealed: currentRevealedSections)
             }
+        case .itemsRenamed:
+            guard engineStarted else { return }
+            Task { updateSnapshot(await engine.snapshot()) }
         case .mirrorAtRest:
             // The bar read at rest after a swap: a pending reorder the settle
             // left alone on the stamp or the reflow walk is judged here

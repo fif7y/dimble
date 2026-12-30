@@ -215,7 +215,9 @@ in half-second steps. Both live in Settings → Behavior.
 
 **Hovering the left side of the menu bar doesn't reveal anything. Neither does the clock.**
 On purpose. The hover and click reveals listen on one stretch of the bar: from
-the middle of the screen to Dimble's icon, where the hidden icons land.
+the middle of the screen to Dimble's icon, where the hidden icons land. On a
+bar so full that Dimble's icon sits near the middle or left of it, the stretch
+is the 300 points left of the icon, up to the front app's menus.
 Reaching for an app's menus on the left leaves the bar alone, and so does
 anything right of Dimble's icon: your visible icons, Control Center, the clock.
 Dimble's icon itself toggles on click.

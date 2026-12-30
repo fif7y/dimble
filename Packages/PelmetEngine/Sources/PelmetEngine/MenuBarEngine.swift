@@ -75,6 +75,10 @@ public struct EngineSnapshot: Equatable, Sendable {
 public enum EngineEvent: Equatable, Sendable {
     /// The set of menubar items changed (app launched/quit, item added/removed).
     case itemsChanged
+    /// The same icons, one with another name: re-read it, nothing to
+    /// converge. As itemsChanged, each converge's walks met the next name
+    /// and set off another, about 75 walks a minute in live mode (#236).
+    case itemsRenamed
     /// The mirror is a walk at rest again after one that was not
     /// (`EngineSnapshot.itemsAtRest`), or the walk at rest an own item's
     /// show was owed (`AgentBarEngine.ownItemShown`): re-read it, nothing
