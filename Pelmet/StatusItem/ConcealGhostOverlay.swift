@@ -640,6 +640,13 @@ final class ConcealGhostOverlay {
                 if content == nil {
                     content = try? await ScreenCaptures.windows()
                 }
+                // Notification Center's panel too: its shadow on the bar goes
+                // when it closes, and is drawn while it is open
+                // (`liveCoversPanelShade`).
+                excluded += content?.windows.filter {
+                    $0.owningApplication?.bundleIdentifier == ClockClickRelay.notificationCenterBundleID
+                        && $0.windowLayer >= 20 && $0.frame.height > 300 && $0.frame.intersects(bounds)
+                } ?? []
                 let ordinary = ordinaryAppWindows(content?.windows ?? []).filter { $0.frame.intersects(bounds) }
                 if !ordinary.isEmpty {
                     excluded += ordinary
@@ -1362,7 +1369,88 @@ final class ConcealGhostOverlay {
     /// meant to be gone, as the real icons are: a ghost (the fading copy of an
     /// item Dimble hides) would stay above the cover and cross the mirror
     /// that slides in (Smooth, a re-hide, ~100 ms, measured 2026-10-28).
-    var isLiveCover = false
+    var isLiveCover = false {
+        didSet { if isLiveCover { followPanelShade(wipe: false, fade: 0) } }
+    }
+
+    // MARK: Live mode under Notification Center's panel
+
+    /// The display whose bar sits under Notification Center's open panel.
+    /// The panel's shadow darkens the bar above it (its last 400pt: 1 level
+    /// at the top row to 6 at the bottom, measured 2026-12-29), and a live
+    /// cover is a picture: it stood out as a lighter block for as long as
+    /// the panel was open (Gab, 2026-12-29). Every live cover on that
+    /// display wears the same shade the clock's cover does (`addPanelShade`),
+    /// and one raised while the panel is open starts with it.
+    private(set) static var panelShadeDisplay: CGDirectDisplayID?
+    private var panelShade: CAGradientLayer?
+    /// The picture was taken of the bar as it stood under the open panel
+    /// (a retake's stand-in): it holds the shade, and gets none drawn. Set
+    /// before `isLiveCover`. Shaded twice, it stood 5 levels too dark for
+    /// the 2s of a retake (filmed 2026-12-29).
+    var panelShadeInPicture = false
+
+    static var liveCoverUp: Bool { registry.allObjects.contains { $0.isLiveCover && !$0.finished } }
+
+    /// `wipe`: in with the panel's own slide (`wipeInFromRight`), `delay`
+    /// from now; otherwise a short fade.
+    static func liveCoversPanelShade(_ display: CGDirectDisplayID?, wipe: Bool = false, delay: CFTimeInterval = 0, fade: CFTimeInterval = 0.12) {
+        panelShadeDisplay = display
+        for cover in registry.allObjects where cover.isLiveCover && !cover.finished {
+            cover.followPanelShade(wipe: wipe, delay: delay, fade: fade)
+        }
+    }
+
+    private func followPanelShade(wipe: Bool, delay: CFTimeInterval = 0, fade: CFTimeInterval) {
+        guard !finished, let root = window.contentView?.layer else { return }
+        let screen = NSScreen.screens.first { $0.frame.intersects(window.frame) }
+        guard let wanted = Self.panelShadeDisplay, let screen, screen.directDisplayID == wanted else {
+            guard let shade = panelShade else { return }
+            panelShade = nil
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(fade)
+            CATransaction.setCompletionBlock { shade.removeFromSuperlayer() }
+            shade.opacity = 0
+            CATransaction.commit()
+            return
+        }
+        guard panelShade == nil, !panelShadeInPicture else { return }
+        let shade = CAGradientLayer()
+        shade.frame = root.bounds
+        shade.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        // Layer space is bottom-up: the darker end is the bar's bottom row.
+        shade.colors = [CGColor(gray: 0, alpha: 0.11), CGColor(gray: 0, alpha: 0.035)]
+        shade.startPoint = CGPoint(x: 0.5, y: 0); shade.endPoint = CGPoint(x: 0.5, y: 1)
+        shade.zPosition = 1000
+        // Only above the panel: a soft left edge where its own ends.
+        let edge = AppTiming.panelEdgeSoftness
+        let insets = wipe ? AppTiming.panelEntranceInsets : [AppTiming.panelEntranceInsets.last ?? 382]
+        let mask = CAGradientLayer()
+        mask.frame = CGRect(x: 0, y: 0, width: screen.frame.width + window.frame.width + edge, height: window.frame.height)
+        mask.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1), CGColor(gray: 0, alpha: 1)]
+        mask.locations = [0, NSNumber(value: Double(min(1, edge / max(mask.frame.width, 1)))), 1]
+        mask.startPoint = CGPoint(x: 0, y: 0.5); mask.endPoint = CGPoint(x: 1, y: 0.5)
+        func x(_ inset: CGFloat) -> CGFloat { screen.frame.maxX - inset - window.frame.minX - edge / 2 }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        mask.transform = CATransform3DMakeTranslation(x(insets[insets.count - 1]), 0, 0)
+        shade.mask = mask
+        root.addSublayer(shade)
+        if insets.count >= 2 {
+            let slide = CAKeyframeAnimation(keyPath: "transform.translation.x")
+            slide.values = insets.map { x($0) }
+            slide.calculationMode = .linear
+            slide.duration = (1.0 / 60) * Double(insets.count - 1)
+            slide.beginTime = mask.convertTime(CACurrentMediaTime(), from: nil) + delay
+            slide.fillMode = .backwards
+            mask.add(slide, forKey: "pelmetPanelShade")
+        } else if fade > 0 {
+            let come = CABasicAnimation(keyPath: "opacity")
+            come.fromValue = 0; come.toValue = 1; come.duration = fade
+            shade.add(come, forKey: "pelmetPanelShadeIn")
+        }
+        CATransaction.commit()
+        panelShade = shade
+    }
 
     /// A live cover is up over `rect` (global Cocoa points).
     static func liveCover(over rect: NSRect) -> Bool {

@@ -968,6 +968,10 @@ final class LiveMirror {
         /// When what is on screen from the picture was last another.
         var drawnAt: Date { max(pictureAt, shadeAt) }
         var pictureGeneration = 0
+        /// The stand-in (`pictureGeneration` -1) was taken under Notification
+        /// Center's open panel: it holds the panel's shade.
+        var standInUnderPanel = false
+        var pictureHoldsPanelShade: Bool { pictureGeneration == -1 && standInUnderPanel }
         /// The last still of any kind: the slow graphic refresh counts from it.
         var lastSnapshotAt = Date()
         /// Since when stills have been dropped for a screen still moving
@@ -2419,6 +2423,7 @@ final class LiveMirror {
         if !spans.isEmpty, let set = ConcealGhostOverlay.begin(from: pieces, safety: Self.coverSafety, holdsBar: true) {
             side.patch = (set, spans, side.drawnAt)
             for overlay in set.members {
+                overlay.panelShadeInPicture = side.pictureHoldsPanelShade
                 overlay.isLiveCover = true
                 overlay.setClickHook { [weak self, weak side] point, event in
                     guard let self, let side else { return }
@@ -3901,6 +3906,7 @@ final class LiveMirror {
         side.picture = fresh
         side.pictureAt = Date()
         side.pictureGeneration = -1
+        side.standInUnderPanel = ClockClickRelay.panelDisplay() == side.id
         side.shade = nil
         side.shadeKey = nil
         side.shadeAt = Date()
@@ -4047,6 +4053,7 @@ final class LiveMirror {
             }
         }
         side.cover = cover
+        overlay.panelShadeInPicture = side.pictureHoldsPanelShade
         overlay.isLiveCover = true
         side.coverMinX = overlay.windowFrame.minX
         side.coverMaxX = overlay.windowFrame.maxX
@@ -6392,6 +6399,8 @@ final class LiveMirror {
         }
     }
 
+    private var panelCheckedAt = Date.distantPast
+
     private func tick() async {
         guard let appState else { return }
         // Kept even by a double step: the net looks at every eighth.
@@ -6444,6 +6453,11 @@ final class LiveMirror {
         // The bar check just listed the windows: that list serves this look
         // and the covers' order too.
         let listed = ConcealGhostOverlay.windowsListed(within: 0.2)
+        // The panel too, opened or closed with no click (a swipe, a shortcut).
+        if Date().timeIntervalSince(panelCheckedAt) >= 1 {
+            panelCheckedAt = Date()
+            appState.transitions.livePanelStep()
+        }
         if listed || Date().timeIntervalSince(shadeCheckedAt) >= 1 { windowsMayHaveMoved(maxAge: 0.2) }
         if listed, ConcealGhostOverlay.coverCount > 0, !coverLifted || ConcealGhostOverlay.coverCount > 1 { enforceOrder("keeper", maxAge: 0.2) }
         let count = tickCount

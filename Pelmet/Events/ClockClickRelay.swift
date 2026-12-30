@@ -497,6 +497,17 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         !panelWindowsOnScreen().isEmpty
     }
 
+    /// The display Notification Center's panel is open on, nil while it is
+    /// closed.
+    @MainActor static func panelDisplay() -> CGDirectDisplayID? {
+        guard let bounds = panelWindowsOnScreen().first?[kCGWindowBounds as String] as? [String: CGFloat],
+              let x = bounds["X"], let y = bounds["Y"], let width = bounds["Width"], let height = bounds["Height"] else { return nil }
+        var id: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        CGGetDisplaysWithPoint(CGPoint(x: x + width / 2, y: y + height / 2), 1, &id, &count)
+        return count > 0 ? id : CGMainDisplayID()
+    }
+
     /// A close click went out and, 0.6s on, the panel still reads open: the
     /// windows that say so are no panel. Marked phantom, the next click takes
     /// the open path. Returns their numbers, empty when it has closed.

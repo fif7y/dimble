@@ -2348,6 +2348,13 @@ final class AppState {
     /// `panelClosing`: a click has just closed the panel, whose window
     /// stays on the list for another ~0.6s.
     private func clockApproached(panelClosing: Bool = false) {
+        // One display only. With three, macOS lays the bars out for 1.6–2.1s
+        // after the request goes, not 0.7s: a click held to 0.7s went in
+        // mid-layout and the panel started 1.4–1.5s after it on 7–34 frames,
+        // where the blink starts it in 0.8–1.05s on 15–23 (filmed
+        // 2026-12-29). Only a click 2.2s after arriving got macOS's own
+        // slide, and nobody waits that long.
+        guard NSScreen.screens.count == 1 else { return }
         guard clockApproach == nil, !clockBlinkInFlight, !isTransitioning, !transitions.passInFlight,
               !UserDefaults.standard.bool(forKey: "pelmet.debug.noClockApproach"),
               !CGEventSource.buttonState(.hidSystemState, button: .left),
@@ -2493,6 +2500,9 @@ final class AppState {
             }
             if panelWasOpen, !option {
                 await ClockClickRelay.waitForButtonRelease()
+                // Before the click goes out: what Dimble drew of the bar
+                // under the panel leaves on the button going down.
+                transitions.panelWillClose("a click on the clock")
                 replayClick(true)
                 panelOpenedAt = .distantPast
                 PelmetLog.log("clock: panel open — click replayed, no blink")
@@ -2573,10 +2583,34 @@ final class AppState {
             // the bar under it is static, and the cover swaps to a still
             // of that state (#51).
             let panelStarting = { [transitions] in
+                transitions.watchPanelForHeld(opening: true)
+                transitions.watchPanelForLive(opening: true)
                 guard let cover else { return }
+                cover.panelDue = Date()
                 Task { @MainActor in
                     try? await Task.sleep(for: AppTiming.panelSlideIn)
-                    transitions.swapBlinkCoverUnderPanel(cover)
+                    // With several bars to lay out macOS answers the click
+                    // 0.4–0.7s after it goes out, not at once: the shade
+                    // wiped in on the click's time was on the bar 0.27–0.57s
+                    // before the panel moved (filmed 2026-12-29, three
+                    // displays). The panel's window is listed 3–88ms before
+                    // its first frame there, and the shaded picture is up
+                    // 17–162ms after that with the main thread this busy,
+                    // so its wipe waits only `panelListedDelay` more.
+                    var delay: CFTimeInterval?
+                    if NSScreen.screens.count > 1 {
+                        delay = AppTiming.panelListedDelay
+                        let until = Date().addingTimeInterval(AppTiming.panelListedWait)
+                        while !ClockClickRelay.notificationCenterIsOpen() {
+                            guard Date() < until else {
+                                PelmetLog.log("clock: the panel isn't listed \(Int(AppTiming.panelListedWait * 1000))ms on, no shaded picture")
+                                cover.panelDue = nil
+                                return
+                            }
+                            try? await Task.sleep(for: .milliseconds(16))
+                        }
+                    }
+                    transitions.swapBlinkCoverUnderPanel(cover, delay: delay)
                 }
             }
             // Asked even after an approach's let-go: something may have made
@@ -2884,7 +2918,11 @@ final class AppState {
     private var callRunning = false
     /// Live mode may run: the setting, or a call, whose mute and hang-up
     /// buttons are gone from its card while icons are hidden (#235).
-    var liveModeWanted: Bool { settings.showLiveActivities || callRunning }
+    /// `pelmet.debug.noLiveMode`: never, to test what needs the hiding
+    /// request held while a Live Activity happens to be running.
+    var liveModeWanted: Bool {
+        (settings.showLiveActivities || callRunning) && !UserDefaults.standard.bool(forKey: "pelmet.debug.noLiveMode")
+    }
     /// A Live Activity runs and the user shows them, or a call does. With nothing of the
     /// user's hidden, the engine then holds no assertion just for the system
     /// extras, which would park every pill, a recording's Stop button

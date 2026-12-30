@@ -65,15 +65,345 @@ final class TransitionCoordinator {
     /// screen-recording indicator, while the picture is only ever read at
     /// a reveal. The pointer entering the hover zone is the first sign one
     /// is coming; the reveal itself starts the capture when nothing did.
-    private lazy var backdropWatch = BackdropWatch { [weak self] in self?.backdropSignal() }
+    private lazy var backdropWatch: BackdropWatch = {
+        let watch = BackdropWatch { [weak self] in self?.backdropSignal() }
+        watch.onLeave = { [weak self] escape in self?.panelMayClose(escape: escape) }
+        return watch
+    }()
 
     private func backdropSignal() {
         backdropMayHaveChanged()
         appState?.liveMirror.windowsMayHaveMoved()
         // Anchored, also a bar back from full screen with nothing held.
         if anchored || !held.isEmpty { refreshHeldOnceSettled() }
+        watchPanelForHeld()
+        watchPanelForLive()
     }
     private var heldSettle: Task<Void, Never>?
+
+    /// Notification Center's panel as the kept held pictures were taken.
+    private var heldPanelOpen = false
+    private var heldPanelWatch: Task<Void, Never>?
+    private var heldPanelWatchUntil = Date.distantPast
+    /// A held picture is being retaken for the panel: a blink cover over it
+    /// stays until it is in (`endBarCover`).
+    private var heldPanelRetake = false
+
+    /// The panel may be about to open or close (a click on the clock, a
+    /// click or a key anywhere). The bar's glass looks different over the
+    /// panel, a held picture is of the bar as it was, and the panel's
+    /// windows are left out of every backdrop signature: with a display
+    /// that shows all icons, the picture over the others' hidden icons
+    /// stayed a block of the bare bar for as long as the panel was open
+    /// (Gab, 2026-12-29, three displays). Watched for a few seconds, since
+    /// the panel starts up to ~1.1s after the click with three bars to lay
+    /// out and the window list says so ~0.25s later still (~0.6s on a
+    /// close); then the pictures are retaken once its slide is over.
+    private struct HeldKept {
+        let pictures: [CGDirectDisplayID: ConcealGhostOverlay.BarSnapshot]
+        let run: ClosedRange<CGFloat>
+        let backdrop: [Int]
+    }
+    /// The bare pictures the panel's opening replaced.
+    private var heldBareKept: HeldKept?
+    /// When a close was last foreseen (`panelWillClose`), and whether the
+    /// window list has yet to agree.
+    private var heldPanelClosedAt = Date.distantPast
+    private var heldPanelLeaving = false
+    /// The panel's window stayed listed past the grace after a close: a
+    /// phantom (#81, listed through 7–20 clicks) or a close macOS is slow to
+    /// show. Not taken as open until it has left the list or the clock
+    /// opens the panel — taken as open, every click outside it cost a
+    /// capture and the list was read 5 times a second for good.
+    private var heldPanelDisbelieved = false
+    /// When the kept held pictures were last dropped for new ones.
+    private var heldPicturesResetAt = Date.distantPast
+
+    /// The click's cover while it shows the bar under the panel.
+    private weak var shadedCover: BlinkCover?
+
+    /// A button went down or Esc came up with the panel open over held pictures
+    /// or under a shaded cover. A click in the panel's own column, under
+    /// the bar, keeps it open.
+    private func panelMayClose(escape: Bool) {
+        guard heldPanelOpen && !held.isEmpty || shadedCover?.dismissed == false || livePanelDisplay != nil else { return }
+        if !escape {
+            let at = NSEvent.mouseLocation
+            if let screen = NSScreen.screens.first(where: { $0.frame.contains(at) }),
+               at.x > screen.frame.maxX - AppTiming.panelColumnWidth, at.y < screen.visibleFrame.maxY { return }
+        }
+        panelWillClose(escape ? "Esc" : "a click outside it")
+    }
+
+    /// The panel is closing: its shade is off the bar ~50ms after the click
+    /// that closes it. What Dimble drew of the bar under it goes with it:
+    /// the click's cover drops its shaded picture, and the held pictures go
+    /// back to the bare ones from before the panel opened. Waiting for the
+    /// window list instead left both up for 1–2.5s after the panel had gone
+    /// (Gab, 2026-12-29: "completely off on exit"). No picture kept, or
+    /// the backdrop changed since: retaken once the slide out is over. A
+    /// wrong guess (the panel stayed) is put right by the watch once
+    /// `heldPanelCloseGrace` has passed.
+    func panelWillClose(_ why: String) {
+        var shadedOff: ConcealGhostOverlay.GhostSet?
+        if let cover = shadedCover {
+            shadedCover = nil
+            cover.panelDue = nil
+            if !cover.dismissed, let bare = cover.beneath.popLast() {
+                shadedOff = cover.current
+                cover.current = bare
+                PelmetLog.log("clock: the panel is closing (\(why)) — the shaded picture is off the cover")
+            }
+        }
+        let heldToo = heldPanelOpen && !held.isEmpty
+        var kept: HeldKept?
+        if heldToo {
+            heldPanelOpen = false
+            heldPanelClosedAt = Date()
+            heldPanelLeaving = true
+            if let was = heldBareKept, let run = heldRunNow,
+               was.run.lowerBound <= run.lowerBound + 16, was.run.upperBound >= run.upperBound - 1,
+               was.backdrop == heldBackdrop(was.run, in: nil) { kept = was }
+            heldBareKept = nil
+            watchPanelForHeld()
+        }
+        let liveToo = livePanelDisplay != nil
+        if liveToo {
+            livePanelDisplay = nil
+            livePanelLeavingSince = Date()
+            PelmetLog.log("livemirror: the panel is closing (\(why)) — its shade leaves the covers")
+        }
+        guard shadedOff != nil || heldToo || liveToo else { return }
+        Task { @MainActor [weak self] in
+            // The bar unshades once Notification Center and the menu bar's
+            // agent have dealt with the click: at once on a bar at rest,
+            // 1–2.4s late while the bars are still being laid out after the
+            // open (a close within ~2s of it). Both answering an AX call is
+            // that moment; the bare pictures put back before it stood as a
+            // light block on the shaded bar for that long.
+            let waited = await Self.barAnswers()
+            let late = waited > AppTiming.barBusyAnswer
+            if late { PelmetLog.log("clock: the bar answered \(Int(waited * 1000))ms after the close — pictures change now") }
+            func rest(_ whole: Duration) async {
+                guard !late else { return }
+                let left = whole - .milliseconds(Int(waited * 1000))
+                if left > .zero { try? await Task.sleep(for: left) }
+            }
+            if let shadedOff {
+                Task { @MainActor in
+                    await rest(AppTiming.panelShadeLeaves)
+                    shadedOff.fadeOut(duration: AppTiming.panelShadeFadeOut)
+                }
+            }
+            if liveToo {
+                Task { @MainActor [weak self] in
+                    await rest(AppTiming.panelShadeLeaves)
+                    guard let self, livePanelDisplay == nil else { return }
+                    ConcealGhostOverlay.liveCoversPanelShade(nil, fade: AppTiming.panelShadeFadeOut)
+                }
+            }
+            guard let self, heldToo else { return }
+            guard let kept else {
+                try? await Task.sleep(for: AppTiming.heldPanelSlideOutOver)
+                guard !heldPanelOpen else { return }
+                PelmetLog.log("held: the panel is closing (\(why)) — pictures retaken")
+                await retakeHeld("the panel is closing") { [weak self] in self?.heldPanelOpen == false }
+                return
+            }
+            await rest(AppTiming.heldPanelBareBack)
+            guard !heldPanelOpen else { return }
+            // A capture begun under the panel must not land on these.
+            heldDropEpoch += 1
+            heldPictures = kept.pictures
+            heldPicturesRun = kept.run
+            heldPicturesBackdrop = kept.backdrop
+            heldShownRun = nil
+            PelmetLog.log("held: the panel is closing (\(why)) — the pictures from before it are back")
+            refreshHeld("the panel is closing")
+        }
+    }
+
+    /// How long Notification Center and the menu bar's agent took to answer
+    /// one AX read each, asked off the main thread: a few ms at rest, as
+    /// long as they are busy otherwise (3s at most).
+    private nonisolated static func barAnswers() async -> TimeInterval {
+        let pids = (["com.apple.notificationcenterui", "com.apple.MenuBarAgent"] as [String]).compactMap {
+            NSRunningApplication.runningApplications(withBundleIdentifier: $0).first?.processIdentifier
+        }
+        let start = Date()
+        await withTaskGroup(of: Void.self) { group in
+            for pid in pids {
+                group.addTask {
+                    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                        DispatchQueue.global(qos: .userInteractive).async {
+                            let app = AXUIElementCreateApplication(pid)
+                            AXUIElementSetMessagingTimeout(app, 3)
+                            var role: CFTypeRef?
+                            _ = AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
+                            done.resume()
+                        }
+                    }
+                }
+            }
+        }
+        return Date().timeIntervalSince(start)
+    }
+
+    // MARK: Live mode's covers under the panel
+
+    /// The display whose live covers wear the panel's shade.
+    private var livePanelDisplay: CGDirectDisplayID?
+    /// A close was foreseen and the window list has yet to agree.
+    private var livePanelLeavingSince: Date?
+    /// Still listed past the grace after a close: a phantom (#81), not open.
+    private var livePanelDisbelieved = false
+    private var livePanelWatch: Task<Void, Never>?
+    private var livePanelWatchUntil = Date.distantPast
+    private var livePanelFastUntil = Date.distantPast
+
+    /// One look at the window list: live mode's covers take the panel's
+    /// shade when its window is listed and lose it when it has gone. A
+    /// close foreseen (`panelWillClose`) took it off already; the list
+    /// keeps the panel 0.5–1.2s more, which is not an open.
+    func livePanelStep() {
+        guard ConcealGhostOverlay.liveCoverUp else {
+            if ConcealGhostOverlay.panelShadeDisplay != nil { ConcealGhostOverlay.liveCoversPanelShade(nil, fade: 0) }
+            livePanelDisplay = nil
+            livePanelLeavingSince = nil
+            return
+        }
+        let display = ClockClickRelay.panelDisplay()
+        if display == nil { livePanelDisbelieved = false }
+        if let since = livePanelLeavingSince, display == nil || Date().timeIntervalSince(since) >= AppTiming.heldPanelCloseGrace {
+            livePanelLeavingSince = nil
+            if display != nil {
+                livePanelDisbelieved = true
+                PelmetLog.log("livemirror: the panel's window is still listed \(Int(AppTiming.heldPanelCloseGrace))s after a close — not taken as open")
+            }
+        }
+        guard livePanelLeavingSince == nil else { return }
+        let open = livePanelDisbelieved ? nil : display
+        guard open != livePanelDisplay else { return }
+        livePanelDisplay = open
+        if let open {
+            // Seen within the fast watch: the panel is only starting, and
+            // the shade comes in with its slide.
+            let starting = Date() < livePanelFastUntil
+            PelmetLog.log("livemirror: the panel is open on display \(open) — its shade is on the covers\(starting ? ", with its slide" : "")")
+            ConcealGhostOverlay.liveCoversPanelShade(open, wipe: starting, delay: AppTiming.panelListedDelay)
+        } else {
+            PelmetLog.log("livemirror: the panel's window is gone — its shade leaves the covers")
+            ConcealGhostOverlay.liveCoversPanelShade(nil, fade: AppTiming.panelShadeFadeOut)
+        }
+    }
+
+    /// Looks for a few seconds after a sign the panel may open or close
+    /// (a click, a key, the clock's own click with `opening`); live mode's
+    /// tick takes one look a second besides.
+    func watchPanelForLive(opening: Bool = false) {
+        guard ConcealGhostOverlay.liveCoverUp else { return }
+        if opening, ClockClickRelay.panelDisplay() == nil {
+            livePanelDisbelieved = false
+            livePanelLeavingSince = nil
+            livePanelFastUntil = Date().addingTimeInterval(AppTiming.panelListedWait)
+        }
+        livePanelWatchUntil = Date().addingTimeInterval(AppTiming.heldPanelWatch)
+        guard livePanelWatch == nil else { return }
+        livePanelWatch = Task { @MainActor [weak self] in
+            defer { self?.livePanelWatch = nil }
+            while let self, ConcealGhostOverlay.liveCoverUp, livePanelLeavingSince != nil || Date() < livePanelWatchUntil {
+                livePanelStep()
+                let fast = Date() < livePanelFastUntil && livePanelDisplay == nil
+                try? await Task.sleep(for: .milliseconds(fast ? 16 : 100))
+            }
+        }
+    }
+
+    func watchPanelForHeld(opening: Bool = false) {
+        guard !held.isEmpty else { return }
+        // The clock opens the panel: the next window listed is the panel.
+        if opening, !ClockClickRelay.notificationCenterIsOpen() {
+            heldPanelDisbelieved = false
+            heldPanelLeaving = false
+        }
+        heldPanelWatchUntil = Date().addingTimeInterval(AppTiming.heldPanelWatch)
+        guard heldPanelWatch == nil else { return }
+        heldPanelWatch = Task { @MainActor [weak self] in
+            defer { self?.heldPanelWatch = nil; self?.heldPanelRetake = false }
+            // For as long as the panel is open over the pictures too: a
+            // close nothing foresaw (a swipe, a notification clicked, a
+            // mouse-up macOS dropped) is seen here.
+            while let self, !held.isEmpty, heldPanelOpen || heldPanelLeaving || Date() < heldPanelWatchUntil {
+                let listed = ClockClickRelay.notificationCenterIsOpen()
+                if !listed, heldPanelDisbelieved {
+                    heldPanelDisbelieved = false
+                    if heldPicturesResetAt > heldPanelClosedAt {
+                        PelmetLog.log("held: the panel's window has left — the pictures taken while it was listed are retaken")
+                        await retakeHeld("the panel has left") { [weak self] in self?.heldPanelOpen == false }
+                    }
+                }
+                // A close foreseen: the list keeps the panel 0.5–1.2s more,
+                // and with the bars still being laid out macOS answers the
+                // closing click up to 1.8s late. A picture taken by capture
+                // in between is of the bar under the panel, and stayed (a
+                // dark block on the bare bar): taken again once it has left.
+                if heldPanelLeaving, !listed || Date().timeIntervalSince(heldPanelClosedAt) >= AppTiming.heldPanelCloseGrace {
+                    heldPanelLeaving = false
+                    if listed {
+                        heldPanelDisbelieved = true
+                        heldPanelWatchUntil = max(heldPanelWatchUntil, Date().addingTimeInterval(AppTiming.heldPanelWatch))
+                        PelmetLog.log("held: the panel's window is still listed \(Int(AppTiming.heldPanelCloseGrace))s after a close — not taken as open")
+                    } else if heldPicturesResetAt > heldPanelClosedAt {
+                        PelmetLog.log("held: the panel has left — the pictures taken while it was leaving are retaken")
+                        await retakeHeld("the panel has left") { [weak self] in self?.heldPanelOpen == false }
+                    }
+                }
+                let open = listed && !heldPanelDisbelieved
+                let closing = open && heldPanelLeaving
+                guard open != heldPanelOpen, !closing else {
+                    try? await Task.sleep(for: .milliseconds(Date() < heldPanelWatchUntil ? 100 : 200))
+                    continue
+                }
+                guard open else {
+                    panelWillClose("its window is gone")
+                    continue
+                }
+                heldPanelRetake = true
+                // Kept for the close: the bar is bare ~50ms after the click
+                // that closes the panel, a capture takes 150–600ms.
+                // Not ones a capture landed for as the panel came in: its
+                // shade may be in them.
+                if let run = heldPicturesRun, !heldPictures.isEmpty, !heldPicturesBackdrop.isEmpty,
+                   Date().timeIntervalSince(heldPicturesResetAt) > AppTiming.heldBareSettled {
+                    heldBareKept = HeldKept(pictures: heldPictures, run: run, backdrop: heldPicturesBackdrop)
+                }
+                try? await Task.sleep(for: AppTiming.heldPanelSlideIn)
+                PelmetLog.log("held: the panel opened — pictures retaken")
+                await retakeHeld("the panel opened") { [weak self] in self?.heldPanelLeaving == false }
+                heldPanelRetake = false
+            }
+            // The held bars went (live mode took over) with the panel open:
+            // its close is not seen, so the pictures of the bar under it
+            // must not come back up afterwards.
+            guard let self, held.isEmpty, heldPanelOpen || heldPanelLeaving else { return }
+            heldPicturesBackdrop = []
+            heldBareKept = nil
+            heldPanelOpen = false
+            heldPanelLeaving = false
+        }
+    }
+
+    /// New held pictures by capture. A pass or a lift's cover puts a
+    /// refresh off: asked again until the pictures are new ones, for as
+    /// long as `still` holds.
+    private func retakeHeld(_ why: String, while still: @MainActor () -> Bool) async {
+        guard still() else { return }
+        heldPicturesBackdrop = []
+        for _ in 1...12 where (heldPicturesBackdrop.isEmpty || refreshInFlight != nil) && still() {
+            refreshHeld(why)
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+    }
 
     /// The held pictures, retaken once the backdrop has held still for
     /// `heldBackdropSettle`: each retake films every held bar (~250ms).
@@ -509,6 +839,7 @@ final class TransitionCoordinator {
         widestStripMinX = nil
         stripPrimary = nil
         heldPictures = [:]
+        heldBareKept = nil
         heldPicturesRun = nil
         revealCoverSnapshot = []
         revealCoverTakenRect = nil
@@ -1298,6 +1629,10 @@ final class TransitionCoordinator {
         /// What the bare cover shows: the stand-in under-panel still is
         /// made from it when no real one exists yet.
         fileprivate var pictures: [ConcealGhostOverlay.BarSnapshot] = []
+        /// When the click that opens Notification Center went out under
+        /// this cover; nil once its panel is closing or no shaded picture
+        /// will come.
+        var panelDue: Date?
         /// Set once lifted: a swap scheduled before the blink was refused
         /// must not raise a fresh picture on a cover nobody holds (#52).
         private(set) var dismissed = false
@@ -1411,20 +1746,25 @@ final class TransitionCoordinator {
     /// still of the bar under the panel painted over any icon that had
     /// changed since (Gab, 2026-09-22 18:00), and refreshing it cost a
     /// capture at every exit click.
-    func swapBlinkCoverUnderPanel(_ cover: BlinkCover) {
+    func swapBlinkCoverUnderPanel(_ cover: BlinkCover, delay: CFTimeInterval? = nil) {
         guard !cover.dismissed else {
             PelmetLog.log("clock: cover \(cover.ids) already down, no shaded picture")
             return
         }
         guard !cover.pictures.isEmpty, let shaded = ConcealGhostOverlay.begin(from: cover.pictures, safety: cover.safety) else {
             PelmetLog.log("clock: no picture to shade, bare cover stays")
+            cover.panelDue = nil
             return
         }
+        // Both presses missed and the click was replayed: one wipe, or the
+        // close would pop only the second and leave the first one up.
+        guard shadedCover !== cover else { shaded.dismiss(); return }
         shaded.addPanelShade()
-        wipe(shaded, over: cover, what: "shaded picture")
+        wipe(shaded, over: cover, what: "shaded picture", delay: delay)
+        shadedCover = cover
     }
 
-    private func wipe(_ under: ConcealGhostOverlay.GhostSet, over cover: BlinkCover, what: String) {
+    private func wipe(_ under: ConcealGhostOverlay.GhostSet, over cover: BlinkCover, what: String, delay: CFTimeInterval? = nil) {
         cover.beneath.append(cover.current)
         cover.current = under
         // The panel's own trajectory, frame by frame (inset of its leading
@@ -1433,7 +1773,7 @@ final class TransitionCoordinator {
         // `pelmet.wipe.insets` (points), `pelmet.wipe.delayMs`, `pelmet.wipe.edge`.
         let defaults = UserDefaults.standard
         let insets = (defaults.array(forKey: "pelmet.wipe.insets") as? [Double]).map { $0.map { CGFloat($0) } } ?? AppTiming.panelEntranceInsets
-        let delay = (defaults.object(forKey: "pelmet.wipe.delayMs") as? Double).map { $0 / 1000 } ?? AppTiming.panelEntranceDelay
+        let delay = (defaults.object(forKey: "pelmet.wipe.delayMs") as? Double).map { $0 / 1000 } ?? delay ?? AppTiming.panelEntranceDelay
         let edge = (defaults.object(forKey: "pelmet.wipe.edge") as? Double).map { CGFloat($0) } ?? AppTiming.panelEdgeSoftness
         under.wipeInFromRight(insets: insets, frame: 1.0 / 60, delay: delay, edge: edge)
         PelmetLog.log("clock: \(what) wiping in over the cover (\(insets.count) frames, delay \(Int(delay * 1000))ms)")
@@ -1460,6 +1800,28 @@ final class TransitionCoordinator {
             }
             let gone = Int(-started.timeIntervalSinceNow * 1000)
             try? await Task.sleep(for: .seconds(AppTiming.clockBlinkLiftHold))
+            // A held picture under this cover is being retaken for the
+            // panel: lifted now, the old one showed as a block of the bare
+            // bar until the new one landed.
+            // Several bars: macOS can take so long to act on the let-go
+            // that nothing has come out when the request is back, and the
+            // cover was done before the panel it was raised for had started
+            // (1 click in 12, filmed 2026-12-29): the held pictures stood
+            // bare beside the bar under the panel for over a second. It
+            // stays for the panel's shaded picture, then for the pictures.
+            if NSScreen.screens.count > 1, let due = cover.panelDue {
+                let listedBy = due.addingTimeInterval(AppTiming.panelListedWait)
+                while cover.panelDue != nil, shadedCover !== cover, Date() < listedBy {
+                    try? await Task.sleep(for: .milliseconds(30))
+                }
+                let heldBy = Date().addingTimeInterval(AppTiming.heldPanelRetakeWait)
+                while shadedCover === cover, !held.isEmpty, !heldPanelOpen, Date() < heldBy {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+            let heldBy = Date().addingTimeInterval(AppTiming.heldPanelRetakeWait)
+            while heldPanelRetake, Date() < heldBy { try? await Task.sleep(for: .milliseconds(50)) }
+            if shadedCover === cover { shadedCover = nil }
             cover.dismiss()
             PelmetLog.log("\(label): cover \(cover.ids) down — concealed gone at \(gone)ms, lifted at \(Int(-started.timeIntervalSinceNow * 1000))ms")
         }
@@ -1612,6 +1974,8 @@ final class TransitionCoordinator {
             heldPictures = [:]
             heldPicturesRun = wantedRun
             heldPicturesBackdrop = heldBackdrop(wantedRun, in: windows)
+            heldPanelOpen = ClockClickRelay.notificationCenterIsOpen() && !heldPanelLeaving && !heldPanelDisbelieved
+            heldPicturesResetAt = Date()
         }
         guard let run = heldPicturesRun, let shown = heldShown(for: wantedRun) else { return }
         let holes = heldHoles(in: shown)
@@ -1652,6 +2016,7 @@ final class TransitionCoordinator {
             for snap in ConcealGhostOverlay.cropped(shots, toPrimaryX: run) {
                 if let id = snap.display { heldPictures[id] = snap }
             }
+            heldPicturesResetAt = Date()
             source = "a capture of the bare bar"
         }
         heldShownRun = shown
@@ -1775,6 +2140,7 @@ final class TransitionCoordinator {
         heldShownHoles = []
         // Kept pictures sit at the old geometry even with none up.
         heldPictures = [:]
+        heldBareKept = nil
         heldPicturesRun = nil
         guard !held.isEmpty else { return }
         for (_, cover) in held { cover.dismiss() }
