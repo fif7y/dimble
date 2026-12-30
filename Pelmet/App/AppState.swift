@@ -1486,12 +1486,15 @@ final class AppState {
     /// the way its shortcut does: a click on it is refused while the
     /// assertion is held. `display`: the one the press was made from (the
     /// panel's), whose bar's copy is clicked so the menu opens there (#26).
-    func openItemMenu(_ id: ItemID, button: ItemPress.Button = .primary, display: CGDirectDisplayID? = nil) {
+    func openItemMenu(
+        _ id: ItemID, button: ItemPress.Button = .primary, display: CGDirectDisplayID? = nil,
+        unless: (@MainActor () -> String?)? = nil
+    ) {
         if button == .primary, id.rawValue.hasSuffix("::com.apple.menuextra.clock") {
             openNotificationCenter()
             return
         }
-        press.open(id, button: button, display: display)
+        press.open(id, button: button, display: display, unless: unless)
     }
 
     /// Show an item in the bar without clicking it. The icon comes out alone,
@@ -2242,7 +2245,19 @@ final class AppState {
                 }
             }
             let display = CGEvent(source: nil).flatMap { ClockClickRelay.display(under: $0.location) }
-            openItemMenu(ItemID(rawValue: "status:\(PelmetBundle.agentID)::com.apple.menuextra.controlcenter"), display: display)
+            // For ~1.5 s after a hiding request is made again (live mode's
+            // retake, its end) "held" is ahead of macOS, which opened the
+            // panel itself up to 560 ms later (5 of 9, 2026-12-29), slowly,
+            // the bar being laid out again. The press, held up by the same
+            // bar, then clicked it shut. It looks again before its click.
+            var unless: (@MainActor () -> String?)?
+            if fnC {
+                unless = { Self.controlCenterIsOpen() ? "Control Center is open, macOS opened it meanwhile" : nil }
+            }
+            openItemMenu(
+                ItemID(rawValue: "status:\(PelmetBundle.agentID)::com.apple.menuextra.controlcenter"), display: display,
+                unless: unless
+            )
         }
     }
 

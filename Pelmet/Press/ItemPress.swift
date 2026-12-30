@@ -147,7 +147,10 @@ final class ItemPress {
     /// `display`: the one the press was made from (the panel's). Its bar's
     /// copy of the item is clicked, so the menu opens there; nil, or the
     /// main display, clicks the main display's copy.
-    func open(_ id: ItemID, button: Button, display: CGDirectDisplayID? = nil) {
+    /// `unless`: asked once the bar is read, just before the click; a
+    /// reason back and the item is left as it is (fn C: macOS opened
+    /// Control Center itself while the press waited for the bar).
+    func open(_ id: ItemID, button: Button, display: CGDirectDisplayID? = nil, unless: (@MainActor () -> String?)? = nil) {
         let requested = Date()
         let previous = current
         if let previous {
@@ -165,7 +168,7 @@ final class ItemPress {
         run.task = Task { @MainActor [weak self] in
             await after?.value
             if !run.yielded { await self?.appState?.transitions.awaitPicturePass() }
-            await self?.relay(id.sectionKey, button: button, display: display, requested: requested, run: run)
+            await self?.relay(id.sectionKey, button: button, display: display, unless: unless, requested: requested, run: run)
             if self?.current === run {
                 self?.current = nil
                 // A running press holds the overflow read, and the pass's
@@ -181,7 +184,10 @@ final class ItemPress {
 
     /// Locate the item, reveal it alone if it is concealed, click it, wait
     /// its menu out, put it back.
-    private func relay(_ key: ItemID, button: Button, display: CGDirectDisplayID?, requested: Date, run: Run) async {
+    private func relay(
+        _ key: ItemID, button: Button, display: CGDirectDisplayID?, unless: (@MainActor () -> String?)? = nil,
+        requested: Date, run: Run
+    ) async {
         guard let appState else { return }
         func ms() -> Int { Int(-requested.timeIntervalSinceNow * 1000) }
         // A relay superseded before it started leaves the bar alone: a
@@ -217,6 +223,19 @@ final class ItemPress {
         // width change since (a growing meter, the camera pill) puts the
         // frames where the click would land on a neighbour.
         var snap = await appState.engine.freshSnapshot()
+        // MenuBarAgent's tree reads nothing while it lays the bar out again
+        // under a hiding request just made (AXError -25204, for 1.1–1.3 s
+        // after live mode's retake made it, 2026-12-29): the item is there,
+        // the walk can't say so, and fn C's press gave up as "not on the
+        // bar" in 5 of 19. The press waits for a walk that reads.
+        if snap.items.isEmpty {
+            let by = run.capped(Date().addingTimeInterval(AppTiming.pressUnreadableWait))
+            while snap.items.isEmpty, Date() < by, !run.yielded {
+                try? await Task.sleep(for: .milliseconds(50))
+                snap = await appState.engine.freshSnapshot()
+            }
+            PelmetLog.log("press: \(key.rawValue) — the bar read nothing, \(snap.items.isEmpty ? "still nothing" : "reads again") at \(ms())ms")
+        }
         var onBar = Self.onBar(key, in: snap, drawn: appState.drawnNow(in: snap), icon: run.icon)
         // Where the click lands: `onBar`'s frame, or its copy on the
         // display the press was made from.
@@ -247,6 +266,17 @@ final class ItemPress {
         guard !run.yielded else {
             PelmetLog.log("press: \(key.rawValue) — superseded before it started")
             return
+        }
+        if let unless {
+            // A press the bar held up (the wait above, a transition, a walk
+            // that blocked) asks a moment later: what happened meanwhile
+            // shows in the window list ~25 ms either side of the tree
+            // reading again (2 of 2, 2026-12-29).
+            if ms() > AppTiming.pressHeldUpAfter { try? await Task.sleep(for: .milliseconds(AppTiming.pressHeldUpSettle)) }
+            if let reason = unless() {
+                PelmetLog.log("press: \(key.rawValue) — \(reason), not clicked, \(ms())ms")
+                return
+            }
         }
         let revealsItem = onBar == nil
         // Behind the main bar's « the press display's copy is clicked when

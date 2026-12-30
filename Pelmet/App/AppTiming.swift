@@ -453,6 +453,15 @@ enum AppTiming {
     nonisolated static let pressRecordFloor: CGFloat = 8
     /// A press waits this long for a reveal or conceal already running.
     static let pressTransitionWait: TimeInterval = 2
+    /// How long a press waits for a walk that reads when MenuBarAgent's
+    /// tree is unreadable: 1.08–1.32 s measured after a retake re-made the
+    /// hiding request (2026-12-29, `~/.dimble-builds/fnc-retake`).
+    static let pressUnreadableWait: TimeInterval = 2
+    /// A press that reaches its click later than this (ms) was held up by
+    /// the bar (35–60 ms at rest), and one with an `unless` waits
+    /// `pressHeldUpSettle` (ms) before it asks.
+    static let pressHeldUpAfter = 250
+    static let pressHeldUpSettle = 200
     /// A newer press makes the one before it yield: it still waits this
     /// long, at most, for its own menu to be gone (or to show) before the
     /// item goes back, so it is not concealed under a menu that is opening.
