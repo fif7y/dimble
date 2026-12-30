@@ -61,7 +61,7 @@ final class TimeMachineBackup {
 
     private func schedule() {
         timer?.invalidate()
-        let interval: TimeInterval = status.running ? 2 : 30
+        let interval: TimeInterval = status.running || Self.debugRunning != nil ? 2 : 30
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -74,6 +74,7 @@ final class TimeMachineBackup {
         refreshing = true
         Task.detached(priority: .utility) { [weak self] in
             var parsed = Self.parseStatus(Self.run("/usr/bin/tmutil", ["status"]))
+            if let running = Self.debugRunning { parsed = Status(running: running, phase: running ? "debug" : nil) }
             let destination = Self.destination()
             parsed?.failed = destination?.failed ?? false
             await MainActor.run { [weak self] in
@@ -90,6 +91,14 @@ final class TimeMachineBackup {
                 self.onChange?()
             }
         }
+    }
+
+    /// Debug: `defaults write app.fif7y.Pelmet pelmet.debug.backupRunning -bool YES`
+    /// reads as a backup under way (NO: none), whatever `tmutil` says, and
+    /// polls every 2 s, for the rule's tests (#240). Set before launch for
+    /// the fast poll; delete the key to read `tmutil` again.
+    nonisolated private static var debugRunning: Bool? {
+        UserDefaults.standard.object(forKey: "pelmet.debug.backupRunning") as? Bool
     }
 
     private func logEdge(_ parsed: Status) {

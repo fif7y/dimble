@@ -1698,6 +1698,8 @@ final class AppState {
     func releaseExtrasAlone(_ keys: Set<ItemID>) { extras?.releaseAlone(keys) }
     func forgetExtrasAlone(_ keys: Set<ItemID>) { extras?.forgetAlone(keys) }
     func holdExtrasForLive(_ held: Bool) { extras?.holdForLive(held) }
+    /// The extras out of a concealed section on their rule (`ExtrasManager.keysOutOnRule`).
+    func ownItemsOutOnRule() -> Set<ItemID> { extras?.keysOutOnRule(model: settings.sectionModel) ?? [] }
 
     /// False for one of Pelmet's own extras its section would not bring out
     /// (media controls with nothing playing); true for anything else.
