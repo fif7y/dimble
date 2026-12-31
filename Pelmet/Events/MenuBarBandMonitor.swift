@@ -90,19 +90,37 @@ final class MenuBarBandMonitor {
         /// Sconce's notch surface read as a bar hover).
         let notch: (minX: CGFloat, maxX: CGFloat)?
         let uuid: String?
+        /// No bar was drawn here at the read, and the visible frame keeps
+        /// none: asked again at the pointer (`askAgainForMissedBar`).
+        let missed: Bool
     }
     private var screenGeometry: [ScreenGeometry] = []
+    /// When a missed bar was last asked for again, by uptime.
+    private var missedBarAskedAt: TimeInterval = 0
+    /// The bands as last logged: a read is logged when it changes.
+    private var bandsLogged: String?
     private var screenObserver: NSObjectProtocol?
 
-    private func rebuildScreenGeometry(retryingMisses: Bool = true) {
+    /// `atPointer`: the read `askAgainForMissedBar` makes once it has found
+    /// the bar. Debug: `-pelmet.debug.missBars YES` makes every other read
+    /// find no bar on a display without a notch, neither a visible band nor
+    /// a bar window, as on an external display under a full-screen app at
+    /// an unlock. `-pelmet.debug.noBarAskAgain YES` leaves a missed bar
+    /// missed, as before #242. Together they stage the dead bar, the first
+    /// alone its fix.
+    private func rebuildScreenGeometry(retryingMisses: Bool = true, atPointer: Bool = false) {
         var missed = false
+        let staged = !atPointer && UserDefaults.standard.bool(forKey: "pelmet.debug.missBars")
+        let asksAgain = !UserDefaults.standard.bool(forKey: "pelmet.debug.noBarAskAgain")
         screenGeometry = NSScreen.screens.map { screen in
             // Off the main display the visibleFrame keeps no band: the bar's
             // own window has its height (30pt on an external), and a display
             // with none drawn (Displays have separate Spaces off) has no band.
-            let visibleBand = screen.frame.maxY - screen.visibleFrame.maxY
-            let drawn = visibleBand > 0 ? nil : GlassPanel.drawnBarHeight(of: screen)
-            if visibleBand <= 0, drawn == nil { missed = true }
+            let stagedHere = staged && screen.safeAreaInsets.top <= 0
+            let visibleBand = stagedHere ? 0 : screen.frame.maxY - screen.visibleFrame.maxY
+            let drawn = visibleBand > 0 || stagedHere ? nil : GlassPanel.drawnBarHeight(of: screen)
+            let missedHere = visibleBand <= 0 && drawn == nil
+            if missedHere { missed = true }
             let bandHeight = visibleBand > 0 ? visibleBand : drawn ?? 0
             let band = bandHeight > 0
                 ? NSRect(x: screen.frame.minX, y: screen.frame.maxY - bandHeight, width: screen.frame.width, height: bandHeight)
@@ -111,12 +129,21 @@ final class MenuBarBandMonitor {
             if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
                 notch = (left.maxX, right.minX)
             }
-            return ScreenGeometry(screen: screen, frame: screen.frame, band: band, notch: notch, uuid: screen.displayUUIDString)
+            return ScreenGeometry(screen: screen, frame: screen.frame, band: band, notch: notch,
+                                  uuid: screen.displayUUIDString, missed: missedHere)
+        }
+        let read = screenGeometry.map { $0.missed ? "missed" : "\(Int($0.band.height))" }.joined(separator: ",")
+        if read != bandsLogged {
+            bandsLogged = read
+            PelmetLog.log("band: bars read — \(read)")
         }
         pointerTap?.update(displays: screenGeometry.compactMap { geometry in
             guard let id = geometry.screen.directDisplayID else { return nil }
             let bounds = CGDisplayBounds(id)
-            return PointerMoveTap.Display(bounds: bounds, bandMaxY: bounds.minY + geometry.band.height)
+            // A missed bar's top rows are heard too, or the tap never
+            // wakes this thread there and the bar is never asked for again.
+            let heard = BarBand.heardRows(band: geometry.band.height, missed: geometry.missed && asksAgain)
+            return PointerMoveTap.Display(bounds: bounds, bandMaxY: bounds.minY + heard)
         })
         // A display's bar window can come a beat after the display: one more
         // look, or hover stayed off there until the screens next changed.
@@ -128,6 +155,25 @@ final class MenuBarBandMonitor {
                 PelmetLog.log("band: a display had no bar drawn, read again — bands \(bands)pt")
             }
         }
+    }
+
+    /// A display whose bar was not drawn at the last read is asked again
+    /// when the pointer or a click reaches its top rows (`BarBand.asksAgain`,
+    /// #242). A full-screen app in front at an unlock, or a bar that came
+    /// later than the one retry, has none then, and the band stayed empty
+    /// until the screens next changed: no hover, no empty-bar click, and a
+    /// click on a revealed icon read as a click elsewhere and hid it.
+    private func askAgainForMissedBar(at location: NSPoint, click: Bool) {
+        guard let geometry = screenGeometry(containing: location), geometry.missed,
+              !UserDefaults.standard.bool(forKey: "pelmet.debug.noBarAskAgain") else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard BarBand.asksAgain(missed: true, depth: geometry.frame.maxY - location.y, click: click,
+                                sinceLastAsk: now - missedBarAskedAt) else { return }
+        missedBarAskedAt = now
+        guard let height = GlassPanel.drawnBarHeight(of: geometry.screen, fresh: true) else { return }
+        rebuildScreenGeometry(retryingMisses: false, atPointer: true)
+        let display = geometry.screen.directDisplayID.map(String.init) ?? "?"
+        PelmetLog.log("band: display \(display)'s bar is drawn now, \(Int(height))pt — read again at the pointer")
     }
 
     private func screenGeometry(containing point: NSPoint) -> ScreenGeometry? {
@@ -420,6 +466,7 @@ final class MenuBarBandMonitor {
     private func pointerMoved() {
         guard let appState else { return }
         let location = NSEvent.mouseLocation
+        askAgainForMissedBar(at: location, click: false)
         let geometry = screenGeometry(containing: location)
         let screen = geometry?.screen
         let inBand = geometry.map { isBarHover(location, of: $0) } ?? false
@@ -931,6 +978,7 @@ final class MenuBarBandMonitor {
     private func clicked(_ event: NSEvent) {
         guard let appState else { return }
         let location = NSEvent.mouseLocation
+        askAgainForMissedBar(at: location, click: true)
         let screen = NSScreen.containing(location)
         let inBand = screen.map { isInMenuBarBand(location, of: $0) } ?? false
 

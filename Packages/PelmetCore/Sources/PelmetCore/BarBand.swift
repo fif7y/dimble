@@ -33,6 +33,36 @@ public enum BarBand {
         return window > band && visible <= 0 ? band : window
     }
 
+    /// The rows at a display's top kept under watch while no bar was drawn
+    /// there at the last read. A full-screen app in front, or a display
+    /// still waking, has none when the screens change, and that read used
+    /// to stand until they changed again: hover, the empty-bar click and
+    /// the bar's own clicks were dead on that display, every click on a
+    /// revealed icon read as a click elsewhere and hid it (#242, three
+    /// displays after an unlock). Shorter than any bar, so nothing under
+    /// one is ever taken for it.
+    public static let watchRows: CGFloat = 24
+
+    /// How often a pointer moving in the watch rows asks again. A full-screen
+    /// Space drops its bar about 0.3s after the pointer reaches the top.
+    public static let watchAskGap: TimeInterval = 0.5
+
+    /// The rows of a display's top the pointer feed listens on: its bar's,
+    /// or the watch rows when the bar was missed.
+    public static func heardRows(band: CGFloat, missed: Bool) -> CGFloat {
+        band > 0 ? band : missed ? watchRows : 0
+    }
+
+    /// Whether a pointer `depth` points below the top of a display asks the
+    /// Window Server again for its bar. Only a display whose bar was missed,
+    /// only in the watch rows. A click always asks (it has no next event to
+    /// catch the bar on); a move at most every `watchAskGap`, since the read
+    /// walks every window on screen.
+    public static func asksAgain(missed: Bool, depth: CGFloat, click: Bool, sinceLastAsk: TimeInterval) -> Bool {
+        guard missed, depth >= 0, depth < watchRows else { return false }
+        return click || sinceLastAsk >= watchAskGap
+    }
+
     /// Whether a window over a rect in the bar is the Window Server's bar
     /// itself: at the main-menu level, starting at or above the rect's top
     /// (`top`: the display's for a band, lower for a pill's own rect), and

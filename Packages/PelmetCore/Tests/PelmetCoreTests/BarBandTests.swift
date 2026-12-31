@@ -59,4 +59,32 @@ import Testing
         #expect(!BarBand.isBarWindow(owner: "Window Server", layer: 24, barLevel: 24, y: 0, top: 0, height: 1133))
         #expect(!BarBand.isBarWindow(owner: "Window Server", layer: 24, barLevel: 24, y: 300, top: 0, height: 45))
     }
+
+    // #242: a display whose bar was not drawn at the read (a full-screen
+    // app in front after an unlock) is listened to on its top rows, so the
+    // bar is found when the pointer gets there.
+    @Test func aMissedBarIsHeardOnItsWatchRows() {
+        #expect(BarBand.heardRows(band: 0, missed: true) == BarBand.watchRows)
+        #expect(BarBand.heardRows(band: 30, missed: false) == 30)
+        // A display with no bar and none missed (it was never asked): nothing.
+        #expect(BarBand.heardRows(band: 0, missed: false) == 0)
+        #expect(BarBand.watchRows < 30)
+    }
+
+    @Test func aMissedBarIsAskedForAgainAtItsTop() {
+        // The pointer reaches the top of the display: ask, then not again
+        // until the gap has passed.
+        #expect(BarBand.asksAgain(missed: true, depth: 0, click: false, sinceLastAsk: 60))
+        #expect(!BarBand.asksAgain(missed: true, depth: 3, click: false, sinceLastAsk: 0.1))
+        #expect(BarBand.asksAgain(missed: true, depth: 3, click: false, sinceLastAsk: BarBand.watchAskGap))
+        // A click asks whatever the gap: it has no next event.
+        #expect(BarBand.asksAgain(missed: true, depth: 12, click: true, sinceLastAsk: 0))
+    }
+
+    @Test func nothingIsAskedBelowTheWatchRowsOrOnAReadBar() {
+        #expect(!BarBand.asksAgain(missed: true, depth: BarBand.watchRows, click: true, sinceLastAsk: 60))
+        #expect(!BarBand.asksAgain(missed: true, depth: 400, click: false, sinceLastAsk: 60))
+        #expect(!BarBand.asksAgain(missed: true, depth: -5, click: true, sinceLastAsk: 60))
+        #expect(!BarBand.asksAgain(missed: false, depth: 3, click: true, sinceLastAsk: 60))
+    }
 }
