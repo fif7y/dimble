@@ -172,10 +172,10 @@ public actor ItemEnumerator {
         var byID: [ItemID: RawItem] = [:]
         var keptButtons: [ItemID: Int] = [:]
         var order: [ItemID] = []
-        var copies: [ItemID: [CGRect]] = [:]
+        var copies: [ItemID: [(frame: CGRect, buttons: Int)]] = [:]
         for (index, entry) in listed.enumerated() where !echoes.contains(index) {
             let item = entry.item
-            copies[item.id, default: []].append(item.frame)
+            copies[item.id, default: []].append((item.frame, entry.buttons))
             if let existing = byID[item.id] {
                 // The same item appears once per display, and twice on the
                 // active one (`prefers`).
@@ -195,7 +195,7 @@ public actor ItemEnumerator {
             }
         }
         let items = order.compactMap { byID[$0] }
-        lastCopies = copies
+        lastCopies = copies.mapValues(Self.liveFirst)
         noteEmpty(items.isEmpty ? "agent tree has \(windows.count) window(s), no items" : nil)
         return items
     }
@@ -312,6 +312,15 @@ public actor ItemEnumerator {
     static func prefers(_ candidate: (main: Bool, buttons: Int), over kept: (main: Bool, buttons: Int)) -> Bool {
         if candidate.main != kept.main { return candidate.main }
         return candidate.main && candidate.buttons > kept.buttons
+    }
+
+    /// An item's frames, the copy from the bar window hosting more of the
+    /// apps' real buttons first (`prefers`): a display's first copy is the one
+    /// its readers take.
+    static func liveFirst(_ copies: [(frame: CGRect, buttons: Int)]) -> [CGRect] {
+        copies.enumerated()
+            .sorted { ($1.element.buttons, $0.offset) < ($0.element.buttons, $1.offset) }
+            .map(\.element.frame)
     }
 
     /// The apps' real buttons among one bar window's entries: neither a

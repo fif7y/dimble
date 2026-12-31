@@ -5139,7 +5139,7 @@ final class LiveMirror {
     /// out on their own beside it) in the order macOS shows the pills (the
     /// rightmost nearest the «), with macOS's own gap between pills
     /// (measured from their AX frames). When they do not all fit, the most
-    /// recently started ones stay.
+    /// recently started ones stay; one that can't be whole isn't drawn.
     /// `shift`: the time and curve of a cover's end on the move, for the
     /// mirrors it displaces to keep beside it. A time of 0 puts them in
     /// place at once: a reveal or its hide with no slide chosen ends the
@@ -5222,14 +5222,11 @@ final class LiveMirror {
         if !besideIcon, closed == nil, let lead = placed.last?.visual, lead.maxX <= side.coverMaxX, lead.maxX > right - 30 {
             right = lead.maxX
         }
-        let left = side.coverMinX + 4
-        func need(_ list: [PillMirror]) -> CGFloat { list.reduce(0) { $0 + $1.visual!.width } + gap * CGFloat(max(0, list.count - 1)) }
-        var fit = placed
-        var dropped: [PillMirror] = []
-        while fit.count > 1, need(fit) > right - left {
-            guard let oldest = fit.enumerated().min(by: { ($0.element.firstSeen, $0.offset) < ($1.element.firstSeen, $1.offset) })?.offset else { break }
-            dropped.append(fit.remove(at: oldest))
-        }
+        let margin: CGFloat = 4
+        let left = side.coverMinX + margin
+        let kept = PillFit.keep(placed.map { .init(width: $0.visual!.width, since: $0.firstSeen) }, gap: gap, room: right - side.coverMinX, margin: margin)
+        let fit = kept.map { placed[$0] }
+        let dropped = placed.indices.filter { !kept.contains($0) }.map { placed[$0] }
         let note = dropped.map(\.key).sorted().joined(separator: ", ")
         if note != side.droppedNote {
             side.droppedNote = note
@@ -5259,7 +5256,10 @@ final class LiveMirror {
         }
         for mirror in placed.reversed() {
             guard let visual = mirror.visual else { continue }
+            let wasDropped = mirror.dropped
             mirror.dropped = !fit.contains { $0 === mirror }
+            // The clock loop ends when no timed pill is drawn.
+            if wasDropped, !mirror.dropped, mirror.clock.next != nil { ensureClockLoop() }
             let leaving = handingOver || mirrorsLeaving
             guard !mirror.dropped else {
                 mirror.global = nil
@@ -5756,8 +5756,9 @@ final class LiveMirror {
         for ms in [0, 20, 60, 120] {
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.enforceOrder("click +\(ms)ms") }
         }
-        // Only pills Settings keeps out of sight: the bar looks empty there.
-        let noneToDraw = !side.mirrors.isEmpty && side.mirrors.allSatisfy { $0.hidden || $0.withheld }
+        // Only pills Settings keeps out of sight, or with no room: the bar
+        // looks empty there.
+        let noneToDraw = !side.mirrors.isEmpty && side.mirrors.allSatisfy { $0.hidden || $0.withheld || $0.dropped }
         guard !visible.isEmpty || noneToDraw else {
             PelmetLog.log("livemirror: click at \(Int(point.x)),\(Int(point.y)) on display \(side.id) — no mirror yet, swallowed")
             return
@@ -6554,8 +6555,9 @@ final class LiveMirror {
         // (the log said an activity runs, the bar shows none) live mode has
         // nothing to do and leaves, and waits longer each time in a row. A
         // pill turned off counts here: when every pill is off, the loop's
-        // stand-down (`PillsOffStandDown`) is what lets live mode go.
-        let anyPill = sides.contains { $0.mirrors.contains { ($0.hidden || !$0.dropped) && $0.misses < 3 && !$0.provisional } }
+        // stand-down (`PillsOffStandDown`) is what lets live mode go. So does
+        // one with no room: it's back when the hidden icons are.
+        let anyPill = sides.contains { $0.mirrors.contains { $0.misses < 3 && !$0.provisional } }
         if anyPill || card != nil {
             noPillSince = nil
             emptyStrikes = 0

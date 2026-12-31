@@ -41,4 +41,22 @@ import Testing
     @Test func copiesOffTheMainDisplayAreNotWeighed() {
         #expect(!ItemEnumerator.prefers((main: false, buttons: 5), over: (main: false, buttons: 0)))
     }
+
+    /// #222, measured 2026-12-31: an app with long menus came to the front and
+    /// the stand-in bar, listed first, kept Vorssaint at x1416 while the
+    /// buttons' bar had it behind the « at x1440. A reveal's cover ended at
+    /// 1415, inside macOS's own pill (1391..1450): half of it showed beside
+    /// Dimble's copy.
+    @Test func theButtonsBarsCopyIsADisplaysFirst() {
+        let standIn = CGRect(x: 1416, y: 0, width: 42, height: 39)
+        let button = CGRect(x: 1440, y: 0, width: 42, height: 39)
+        let side = CGRect(x: -382, y: -113, width: 42, height: 30)
+        #expect(ItemEnumerator.liveFirst([(standIn, 0), (button, 9), (side, 0)]) == [button, standIn, side])
+    }
+
+    /// Bars that read alike keep the order the agent lists them in.
+    @Test func copiesThatTieKeepTheirOrder() {
+        let frames = (0..<6).map { CGRect(x: $0 * 40, y: 0, width: 30, height: 30) }
+        #expect(ItemEnumerator.liveFirst(frames.map { ($0, 3) }) == frames)
+    }
 }
