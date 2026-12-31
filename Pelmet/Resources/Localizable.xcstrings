@@ -40513,6 +40513,70 @@
         }
       }
     },
+    "macOS takes %@ off the bar while anything is hidden, because it runs from Homebrew's folder and not from /⁠Applications.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS nimmt %@ aus der Leiste, solange etwas ausgeblendet ist, weil es aus dem Homebrew-Ordner läuft und nicht aus /⁠Applications."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS quita %@ de la barra mientras haya algo oculto, porque se ejecuta desde la carpeta de Homebrew y no desde /⁠Applications."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS retire %@ de la barre tant que quelque chose est masqué, car l’app tourne depuis le dossier de Homebrew et non depuis /⁠Applications."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS toglie %@ dalla barra finché qualcosa è nascosto, perché gira dalla cartella di Homebrew e non da /⁠Applications."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は /⁠Applications ではなく Homebrew のフォルダから実行されているため、何かを隠している間はmacOSがバーから外します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) /⁠Applications가 아닌 Homebrew 폴더에서 실행되어, 무언가 숨겨져 있는 동안 macOS가 막대에서 뺍니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS haalt %@ uit de menubalk zolang er iets verborgen is, omdat het vanuit de map van Homebrew draait en niet vanuit de map Programma's."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS tira %@ da barra enquanto algo estiver oculto, porque ele roda da pasta do Homebrew e não de /⁠Applications."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS убирает %@ из строки, пока что-то скрыто, потому что приложение запущено из папки Homebrew, а не из /⁠Applications."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 是从 Homebrew 的文件夹而不是 /⁠Applications 运行的，所以只要有图标被隐藏，macOS 就会把它移出菜单栏。"
+          }
+        }
+      }
+    },
     "macOS takes %@ off the bar while anything is hidden, even though Dimble leaves it visible.": {
       "localizations": {
         "de": {

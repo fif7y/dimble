@@ -274,4 +274,16 @@ struct MenuBarPolicyTests {
         // Not measured, so not claimed: Apply still moves its icon.
         #expect(!MenuBarPolicy.isDroppedWhenHiding("/Library/Application Support/Vendor/Agent.app"))
     }
+
+    /// Measured on 27.3, 2026-12-30 (#237): an allowed icon left the bar
+    /// under a hide from /opt/homebrew/var and from Homebrew's Python.app.
+    @Test func anAppUnderHomebrewIsDroppedWhenHiding() {
+        let python = "/opt/homebrew/Cellar/python@3.14/3.14.11/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
+        #expect(MenuBarPolicy.isDroppedWhenHiding(python))
+        #expect(MenuBarPolicy.runsFromHomebrew(python))
+        #expect(MenuBarPolicy.isDroppedWhenHiding("/opt/homebrew/var/example/Example.app"))
+        #expect(!MenuBarPolicy.runsFromHomebrew("/Users/someone/Applications/OpenClip Dev.app"))
+        // Intel Homebrew's folder holds other things too, and nobody measured it.
+        #expect(!MenuBarPolicy.isDroppedWhenHiding("/usr/local/Cellar/python@3.14/3.14.11/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"))
+    }
 }

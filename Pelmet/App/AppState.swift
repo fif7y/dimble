@@ -4943,6 +4943,15 @@ final class AppState {
         return !MenuBarPolicy.runsFromApplications(path)
     }
 
+    /// …and that place is Homebrew's, where nothing can be moved to
+    /// /Applications: the card doesn't say to (#237).
+    func runsFromHomebrew(_ id: ItemID) -> Bool {
+        guard let bundle = id.bundleID,
+              let path = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.bundleURL?.path
+        else { return false }
+        return MenuBarPolicy.runsFromHomebrew(path)
+    }
+
     /// An icon macOS takes off the bar whenever Dimble hides, out or not
     /// (`MenuBarPolicy.isDroppedWhenHiding`). Live mode holds no assertion,
     /// so it shows there, wherever macOS put it, and no pass can move it:

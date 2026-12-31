@@ -727,6 +727,7 @@ private struct ItemTile: View {
                 helperHosted: appState.isBundlelessHost(item.id),
                 destroyed: appState.isDestroyedHost(item.id),
                 outsideApplications: appState.runsOutsideApplications(item.id),
+                fromHomebrew: appState.runsFromHomebrew(item.id),
                 immovable: isImmovable && !isUnhideable,
                 pinnedBySystem: isPinnedBySystem,
                 missingReplacements: item.id.bundleID == PelmetBundle.systemUIServerID
@@ -957,6 +958,8 @@ private struct InactiveIconCard: View {
     /// …and the app runs from outside an Applications folder, the one
     /// cause of that we know.
     let outsideApplications: Bool
+    /// …inside Homebrew's folder, which nothing can be moved out of.
+    let fromHomebrew: Bool
     /// Hides fine, won't be moved: the app's tray swallows synthetic drags.
     let immovable: Bool
     /// Hides fine, won't be moved, and no launcher applies: macOS itself
@@ -979,9 +982,17 @@ private struct InactiveIconCard: View {
             .tint(PelmetAccent.accent)
     }
 
+    /// The icon of something run from Homebrew's folder, taken off the bar.
+    /// A launcher would open its host, an interpreter's Python.app say, and
+    /// not what drew the icon, so the card names the cause and offers none
+    /// (#237).
+    private var homebrewHost: Bool {
+        destroyed && fromHomebrew && !helperHosted && !hasLauncher && !pinnedBySystem && !immovable
+    }
+
     @ViewBuilder
     private var cardActions: some View {
-        if !hasLauncher, let addLauncher {
+        if !hasLauncher, !homebrewHost, let addLauncher {
             Button("Add a launcher", action: addLauncher)
                 .buttonStyle(.borderedProminent)
                 .tint(PelmetAccent.accent)
@@ -1036,6 +1047,8 @@ private struct InactiveIconCard: View {
                     .font(.headline)
                 if helperHosted {
                     Text("\(name) runs its menu bar icon from a helper macOS doesn't count as an app, so it won't show.")
+                } else if homebrewHost {
+                    Text("macOS takes \(name) off the bar while anything is hidden, because it runs from Homebrew's folder and not from /\u{2060}Applications.")
                 } else if destroyed, outsideApplications {
                     Text("macOS takes \(name) off the bar while anything is hidden, because it doesn't run from /\u{2060}Applications. Move it there and open it again.")
                 } else if destroyed {
@@ -1044,7 +1057,9 @@ private struct InactiveIconCard: View {
                 } else {
                     Text("macOS kept it in the bar when Dimble asked to hide it.")
                 }
-                Text("An app launcher fixes that: a Dimble icon that opens \(name) and works like any other menu bar item.")
+                if !homebrewHost {
+                    Text("An app launcher fixes that: a Dimble icon that opens \(name) and works like any other menu bar item.")
+                }
             }
             // Fixed-width card: a German or Italian button label pushed
             // "Learn more" — the only route to the FAQ — past the edge.
@@ -1054,7 +1069,7 @@ private struct InactiveIconCard: View {
                 VStack(alignment: .leading, spacing: 8) { cardActions }
             }
             .padding(.top, 2)
-            if !hasLauncher, !immovable {
+            if !hasLauncher, !immovable, !homebrewHost {
                 Text("Then turn the original off in \(name)'s settings.")
                     .foregroundStyle(.tertiary)
             }
