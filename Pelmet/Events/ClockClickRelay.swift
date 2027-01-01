@@ -16,6 +16,7 @@
 // the replay carries its own up.
 
 import AppKit
+import PelmetCore
 import PelmetEngine
 
 // Runs off the main actor: the tap callback fires on the relay thread and
@@ -436,6 +437,18 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         }
     }
 
+    /// Whether a shortcut has a key besides ⌥ still to come up.
+    static func keyHeldBesideOption(flags: CGEventFlags, keyDown: Bool) -> Bool {
+        flags.contains(.maskAlternate)
+            && (keyDown || !flags.isDisjoint(with: [.maskCommand, .maskControl, .maskShift]))
+    }
+
+    /// A shortcut's key as `CGEventSource.keyState` takes it. One turned off
+    /// has none: `HotkeySpec.off` is too big for a `CGKeyCode`.
+    static func virtualKey(_ spec: HotkeySpec?) -> CGKeyCode? {
+        spec.flatMap { CGKeyCode(exactly: $0.keyCode) }
+    }
+
     /// Notification Center's process. A window's `kCGWindowOwnerName` is the
     /// app's name in the user's language — "알림 센터" on a Korean Mac — so
     /// matching "Notification Center" only ever worked on English systems.
@@ -492,7 +505,7 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     }
 
     /// Notification Center's panel is on screen: its process shows one
-    /// display-sized window at layer 21 while open, none while closed.
+    /// display-sized window while open, and while a notification is up.
     @MainActor static func notificationCenterIsOpen() -> Bool {
         !panelWindowsOnScreen().isEmpty
     }
@@ -511,20 +524,61 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// A close click went out and, 0.6s on, the panel still reads open: the
     /// windows that say so are no panel. Marked phantom, the next click takes
     /// the open path. Returns their numbers, empty when it has closed.
-    @MainActor static func markOpenWindowsPhantom() -> [CGWindowID] {
+    @MainActor static func markOpenWindowsPhantom() async -> [CGWindowID] {
+        guard await contentOffMain() != .panel else { return [] }
         let numbers = panelWindowsOnScreen().compactMap(windowNumber)
         phantomWindows.formUnion(numbers)
         return numbers
     }
 
+    /// The same answer as `notificationCenterIsOpen`, with the window's
+    /// content read off the main thread. Notification Center answers in 2 to
+    /// 6ms at rest and in about 200 while its panel slides in (measured
+    /// 2026-12-29), which is when the waits after a press ask.
+    /// - newWindowIsPanel: no window of its was listed when the press went
+    ///   out, so one that shows now is the panel, and nothing is read.
+    @MainActor static func panelIsOpen(newWindowIsPanel: Bool = false) async -> Bool {
+        guard !listedWindows().isEmpty else { return !openWindows(among: [], content: nil).isEmpty }
+        let content = newWindowIsPanel ? nil : await contentOffMain()
+        return !openWindows(among: listedWindows(), content: content).isEmpty
+    }
+
+    /// One of Notification Center's windows is listed: its panel, or a
+    /// notification.
+    @MainActor static var panelWindowListed: Bool { !listedWindows().isEmpty }
+
+    private static func contentOffMain() async -> PanelContent? {
+        await Task.detached(priority: .userInitiated) { panelContent() }.value
+    }
+
     @MainActor private static func panelWindowsOnScreen() -> [[String: Any]] {
+        let listed = listedWindows()
+        return openWindows(among: listed, content: listed.isEmpty ? nil : panelContent())
+    }
+
+    /// Notification Center's windows that can be its panel, the phantom ones
+    /// too.
+    @MainActor private static func listedWindows() -> [[String: Any]] {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         // A phantom is forgotten once its window has left the list, so a real
         // panel window that only shows while open is never ignored for good.
         if !phantomWindows.isEmpty {
             phantomWindows.formIntersection(windows.compactMap(windowNumber))
         }
-        let open = panelWindows(in: windows, pid: notificationCenterPID(), ignoring: phantomWindows)
+        return panelWindows(in: windows, pid: notificationCenterPID(), ignoring: [])
+    }
+
+    /// `listed` by what the window holds: all of them for the panel, none
+    /// for a notification, and the ones not marked phantom when it can't say.
+    @MainActor private static func openWindows(among listed: [[String: Any]], content: PanelContent?) -> [[String: Any]] {
+        var open = listed
+        if !open.isEmpty {
+            switch content {
+            case .panel: break
+            case .notifications: open = []
+            case nil: open = panelWindows(in: open, pid: notificationCenterPID(), ignoring: phantomWindows)
+            }
+        }
         let numbers = open.compactMap(windowNumber)
         if open.isEmpty {
             lastReadOpen = []
@@ -533,6 +587,47 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
             PelmetLog.log("clock: NC reads open — " + open.map(describe).joined(separator: "; "))
         }
         return open
+    }
+
+    /// What Notification Center's window holds. A notification on screen
+    /// lists the same display-sized window as the panel, by the same number,
+    /// so the window alone read a shut panel as open, and the open one, once
+    /// marked phantom, as shut.
+    enum PanelContent { case panel, notifications }
+
+    /// Only the panel has the Edit Widgets button. Nil when neither shows:
+    /// the window list decides, as before.
+    static func panelContent(of elements: [(subrole: String?, identifier: String?)]) -> PanelContent? {
+        if elements.contains(where: { $0.identifier == "widget-editor-button" }) { return .panel }
+        return elements.contains { $0.subrole?.hasPrefix("AXNotificationCenter") == true } ? .notifications : nil
+    }
+
+    /// The build on which the panel was seen with that button. Before that a
+    /// notification alone proves nothing: the panel may lack it there.
+    private static let panelSeenKey = "pelmet.panelContentSeenOnBuild"
+
+    private static func panelContent() -> PanelContent? {
+        guard let pid = notificationCenterPID() else { return nil }
+        let end = Date().addingTimeInterval(0.25)
+        func read<T>(_ element: AXUIElement, _ attribute: String) -> T? {
+            guard Date() < end else { return nil }
+            AXUIElementSetMessagingTimeout(element, 0.1)
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value as? T : nil
+        }
+        let app = AXUIElementCreateApplication(pid)
+        var level: [AXUIElement] = read(app, kAXWindowsAttribute) ?? []
+        var elements: [(subrole: String?, identifier: String?)] = []
+        // Window, hosting view, group, scroll area, then what it scrolls.
+        for _ in 0..<5 {
+            elements += level.map { (read($0, kAXSubroleAttribute), read($0, kAXIdentifierAttribute)) }
+            level = level.flatMap { read($0, kAXChildrenAttribute) ?? [] as [AXUIElement] }
+        }
+        guard Date() < end else { return nil }
+        let content = panelContent(of: elements)
+        let seen = UserDefaults.standard.string(forKey: panelSeenKey) == osBuild
+        if content == .panel, !seen { UserDefaults.standard.set(osBuild, forKey: panelSeenKey) }
+        return content == .notifications && !seen ? nil : content
     }
 
     private static func describe(_ window: [String: Any]) -> String {
@@ -647,7 +742,9 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
     /// drags the cursor to its own location, so a dot-zone click replayed
     /// at the clock's centre left the pointer on the clock (Gab,
     /// 2026-09-19) — a move back restores it once the click is in.
-    @MainActor static func postClick(at point: CGPoint, pointer: CGPoint, flags: CGEventFlags = []) {
+    /// `holdFlags` is for the shortcut's click on the clock, never for a
+    /// click passed on to another app's icon: a drag could move something.
+    @MainActor static func postClick(at point: CGPoint, pointer: CGPoint, flags: CGEventFlags = [], holdFlags: Bool = false) {
         let source = CGEventSource(stateID: .hidSystemState)
         source?.userData = SyntheticInput.tag
         guard
@@ -665,7 +762,20 @@ nonisolated final class ClockClickRelay: @unchecked Sendable {
         down.flags = flags
         up.flags = flags
         down.post(tap: .cghidEventTap)
-        usleep(useconds_t(AppTiming.clockReplayHold * 1_000_000))
+        // The clock reads the keys ~12ms into the click, not the click's
+        // flags: a key event with ⌥ down in between makes it an ⌥-click,
+        // and that toggles Do Not Disturb. Each drag puts its flags back.
+        if holdFlags, let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged,
+                                         mouseCursorPosition: point, mouseButton: .left) {
+            drag.flags = flags
+            let end = Date().addingTimeInterval(AppTiming.clockReplayHold)
+            while Date() < end {
+                drag.post(tap: .cghidEventTap)
+                usleep(1000)
+            }
+        } else {
+            usleep(useconds_t(AppTiming.clockReplayHold * 1_000_000))
+        }
         up.post(tap: .cghidEventTap)
         if point != pointer {
             // A warp, not a posted move: a synthetic mouseMoved on the heels

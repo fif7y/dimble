@@ -2221,6 +2221,22 @@ final class AppState {
         clockClicked(at: target, pointer: pointer == target ? CGPoint(x: -1, y: -1) : pointer, viaShortcut: true)
     }
 
+    /// The Notification Center shortcut's keys besides ⌥ come up before it
+    /// clicks the clock, or one of them could make the click an ⌥-click
+    /// (`postClick`). Bounded: ⌥⌘ held through a run of ⌥⌘N still opens.
+    private func waitForKeysBesideOption() async {
+        guard let key = ClockClickRelay.virtualKey(activeNotificationCenterHotkey) else { return }
+        let start = Date()
+        while Date().timeIntervalSince(start) < AppTiming.shortcutKeyRelease, ClockClickRelay.keyHeldBesideOption(
+            flags: CGEventSource.flagsState(.combinedSessionState),
+            keyDown: CGEventSource.keyState(.combinedSessionState, key: key)
+        ) {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        let ms = Int(Date().timeIntervalSince(start) * 1000)
+        if ms >= 10 { PelmetLog.log("clock: shortcut waited \(ms)ms for its keys") }
+    }
+
     /// fn C (#179), on its key-up: Control Center hears its shortcut and opens
     /// nothing while a hide assertion is held, yet a press on its icon goes
     /// through. It still closes on that key-up, so an open panel is left to
@@ -2301,6 +2317,9 @@ final class AppState {
     /// cover over the first and press a clock that is already opening the
     /// panel (#52, #53: covers stacked six deep under a held shortcut).
     private var clockBlinkInFlight = false
+    /// That blink has yet to press or click the clock: there is no panel to
+    /// close.
+    private var clockBlinkOpening = false
 
     /// The request let go ahead of a click on the clock (see
     /// `AppTiming.clockApproachDwell`). It counts as a blink in flight from
@@ -2473,8 +2492,10 @@ final class AppState {
             let pressLandsElsewhere = !viaShortcut && clockRelay?.pressOpensElsewhere(clickedAt: pointer) == true
             // An approach under way has no panel over it: one let go right
             // after a close still finds the closing panel's window listed.
+            // Else the time first: a second after a press Notification
+            // Center is busy sliding its panel in, and takes long to answer.
             let panelWasOpen = clockApproach?.nativeClick == nil && clockApproach != nil ? false
-                : ClockClickRelay.notificationCenterIsOpen() || Date().timeIntervalSince(panelOpenedAt) < 1
+                : Date().timeIntervalSince(panelOpenedAt) < 1 || ClockClickRelay.notificationCenterIsOpen()
             // Where a replayed click lands: under the pointer while it is
             // still on the clock (no drag, nothing to put back), else the
             // target, with the pointer put back where the hand is now, not
@@ -2483,12 +2504,13 @@ final class AppState {
             // the clock itself.
             // A ⌥-click goes out with its ⌥ (#92).
             let flags: CGEventFlags = option ? .maskAlternate : []
-            let replayClick = { [clockRelay] (closing: Bool) in
+            let replayClick = { [self, clockRelay] (closing: Bool) in
+                clockBlinkOpening = false
                 let live = CGEvent(source: nil)?.location
                 if let live, clockRelay?.isOnClock(live, dotZoneIncluded: closing) == true {
-                    ClockClickRelay.postClick(at: live, pointer: live, flags: flags)
+                    ClockClickRelay.postClick(at: live, pointer: live, flags: flags, holdFlags: viaShortcut)
                 } else {
-                    ClockClickRelay.postClick(at: point, pointer: live ?? pointer, flags: flags)
+                    ClockClickRelay.postClick(at: point, pointer: live ?? pointer, flags: flags, holdFlags: viaShortcut)
                 }
             }
             // No clock under the target and another bar item under the
@@ -2502,6 +2524,21 @@ final class AppState {
                 let live = CGEvent(source: nil)?.location ?? pointer
                 ClockClickRelay.postClick(at: pointer, pointer: live, flags: flags)
                 PelmetLog.log("clock: click landed on \(other), not the clock — replayed as is, no blink")
+                return
+            }
+            if clockBlinkOpening, !option {
+                PelmetLog.log("clock: blink in flight — press ignored")
+                return
+            }
+            // With no assertion held (live mode, nothing to hide, a blink that
+            // just opened the panel) one press opens the panel or closes it,
+            // and carries no keys that could make it an ⌥-click. Only on a
+            // build where the press was seen to keep the panel up.
+            if viaShortcut, panelWasOpen || !(clockBlinkInFlight || transitions.passInFlight),
+               ClockClickRelay.pressHoldsPanel, !ClockClickRelay.pressNeverOpensPanel, let clockElement,
+               await !engine.holdsAssertion, ClockClickRelay.press(clockElement) {
+                panelOpenedAt = panelWasOpen ? .distantPast : Date()
+                PelmetLog.log("clock: no assertion held — pressed, no blink")
                 return
             }
             // Closing needs no blink: the panel dismisses itself on a click
@@ -2553,7 +2590,7 @@ final class AppState {
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(600))
                     guard panelOpenedAt == .distantPast else { return }
-                    let stuck = ClockClickRelay.markOpenWindowsPhantom()
+                    let stuck = await ClockClickRelay.markOpenWindowsPhantom()
                     guard !stuck.isEmpty else { return }
                     PelmetLog.log("clock: panel still reads open after a close — window(s) \(stuck.map(String.init).joined(separator: ", ")) marked phantom")
                 }
@@ -2583,7 +2620,15 @@ final class AppState {
                 }
                 clockBlinkInFlight = true
             }
-            defer { clockBlinkInFlight = false }
+            clockBlinkOpening = true
+            defer { clockBlinkInFlight = false; clockBlinkOpening = false }
+            // Only where a click opens the panel: a press opens it with ⌥⌘
+            // held, and the wait would hold up every tap of a run of ⌥⌘N.
+            // Before the cover and the drop, so neither lasts longer for it.
+            // A second ⌥⌘N meanwhile is ignored, as during the blink.
+            if viaShortcut, clockElement == nil || ClockClickRelay.pressNeverOpensPanel {
+                await waitForKeysBesideOption()
+            }
             // A picture pass has the bar revealed under its cover: the blink
             // waits for it as a press does (`openItemMenu`), or its drop
             // would reflow Always Hidden under the pass (review APP-7).
@@ -2688,13 +2733,19 @@ final class AppState {
                 // assertion still down, and brought no panel.
                 var cleanMisses = 0
                 var pressedAt = Date()
-                for attempt in 1...2 where !opened {
+                // Closed again by the shortcut: not a miss, and no retry.
+                var closedAgain: Bool { panelOpenedAt == .distantPast }
+                for attempt in 1...2 where !opened && !closedAgain {
                     pressedAt = Date()
+                    // With a notification up its window is listed already,
+                    // and only what it holds says the panel came.
+                    let listedBefore = ClockClickRelay.panelWindowListed
                     // `pelmet.debug.clockPressNoop`: report the press sent
                     // without pressing, the way it lands on 27.0.x, to test
                     // that path on a macOS where the press works.
                     let pressed = UserDefaults.standard.bool(forKey: "pelmet.debug.clockPressNoop")
                         || ClockClickRelay.press(clockElement)
+                    clockBlinkOpening = false
                     if pressed, attempt == 1 { panelStarting() }
                     // Poll for the panel rather than sleeping the whole
                     // verify budget: it shows well inside it, and every ms
@@ -2702,10 +2753,10 @@ final class AppState {
                     let verifyUntil = Date().addingTimeInterval(AppTiming.clockPressVerify)
                     repeat {
                         try? await Task.sleep(for: .milliseconds(30))
-                        opened = ClockClickRelay.notificationCenterIsOpen()
-                    } while !opened && Date() < verifyUntil
+                        opened = await ClockClickRelay.panelIsOpen(newWindowIsPanel: !listedBefore)
+                    } while !opened && !closedAgain && Date() < verifyUntil
                     PelmetLog.log("clock: press \(attempt) \(pressed ? "sent" : "refused") - NC \(opened ? "open" : "not open")")
-                    if pressed, !opened, await !engine.holdsAssertion { cleanMisses += 1 }
+                    if pressed, !opened, !closedAgain, await !engine.holdsAssertion { cleanMisses += 1 }
                 }
                 // Once per macOS build, the panel must still be up a moment
                 // after the press: 27.2 beta 3 shows it and closes it on its
@@ -2715,7 +2766,7 @@ final class AppState {
                     var held = true
                     while held, Date() < pressedAt.addingTimeInterval(AppTiming.clockPressHold) {
                         try? await Task.sleep(for: .milliseconds(30))
-                        held = ClockClickRelay.notificationCenterIsOpen()
+                        held = await ClockClickRelay.panelIsOpen()
                     }
                     if held {
                         ClockClickRelay.notePressHoldsPanel()
@@ -2730,7 +2781,7 @@ final class AppState {
                         opened = false
                     }
                 }
-                if !opened {
+                if !opened, !closedAgain {
                     // The drop's own reflow can converge and take the
                     // assertion back while the presses wait (the endClockBlink
                     // note), and the replay below would be refused too: drop
@@ -2772,9 +2823,9 @@ final class AppState {
             if let pressOpenedAt {
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(AppTiming.clockPressHold))
-                    if ClockClickRelay.notificationCenterIsOpen() {
+                    if await ClockClickRelay.panelIsOpen() {
                         PelmetLog.log("clock: panel still up after the re-acquire")
-                    } else if ClockClickRelay.userInput(since: pressOpenedAt) {
+                    } else if panelOpenedAt == .distantPast || ClockClickRelay.userInput(since: pressOpenedAt) {
                         PelmetLog.log("clock: panel closed by the user after the re-acquire — not counted")
                     } else {
                         PelmetLog.log("clock: the panel left on its own after the re-acquire")
