@@ -156,10 +156,11 @@ public enum MenuBarPolicy {
     /// subfolders and went from ~/Applications, a build folder and
     /// /Users/Shared, with a link to it in /Applications too. So did one
     /// under /opt/homebrew, and a status item made by Homebrew's own
-    /// Python.app in the Cellar (2026-12-30, #237). Places nobody measured
-    /// (/Library's agents, /usr/local) aren't claimed.
+    /// Python.app in the Cellar (2026-12-30, #237), and two on another volume,
+    /// one in an Applications folder there (2027-01-01, #244). Places nobody
+    /// measured (/Library's agents, /usr/local) aren't claimed.
     public static func isDroppedWhenHiding(_ path: String) -> Bool {
-        path.hasPrefix("/Users/") || runsFromHomebrew(path)
+        path.hasPrefix("/Users/") || path.hasPrefix("/Volumes/") || runsFromHomebrew(path)
     }
     /// Homebrew's own folder on Apple silicon. What runs from there is a
     /// formula's, an interpreter's Python.app say, and can't be moved to

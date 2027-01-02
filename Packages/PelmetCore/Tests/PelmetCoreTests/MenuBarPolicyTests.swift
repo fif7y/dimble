@@ -275,6 +275,13 @@ struct MenuBarPolicyTests {
         #expect(!MenuBarPolicy.isDroppedWhenHiding("/Library/Application Support/Vendor/Agent.app"))
     }
 
+    /// Measured on 27.3, 2027-01-01 (#244): an allowed icon left the bar
+    /// under a hide from another volume, an Applications folder there too.
+    @Test func anAppOnAnotherVolumeIsDroppedWhenHiding() {
+        #expect(MenuBarPolicy.isDroppedWhenHiding("/Volumes/External/Applications G/Example.app"))
+        #expect(MenuBarPolicy.isDroppedWhenHiding("/Volumes/External/Applications/Example.app"))
+    }
+
     /// Measured on 27.3, 2026-12-30 (#237): an allowed icon left the bar
     /// under a hide from /opt/homebrew/var and from Homebrew's Python.app.
     @Test func anAppUnderHomebrewIsDroppedWhenHiding() {
