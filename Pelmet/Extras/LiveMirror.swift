@@ -165,6 +165,48 @@ nonisolated enum CoverStart {
         return max([byCount, strip, held].compactMap { $0 }.min() ?? floor, floor)
     }
 
+    /// An app's menus, from the left edge of whatever bar they are on. AX
+    /// has them where the app was the active one last, and its menu bar on the
+    /// active display, so neither says where that edge is. The Apple menu
+    /// does: it starts 10 pt in.
+    static func fromLeftEdge(_ menus: [CGRect]) -> [ClosedRange<CGFloat>] {
+        let edge = (menus.first?.minX ?? 0) - 10
+        return menus.map { ($0.minX - edge)...($0.maxX - edge) }
+    }
+
+    /// Where the menus of a bar that isn't the active one end, as drawn with
+    /// the Hidden icons and the pills out (`icons`: the icons' left edge
+    /// without a pill; all from the bar's left edge). The icons come first
+    /// there: where the menus don't all fit beside them, macOS draws the app's
+    /// name alone. With less room to spare than a cover allows for the pills
+    /// it may do either, and `floor` stands for the menus, right of the name.
+    static func drawn(menus: [ClosedRange<CGFloat>], icons: CGFloat, width: CGFloat) -> CGFloat {
+        guard let all = menus.last?.upperBound, let name = menus.prefix(2).last?.upperBound else { return 0 }
+        return all + 360 <= icons ? all : min(all, max(name, floor(display: 0, width: width, icons: icons)))
+    }
+
+    /// The furthest left a cover may start where the menus can't be read: 30%
+    /// of the display's width stands for them. With many icons on a narrow
+    /// display that was right of the « itself, no cover fit, and live mode
+    /// stayed off on every display (1080 pt wide, 897 pt of icons, #232). So
+    /// where that leaves no room for the Hidden icons (`icons`, their left
+    /// edge) and the pills, the cover may reach the display's edge, like the bar
+    /// held there at rest: the dimmed menus under it don't show.
+    static func floor(display: CGFloat, width: CGFloat, icons: CGFloat) -> CGFloat {
+        min(display + width * 0.3, max(icons - pillRoom, display + 8))
+    }
+
+    /// Two pills and their gaps, 62 pt each without a text.
+    private static let pillRoom: CGFloat = 150
+
+    /// Whether there is no room for a cover from `left` to `right`. macOS has
+    /// none for a Hidden icon there either. `back`: for a display that had no
+    /// room. It takes a retake, so there has to be room for an icon, and its
+    /// pictures light the capture indicator, which takes 13 pt of it.
+    static func isCrowded(left: CGFloat, right: CGFloat, back: Bool = false) -> Bool {
+        right - left < 2 * ConcealGhostOverlay.capturePadding + (back ? 32 : 0)
+    }
+
     /// For a pill left of the cover: past it, within the picture and right of
     /// the menus.
     static func left(ofPill pill: CGFloat, picture: CGFloat, menus: CGFloat?) -> CGFloat {
@@ -431,6 +473,33 @@ nonisolated enum PillProbe {
         }
         return right
     }
+
+    /// The same on a display that isn't the active one (`CoverStart.drawn`,
+    /// `icons`: where its Hidden icons begin). Its bar keeps the menus of the
+    /// app used there last, dimmed, and AX gives that app's frames on the
+    /// active bar only. A hit test names the app, and every bar draws an app's
+    /// menus at the same distance from its left edge (`fromLeftEdge`).
+    /// Not for a point under one of Dimble's own windows: our own process
+    /// answers a hit test on this thread.
+    static func dimmedMenusRight(in bounds: CGRect, icons: CGFloat) -> CGFloat? {
+        var element: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(bounds.minX + nameInset.x), Float(bounds.minY + nameInset.y), &element) == .success,
+              let element, [kAXMenuBarRole, kAXMenuBarItemRole].contains(attribute(element, kAXRoleAttribute) as? String)
+        else { return nil }
+        var pid: pid_t = 0
+        AXUIElementGetPid(element, &pid)
+        guard pid != getpid() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, axTimeout)
+        guard let bar = attribute(app, kAXMenuBarAttribute) else { return nil }
+        let menus = ((attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement]) ?? []).compactMap(frame(of:)).filter { $0.width > 0 }
+        return menus.isEmpty ? nil : bounds.minX + CoverStart.drawn(menus: CoverStart.fromLeftEdge(menus), icons: icons - bounds.minX, width: bounds.width)
+    }
+
+    /// Inside the app's name in the menu bar, from a display's top left: past
+    /// the Apple menu, and under the top row, where MenuBarAgent answers for
+    /// the whole bar (#147).
+    static let nameInset = CGPoint(x: 60, y: 12)
 
     /// MenuBarAgent's AX application element.
     static func agentApp() -> AXUIElement? {
@@ -1138,6 +1207,8 @@ final class LiveMirror {
     /// icon there, so live mode leaves when it does (`barGoneWhy`), or as the
     /// pointer reaches their top (`watchStoodAside`).
     private var stoodAside: Set<CGDirectDisplayID> = []
+    /// The displays whose menus leave no room for a cover (`leaveOutCrowded`).
+    private var crowded: [Side] = []
     private var asideWatch: Task<Void, Never>?
     private var outWatch: Task<Void, Never>?
     /// The left-out display whose top the pointer reached this run.
@@ -1363,7 +1434,7 @@ final class LiveMirror {
         // waited for an unrelated re-enter, 31 s to 2.5 min (Gab,
         // 2026-11-20). Live mode leaves and re-enters on it, as for a
         // display change; a start in flight leaves once it has settled.
-        if let appState, isActive, !exiting, sides.contains(where: {
+        if let appState, isActive, !exiting, (sides + crowded).contains(where: {
             $0.showsAll != (appState.settings.behavior(forDisplayUUID: $0.screen.displayUUIDString) == .alwaysShowAll)
         }) {
             if entering {
@@ -1756,6 +1827,7 @@ final class LiveMirror {
         standDown = false
         noPillSince = nil
         stoodAside = []
+        crowded = []
         asideHit = nil
         asideWatch?.cancel()
         asideWatch = nil
@@ -3108,9 +3180,15 @@ final class LiveMirror {
             // extras coming back push them left: the cover reaches past them.
             held: t?.heldRunLeft.map { $0 + shift - 360 },
             middle: side.screen.frame.midX,
-            floor: side.menusRight.map { $0 + 4 } ?? side.screen.frame.minX + side.screen.frame.width * 0.3)
+            floor: menusFloor(side))
         if let notch = side.screen.auxiliaryTopRightArea?.minX { left = max(left, notch + 2) }
         return left
+    }
+
+    /// The furthest left a cover may start: right of the menus.
+    private func menusFloor(_ side: Side) -> CGFloat {
+        side.menusRight.map { $0 + 4 }
+            ?? CoverStart.floor(display: side.screen.frame.minX, width: side.screen.frame.width, icons: iconsLeft(side))
     }
 
     /// The x range a cover's picture is cropped to (primary space, inside the
@@ -3124,11 +3202,71 @@ final class LiveMirror {
         return (left - shift + pad)...(right - shift - pad)
     }
 
-    /// The frontmost app's menus on `side`, read now.
+    /// The menus `side` shows, read now: the frontmost app's on the active
+    /// display, dimmed ones on any other.
     private func measureMenus(_ side: Side) async {
-        guard let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier else { side.menusRight = nil; return }
+        let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
         let bounds = side.bounds
-        side.menusRight = await Task.detached(priority: .userInitiated) { PillProbe.menusRight(pid: pid, in: bounds) }.value
+        let name = NSPoint(x: bounds.minX + PillProbe.nameInset.x, y: primaryHeight - bounds.minY - PillProbe.nameInset.y)
+        let covered = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: name, belowWindowWithWindowNumber: 0)) != nil
+        let icons = iconsLeft(side)
+        side.menusRight = await Task.detached(priority: .userInitiated) {
+            pid.flatMap { PillProbe.menusRight(pid: $0, in: bounds) } ?? (covered ? nil : PillProbe.dimmedMenusRight(in: bounds, icons: icons))
+        }.value
+    }
+
+    /// Where `side`'s Hidden icons begin with all of them out.
+    private func iconsLeft(_ side: Side) -> CGFloat {
+        if side.showsAll, let edge = side.runEdge { return edge }
+        let t = appState?.transitions
+        if let strip = t?.lastConcealedStripRect { return min(strip.minX, t?.widestStripMinX ?? strip.minX) + side.screen.frame.maxX - primaryMaxX }
+        guard let chevron = lastChevron ?? appState?.hiddenLineFrame else { return side.screen.frame.maxX }
+        return chevronMinX(chevron, on: side) - CGFloat(appState?.snapshot?.concealed.count ?? 0) * 44
+    }
+
+    /// Whether `side`'s menus leave no room for a cover. Not for a notched
+    /// display: its menus stay left of the notch.
+    private func isCrowded(_ side: Side, _ chevron: NSRect, back: Bool = false) -> Bool {
+        guard side.screen.auxiliaryTopRightArea == nil else { return false }
+        let end = side.showsAll ? side.runEdge ?? chevronMinX(chevron, on: side) : chevronMinX(chevron, on: side)
+        return CoverStart.isCrowded(left: menusFloor(side), right: end - 1, back: back)
+    }
+
+    /// A display whose menus reach the « has no room for a Hidden icon or a
+    /// pill either, macOS drops what doesn't fit beside them: it goes without
+    /// a cover, and the others stay live. One such display called live mode
+    /// off on all of them, and macOS's mic pill stood on every bar (1080 pt
+    /// wide with 897 pt of icons, #232). As the active display macOS squeezes
+    /// its menus instead, puts every icon behind its own « and draws the pills
+    /// beside it, past any cover's reach: they show there for that long.
+    private func leaveOutCrowded(_ chevron: NSRect) {
+        let full = sides.filter { isCrowded($0, chevron) }
+        guard !full.isEmpty else { return }
+        for side in full {
+            PelmetLog.log("livemirror: display \(side.id) left out — its menus end at \(side.menusRight.map { "\(Int($0))" } ?? "- (not read)"), no room for a cover left of \(Int(chevronMinX(chevron, on: side)))")
+            for cover in side.covers { cover.dismiss() }
+            side.cover = nil
+            side.gapAttached = nil
+            coverStrays(side, leaving: true)
+            side.mirrors = []
+            side.picture = nil
+        }
+        sides.removeAll { side in full.contains { $0 === side } }
+        crowded += full
+    }
+
+    /// The menus were read again, or another display became the active one:
+    /// one out of room loses its cover, one with room again gets it back.
+    private func roomMayHaveChanged() async {
+        for side in crowded { await measureMenus(side) }
+        // The « after those waits: a retake may have moved it.
+        guard isActive, !entering, !exiting, !handingOver, let chevron = lastChevron else { return }
+        // Not the last display with a cover. Live mode would have to leave,
+        // and start again at once where the bar at rest has more room.
+        if sides.contains(where: { !$0.showsAll && !isCrowded($0, chevron) }) { leaveOutCrowded(chevron) }
+        guard let back = crowded.first(where: { $0.menusRight != nil && !isCrowded($0, chevron, back: true) }) else { return }
+        let why = "display \(back.id) has room for a cover again"
+        Task { @MainActor [weak self] in await self?.backdropMayHaveChanged(why) }
     }
 
     /// Another app came to the front: its menus may reach under a cover.
@@ -3139,10 +3277,11 @@ final class LiveMirror {
         for side in sides {
             await measureMenus(side)
             guard isActive, !entering, !exiting, !handingOver, let menus = side.menusRight, menus + 4 > side.coverMinX,
-                  menus + 44 < side.coverMaxX else { continue }
+                  !CoverStart.isCrowded(left: menus + 4, right: side.coverMaxX) else { continue }
             PelmetLog.log("livemirror: display \(side.id) menus reach \(Int(menus)), under the cover from \(Int(side.coverMinX)) — it starts right of them")
             buildCover(side, left: menus + 4, right: side.coverMaxX, why: "the frontmost app's menus")
         }
+        await roomMayHaveChanged()
     }
 
     private func cocoa(_ rect: CGRect) -> NSRect {
@@ -3481,8 +3620,8 @@ final class LiveMirror {
             await abort("no display to film", holdOff: true); return
         }
         for side in sides {
-            await measureMenus(side)
             if side.showsAll { await measureRunEdge(side) }
+            await measureMenus(side)
             PelmetLog.log("livemirror: display \(side.id) menus end at \(side.menusRight.map { "\(Int($0))" } ?? "- (none shown)"), cover may start at \(Int(coverLeft(for: side, right: coverEnd(chevron, on: side) - 1)))")
         }
         if let issue = prepIssue() { await abort("\(issue) (before the picture)"); return }
@@ -3606,6 +3745,10 @@ final class LiveMirror {
         // which moves the cluster: the « is read again once it has. A
         // picture kept from before a reveal serves while the backdrop is the
         // one it was taken on: no capture, no indicator, no wait.
+        leaveOutCrowded(chevron)
+        guard sides.contains(where: { !$0.showsAll }) else {
+            await abort("no room for a cover on display \(Self.list(Set(crowded.map(\.id))))", holdOff: true); return
+        }
         var captured = false
         var fresh: Set<CGDirectDisplayID> = []
         // What each picture was taken of, and which are the empty bar already.
@@ -3718,6 +3861,11 @@ final class LiveMirror {
         chevron = appState.hiddenLineFrame ?? chevron
         lastChevron = chevron
         PelmetLog.log("livemirror: chevron \(Int(before.minX)) → \(Int(chevron.minX)) after the picture\(captured ? " (capture indicator)" : "")")
+        // The capture indicator took room too.
+        leaveOutCrowded(chevron)
+        guard sides.contains(where: { !$0.showsAll }) else {
+            await abort("no room for a cover on display \(Self.list(Set(crowded.map(\.id)))) (after the picture)", holdOff: true); return
+        }
         for side in sides {
             // The capture indicator moved the cluster, the Hidden icons too.
             if side.showsAll, captured { await measureRunEdge(side) }
@@ -3859,7 +4007,7 @@ final class LiveMirror {
             }
         }
         await onEverySide(sides) { await self.refreshSide($0, why: "enter") }
-        PelmetLog.log("livemirror: live at \(ms())ms (assertion down \(dropped)ms)\(stoodAside.isEmpty ? "" : ", display \(Self.list(stoodAside)) left out")")
+        PelmetLog.log("livemirror: live at \(ms())ms (assertion down \(dropped)ms)\(stoodAside.isEmpty ? "" : ", display \(Self.list(stoodAside)) left out")\(crowded.isEmpty ? "" : ", no room on display \(Self.list(Set(crowded.map(\.id))))")")
         // With the icon off the line is read off the bar, and only a walk
         // with the Hidden icons back on it shows for sure which icon it is:
         // a picture that ends short of it is taken again (`tick`).
@@ -6295,6 +6443,9 @@ final class LiveMirror {
             coverLifted = false
             setCoversShown(true, why: "retake")
         }
+        // `goLive` tells again which have room, by the menus as they are then.
+        sides += crowded
+        crowded = []
         // Every mirror carries on as it is: no pill is read for it until its
         // pill is back, and its still is taken again then (the old one has
         // the old backdrop in its corners).
@@ -6511,6 +6662,12 @@ final class LiveMirror {
                 }
                 if side.showsAll { noteRun(side) }
             }
+            // Often on another display's bar, the active one now.
+            Task { @MainActor [weak self] in await self?.menusMayHaveChanged() }
+        } else if !crowded.isEmpty, tickCount % Self.fallbackEvery == 0 {
+            // Nothing says so when the app a dimmed bar shows quits.
+            await roomMayHaveChanged()
+            guard isActive, !entering, !exiting, !handingOver else { return }
         }
         // Before a retake: one taken for a chevron behind the « ends there too.
         if roomUnread, Date() >= roomReadAt, await leaveIfNoRoom() { return }

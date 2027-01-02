@@ -400,6 +400,58 @@ struct PillStrayPartTests {
         #expect(CoverStart.left(byCount: 1152, strip: nil, held: 900, middle: 900, floor: 1012) == 1012)
     }
 
+    /// Claude's menus as AX had them with the main display active: where
+    /// Claude was last used, on a display 2560 pt left of it (#232).
+    @Test func menusReadOnAnotherDisplayAreTakenFromItsLeftEdge() {
+        let menus = CoverStart.fromLeftEdge([CGRect(x: -2550, y: 0, width: 34, height: 30), CGRect(x: -2183, y: 0, width: 34, height: 30)])
+        #expect(menus == [10...44, 377...411])
+        #expect(CoverStart.fromLeftEdge([CGRect(x: 10, y: 0, width: 34, height: 30)]) == [10...44])
+        #expect(CoverStart.fromLeftEdge([]).isEmpty)
+    }
+
+    /// A bar that isn't the active one draws the app's name alone where its
+    /// menus and the icons don't both fit. Measured on a display 680 pt wide:
+    /// "focusdisp" and none of its six menus, icons from 210 (#232).
+    @Test func menusThatDontFitBesideTheIconsAreNotDrawn() {
+        let menus: [ClosedRange<CGFloat>] = [10...44, 43...121, 120...184, 183...247]
+        #expect(CoverStart.drawn(menus: menus, icons: 210, width: 680) == 121)
+        #expect(CoverStart.drawn(menus: menus, icons: -300, width: 680) == 121)
+        // Room for all of it, the pills too.
+        #expect(CoverStart.drawn(menus: menus, icons: 1200, width: 1920) == 247)
+        // It may be either: 30% of the width, as before they were read.
+        #expect(CoverStart.drawn(menus: [10...44, 43...121, 120...900], icons: 1200, width: 2560) == 768)
+        #expect(CoverStart.drawn(menus: menus, icons: 600, width: 1920) == 247)
+        #expect(CoverStart.drawn(menus: [10...44], icons: 20, width: 680) == 44)
+        #expect(CoverStart.drawn(menus: [], icons: 20, width: 680) == 0)
+    }
+
+    /// Menus that can't be read: 30% of the width stands for them, and gives
+    /// way where the Hidden icons stand in it (#232).
+    @Test func menusNobodyCouldReadLeaveRoomForTheIcons() {
+        // Theirs: -1080..0, the « at -896, 300 pt of Hidden icons.
+        #expect(CoverStart.floor(display: -1080, width: 1080, icons: -1197) == -1072)
+        #expect(CoverStart.floor(display: 0, width: 1440, icons: 400) == 250)
+        // Room enough right of it: where it always was.
+        #expect(CoverStart.floor(display: 1920, width: 2560, icons: 3284) == 2688)
+        #expect(CoverStart.floor(display: 0, width: 1920, icons: 823) == 576)
+    }
+
+    /// One display with no room for a cover called live mode off on all of
+    /// them: 1080 pt wide, 897 pt of icons, and 30% of the width kept clear
+    /// for menus nobody had measured (#232).
+    @Test func onlyMenusThatReachTheIconsLeaveNoRoom() {
+        // Theirs, -1080..0, with Finder's menus: the name, and a cover after it.
+        let menus = -1080 + CoverStart.drawn(menus: [10...44, 43...108, 107...150, 149...195, 194...246], icons: -117, width: 1080)
+        #expect(menus == -972)
+        #expect(!CoverStart.isCrowded(left: menus + 4, right: -897))
+        // The active display keeps all its menus, squeezed, past the «.
+        #expect(CoverStart.isCrowded(left: 353, right: 158))
+        #expect(CoverStart.isCrowded(left: 154, right: 158))
+        // Back only with room to spare: taking the picture moves the «.
+        #expect(!CoverStart.isCrowded(left: 125, right: 145) && CoverStart.isCrowded(left: 125, right: 145, back: true))
+        #expect(!CoverStart.isCrowded(left: 125, right: 300, back: true))
+    }
+
     /// Left of the primary every x is below 0: "no menus" is no edge at 0.
     @Test func aPillLeftOfTheCoverOnALeftDisplay() {
         #expect(CoverStart.left(ofPill: -763, picture: -800, menus: nil) == -775)

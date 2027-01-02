@@ -415,7 +415,7 @@ final class ConcealGhostOverlay {
     /// dismissed it (issue #6).
     /// Points the capture extends past the requested rect on each side so
     /// the picture's background is continuous with the bar around it.
-    static let capturePadding: CGFloat = 6
+    nonisolated static let capturePadding: CGFloat = 6
 
     /// When Pelmet last took a picture. Every capture lights the system's
     /// screen-capture indicator at the bar's right end, which shifts the
